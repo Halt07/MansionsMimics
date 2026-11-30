@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 export default async function ({ gameData: m, ok }) {
   const problems = [];
   const withStairs = [];
-  for (const loc of m.LOCATIONS) {
+  // The Traveling Caravan's stops share cells (only one is ever open): check it one stop at a time
+  const views = m.LOCATIONS.flatMap((l) => l.caravan ? l.caravan.stops.map((s) => m.caravanView(l, s.rooms)) : [l]);
+  for (const loc of views) {
     const plan = m.floorPlan(loc);
     const cells = new Set(plan.cells.map((c) => `${c.col},${c.row}`));
     if (cells.size !== loc.rooms.length) problems.push(`${loc.id}: two rooms share a cell`);

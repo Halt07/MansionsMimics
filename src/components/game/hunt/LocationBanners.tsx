@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  ACTION_LIMIT, ACTION_WARNING, RIVAL_STATS, answersDoor, distractedRooms, fireworksRummage, housesAway, plural, stillInHunt, turnsUntil, wallsToBreach,
+  ACTION_LIMIT, ACTION_WARNING, RIVAL_STATS, answersDoor, caravanStatus, caravanTimetable, distractedRooms, fireworksRummage, housesAway, plural, stillInHunt, turnsUntil, wallsToBreach,
   type HuntLocation, type RoomName,
 } from "@/data/gameData";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,8 +46,9 @@ export default function LocationBanners() {
       {live && location.breach && <BreachBanner {...props} />}
       {live && location.dig && props.sealedRooms.length > 0 && <DigBanner {...props} />}
       {live && location.tarPits && props.party.some(a => a.tarStuck !== undefined && stillInHunt(a)) && <TarBanner {...props} />}
-      {/* The party gets bored and leaves (not when snowed in: the cold is the clock there) */}
-      {!location.snowbound && actionsLeft <= ACTION_WARNING && (
+      {live && location.caravan && <CaravanBanner {...props} />}
+      {/* The party gets bored and leaves (not when snowed in, or on the caravan: the cold, or the road, is the clock there) */}
+      {!location.snowbound && !location.caravan && actionsLeft <= ACTION_WARNING && (
         <Banner
           tone={actionsLeft <= ACTION_WARNING / 2 ? "border-destructive/40 bg-destructive/5 text-destructive/80" : "border-yellow-400/30 bg-yellow-400/5 text-yellow-400/80"}
           title={`⏳ ${actionsLeft} ${plural(actionsLeft, "action")} remaining`}
@@ -101,6 +102,35 @@ function SinkingBanner({ total, turn }: { total: number; turn: number }) {
     >
       <div className="h-1 mt-1.5 bg-muted rounded-full overflow-hidden">
         <div className={`h-full ${urgent ? "bg-destructive/70" : "bg-sky-400/60"} transition-all duration-500`} style={{ width: `${(turn / total) * 100}%` }} />
+      </div>
+    </Banner>
+  );
+}
+
+// The Traveling Caravan: how long until it moves on (and whether you're aboard), or until it
+// reaches the next stop; and how far along the road it is
+function CaravanBanner({ location, huntTurn, mimicRoom }: BannerProps) {
+  const caravan = location.caravan;
+  if (!caravan) return null;
+  const status = caravanStatus(caravan, huntTurn);
+  const aboard = !!mimicRoom && (caravan.wagons as readonly string[]).includes(mimicRoom);
+  const end = caravanTimetable(caravan).destination;
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const urgent = status.kind === "stopped" && status.leavesIn <= 2 && !aboard;
+  return (
+    <Banner
+      tone={urgent ? "border-destructive/40 bg-destructive/5 text-destructive/80" : "border-amber-200/30 bg-amber-200/5 text-amber-200/90"}
+      title={status.kind === "stopped"
+        ? `🐴 ${cap(status.stop.name)}: the caravan leaves in ${turns(status.leavesIn)}`
+        : `🛤️ On the road: ${status.to} in ${turns(status.arrivesIn)}`}
+    >
+      <Note>
+        {status.kind === "stopped"
+          ? aboard ? "You're aboard a wagon." : "Be aboard a wagon when it goes, or be left behind."
+          : status.final ? `The end of the road: ride it all the way to ${status.to}.` : "Only the wagons until then."}
+      </Note>
+      <div className="h-1 mt-1.5 bg-muted rounded-full overflow-hidden" title={`${caravan.stops.length} stops, then ${caravan.destination.name}`}>
+        <div className="h-full bg-amber-200/60 transition-all duration-500" style={{ width: `${Math.min(100, (huntTurn / end) * 100)}%` }} />
       </div>
     </Banner>
   );

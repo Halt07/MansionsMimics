@@ -67,6 +67,14 @@ export default async function ({ gameData: m, load, ok }) {
   ok(sealedCells.filter((c) => c.textContent.includes('Buried')).length === 2 && sealedCells.filter((c) => c.textContent.includes('Overgrown')).length === 2 && !dig.textContent.includes('Throne Hall'),
     '…shown as buried or overgrown, unnamed until they open');
 
+  // ---------- the Traveling Caravan ----------
+  const caravan = m.LOCATIONS.find((l) => l.id === 'traveling_caravan');
+  const stopped = cells(s.show(RoomMap, { location: m.caravanView(caravan, ['Well Square', 'Stable Yard']), mimicRoom: 'Lead Wagon' }).container);
+  ok(Object.keys(stopped).sort().join() === 'Handcart,Lead Wagon,Stable Yard,Supply Wagon,Well Square', "the caravan's map: the wagons and the stop's open rooms, nothing else");
+  ok(caravan.caravan.wagons.every((w) => stopped[w].dataset.wagon === 'true') && !stopped['Well Square'].dataset.wagon, '…the wagons ringed (styled apart), the side rooms not');
+  const { container: onRoad } = s.show(RoomMap, { location: m.caravanView(caravan, []), mimicRoom: 'Handcart' });
+  ok(onRoad.querySelectorAll('.room-cell').length === 3 && onRoad.firstElementChild.style.gridTemplateColumns.startsWith('repeat(3,'), '…and on the road just the wagons, still in the middle of the map');
+
   // ---------- a place nobody has mapped ----------
   const { container: fog } = s.show(MysteryMap, {});
   ok(screen.getByRole('img', { name: 'Unmapped. Hunt here to learn its rooms.' }) && !manor.rooms.some((r) => fog.textContent.includes(r)),

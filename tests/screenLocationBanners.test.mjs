@@ -94,4 +94,12 @@ export default async function ({ gameData: m, load, ok }) {
   ok(banners(lodge).includes(`The ${snow.hearth} warms whoever walks in; the ${snow.cold.join(' and ')} chill them.`), 'snowed in: where it is warm and cold');
   ok(banners({ ...lodge, party: lodge.party.map((a, i) => (i === 0 ? { ...a, isFrozen: true, isAlive: false } : a)) }).includes('1 frozen solid so far.'), '…and how many have frozen');
   ok(!banners({ ...lodge, actionCount: m.ACTION_LIMIT - 1 }).includes('actions remaining'), "snowed in, the party can't get bored and leave");
+
+  // ---------- the Traveling Caravan ----------
+  const road = start('traveling_caravan', 'Lead Wagon');
+  ok(banners(road).includes('🐴 Hollowbrook: the caravan leaves in 8 turns') && banners(road).includes("You're aboard a wagon."), 'the caravan: when it leaves the stop, and that you\'re aboard');
+  const off = { ...road, mimicRoom: road.caravanRooms[0], turn: 6 };
+  ok(banners(off).includes('leaves in 2 turns') && banners(off).includes('Be aboard a wagon when it goes, or be left behind.'), '…a warning when you aren\'t');
+  ok(banners({ ...road, turn: 9 }).includes('🛤️ On the road: the Camp Grounds in 4 turns') && banners({ ...road, turn: 44 }).includes('Lonmouth in 2 turns'), '…on the road, how far to the next stop, and at last to Lonmouth');
+  ok(!banners({ ...road, actionCount: m.ACTION_LIMIT - 1 }).includes('actions remaining'), 'the caravan keeps its own schedule: nobody gets bored and leaves');
 }

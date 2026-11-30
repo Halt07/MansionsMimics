@@ -12,7 +12,7 @@ import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetF
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
 import {
   PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
-  initiallySealed, sealedView, unmask, type RivalMimic,
+  caravanView, initiallySealed, pickSideRooms, sealedView, unmask, type RivalMimic,
 } from "./events";
 import { formsStillAllowed, formTier } from "./forms";
 import { minionRooms, skyward, Turn, type Hunt, type TurnOptions, type TurnResult } from "./hunt";
@@ -38,15 +38,18 @@ export const WAIT_MIN_CHANCE = 0.4;
 /** The mimic has picked its room: set up the hunt (see startHunt) and write it up. */
 export function beginHunt(character: MimicCharacter, whole: HuntLocation, room: RoomName, opts: TurnOptions = {}): TurnResult {
   const random = opts.random ?? Math.random;
-  // The Long After: its sealed rooms aren't part of the hunt until the dig opens them
-  const sealedRooms = initiallySealed(whole);
-  const location = sealedView(whole, sealedRooms);
+  // The Long After: its sealed rooms aren't part of the hunt until the dig opens them. The
+  // Traveling Caravan: some of its first stop's side rooms are open (always the one the mimic chose)
+  const caravanRooms = whole.caravan ? pickSideRooms(whole.caravan.stops[0], random, room) : null;
+  const sealedRooms = caravanRooms ? [] : initiallySealed(whole);
+  const location = caravanRooms ? caravanView(whole, caravanRooms) : sealedView(whole, sealedRooms);
   const start = startHunt(character, location, room, random);
   const hunt: Hunt = {
     location, mimicRoom: room, party: start.party, creatures: start.creatures, rivals: start.rivals,
     suspicion: start.suspicion, bounty: start.bounty, sickness: start.sickness,
     actionCount: 0, turn: 0, starFragment: null, fireworksRoom: null, eruptionTurn: start.eruptionTurn, ending: null,
     ...(sealedRooms.length ? { sealedRooms } : {}),
+    ...(caravanRooms ? { caravanRooms } : {}),
     // The Hollow Court: one of your subjects is there from the start, waiting to be placed
     ...(location.siege?.minions ? { minionsToPlace: 1, minions: [] } : {}),
     stillTurns: 0, catsThatKnow: [], peakSuspicion: 0, biggestMeal: null,
@@ -75,6 +78,10 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, room: 
   if (burned.form && startForm) t.alert(`🔥 The survivors described a ${startForm.name} that moved. People are watching for one. (+${BURN_SUSPICION} suspicion)`);
   if (sickness) {
     t.alert(`⚠ You are afflicted with ${sickness.name}: ${sickness.description} ${Object.entries(sickness.penalties).map(([k, v]) => `–${v} ${k}`).join(", ")} this hunt.`);
+  }
+  if (location.caravan) {
+    const first = location.caravan.stops[0];
+    t.alert(`🐴 The caravan is loading up in ${first.name}, bound for ${location.caravan.destination.name}. It leaves in ${first.turns} turns: be aboard a wagon when it goes, or be left behind.`);
   }
   if (location.rivalNest) {
     t.alert(`The air is thick with hunger. Others of your kind nest here — and one of them is old. Very old.`);

@@ -216,6 +216,7 @@ export interface RareLocationState {
 /** Whether the mimic's tier and mass meet a location's requirements (ignores rarity). */
 export function meetsLocationRequirements(location: HuntLocation, tier: Tier, mass: number): boolean {
   if (TIER_ORDER.indexOf(tier) < TIER_ORDER.indexOf(location.minTier)) return false;
+  if (location.maxTier && TIER_ORDER.indexOf(tier) > TIER_ORDER.indexOf(location.maxTier)) return false;
   if (location.minMass && mass < location.minMass) return false;
   return true;
 }
