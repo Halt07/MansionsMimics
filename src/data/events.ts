@@ -7,7 +7,7 @@
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { ADVENTURER_TEMPLATES, getApReward, isHiddenAdventurer, stillInHunt, type PartyMember, type Treasure } from "./adventurerData";
 import { getAdjacentRooms, getRoomDistance, shuffle } from "./core";
-import type { HuntLocation, RoomName } from "./locationData";
+import type { Caravan, CaravanStop, HuntLocation, RoomName } from "./locationData";
 import { type Form, type FormId } from "./mimicData";
 import { plural } from "./text";
 import {
@@ -371,8 +371,12 @@ export function siegeWave(location: HuntLocation, wave: number, random: () => nu
 // sealedView), so movement, distances, luring, relocating and where everyone starts all leave
 // them alone, and the Codex and the report still see the whole place.
 // ============================================================
-/** The rooms a location's dig keeps sealed when a hunt begins. */
-export function initiallySealed(location: Pick<HuntLocation, "dig">): RoomName[] {
+/**
+ * The rooms a location keeps sealed when a hunt begins: the Long After's dig, or the Traveling
+ * Caravan's later stops (the first stop's rooms are all open to start in; see caravanStart).
+ */
+export function initiallySealed(location: Pick<HuntLocation, "dig" | "caravan">): RoomName[] {
+  if (location.caravan) return location.caravan.stops.slice(1).flatMap(s => s.rooms) as RoomName[];
   return (location.dig?.stages.flat() ?? []) as RoomName[];
 }
 
@@ -581,4 +585,108 @@ export function sinkingWarning(totalTurns: number, turn: number): string | null 
   if (turn === Math.floor((totalTurns * 2) / 3)) return "🌊 The ship lists hard. Loose cargo slides, and the hold is half underwater.";
   if (left <= 2) return `🌊 The deck is awash. ${plural(left, "One more turn", "Two more turns")} before she goes under!`;
   return null;
+}
+
+// ============================================================
+// THE TRAVELING CARAVAN
+// The hunt follows a caravan along its road. Its wagons are rooms all hunt; at each stop some of
+// that stop's side rooms open around them, and when it moves on they're gone (a view of the
+// place without them, like the Long After's sealed rooms: see sealedView). Its own people always
+// climb back aboard; anyone else is left behind unless they're already on a wagon, and so is the
+// mimic, which ends the hunt. See `caravan` on the location, and Turn.caravan.
+// ============================================================
+/** When the caravan reaches and leaves each stop (by hunt turn), and when it reaches its destination. */
+export function caravanTimetable(caravan: Pick<Caravan, "stops" | "travelTurns">): { stops: { arrive: number; depart: number }[]; destination: number } {
+  const stops: { arrive: number; depart: number }[] = [];
+  let arrive = 0;
+  for (const stop of caravan.stops) {
+    stops.push({ arrive, depart: arrive + stop.turns });
+    arrive += stop.turns + caravan.travelTurns;
+  }
+  return { stops, destination: arrive };
+}
+
+/** Where the caravan is at `turn`: stopped (and how many turns until it leaves), or on the road to the next place (and how long until it gets there). */
+export type CaravanStatus =
+  | { kind: "stopped"; stop: CaravanStop; index: number; leavesIn: number }
+  | { kind: "traveling"; to: string; arrivesIn: number; final: boolean };
+
+export function caravanStatus(caravan: Caravan, turn: number): CaravanStatus {
+  const table = caravanTimetable(caravan);
+  for (let i = 0; i < caravan.stops.length; i++) {
+    const { arrive, depart } = table.stops[i];
+    if (turn >= arrive && turn < depart) return { kind: "stopped", stop: caravan.stops[i], index: i, leavesIn: depart - turn };
+    const next = table.stops[i + 1]?.arrive ?? table.destination;
+    if (turn >= depart && turn < next) {
+      const final = i === caravan.stops.length - 1;
+      return { kind: "traveling", to: final ? caravan.destination.name : caravan.stops[i + 1].name, arrivesIn: next - turn, final };
+    }
+  }
+  return { kind: "traveling", to: caravan.destination.name, arrivesIn: 0, final: true };
+}
+
+/** Every side room on the route (the rooms that aren't wagons). */
+export function caravanSideRooms(caravan: Pick<Caravan, "stops">): RoomName[] {
+  return caravan.stops.flatMap(s => s.rooms) as RoomName[];
+}
+
+/** The location as the hunt sees it with only these side rooms open (the wagons always are). */
+export function caravanView(whole: HuntLocation, open: readonly RoomName[]): HuntLocation {
+  const caravan = whole.caravan;
+  if (!caravan) return whole;
+  return sealedView(whole, caravanSideRooms(caravan).filter(r => !open.includes(r)));
+}
+
+/** Which of a stop's side rooms open this time: `sideRooms` of them at random, always including `keep` (where the mimic chose to start). */
+export function pickSideRooms(stop: CaravanStop, random: () => number = Math.random, keep?: RoomName): RoomName[] {
+  const [min, max] = stop.sideRooms;
+  const count = Math.min(stop.rooms.length, min + Math.floor(random() * (max - min + 1)));
+  const rooms = stop.rooms as readonly RoomName[];
+  const kept = keep && rooms.includes(keep) ? [keep] : [];
+  const rest = shuffle(rooms.filter(r => r !== keep), random).slice(0, count - kept.length);
+  return [...kept, ...rest];
+}
+
+/** Whether an adventurer is one of the caravan's own (who always climb back aboard). */
+export function isCaravanMember(location: Pick<HuntLocation, "caravan">, member: Pick<PartyMember, "name">): boolean {
+  return !!location.caravan?.members.includes(member.name);
+}
+
+/** The wagon nearest to `room` (the first wagon, from a wagon's own room, is itself). */
+export function nearestWagon(view: HuntLocation, room: RoomName): RoomName {
+  const wagons = (view.caravan?.wagons ?? []) as readonly RoomName[];
+  if (wagons.includes(room)) return room;
+  return [...wagons].sort((a, b) => getRoomDistance(view, room, a) - getRoomDistance(view, room, b))[0];
+}
+
+/**
+ * The locals who turn up at a stop: `arrivals` of its `locals`, never more than `room` (the hunt's
+ * limit, less whoever is still in it). One who stays put only comes if their room is open, and
+ * stands in it; the rest are anywhere among the side rooms.
+ */
+export function caravanLocals(
+  stop: CaravanStop, open: readonly RoomName[], room: number, idPrefix: string, random: () => number = Math.random,
+): PartyMember[] {
+  const [min, max] = stop.arrivals;
+  const count = Math.min(room, min + Math.floor(random() * (max - min + 1)));
+  if (count <= 0 || open.length === 0) return [];
+  const candidates = shuffle(stop.locals.filter(l => !l.room || open.includes(l.room as RoomName)), random);
+  return candidates.slice(0, count).flatMap((local, i) => {
+    const t = ADVENTURER_TEMPLATES.find(a => a.name === local.name);
+    if (!t) return [];
+    const where = (local.room as RoomName | undefined) ?? open[Math.floor(random() * open.length)];
+    return [asMember(t, `${idPrefix}_${i}`, where)];
+  });
+}
+
+/** The caravan's own people, anywhere in the hunt to start (getting ready to leave), and the first stop's locals. */
+export function caravanParty(view: HuntLocation, open: readonly RoomName[], random: () => number = Math.random): PartyMember[] {
+  const caravan = view.caravan;
+  if (!caravan) return [];
+  const crew = caravan.members.flatMap((name, i) => {
+    const t = ADVENTURER_TEMPLATES.find(a => a.name === name);
+    return t ? [asMember(t, `caravan_${i}`, view.rooms[Math.floor(random() * view.rooms.length)])] : [];
+  });
+  const locals = caravanLocals(caravan.stops[0], open, caravan.maxPeople - crew.length, "stop0", random);
+  return [...crew, ...locals];
 }

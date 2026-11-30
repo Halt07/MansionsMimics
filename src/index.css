@@ -360,6 +360,11 @@
   opacity: 0.7;
 }
 .room-cell.room-sealed .room-name { color: hsl(var(--muted-foreground)); font-style: italic; }
+/* The Traveling Caravan's wagons: ringed in wood-brown (an outline, so it shows whatever else the room is) */
+.room-cell[data-wagon] {
+  outline: 2px solid hsl(30 65% 50% / 0.75);
+  outline-offset: 2px;
+}
 .room-cell[data-in-range] {
   border-color: hsl(48 90% 55% / 0.35);
   background: hsl(48 90% 55% / 0.06);

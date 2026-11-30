@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { HOLIDAYS, plural, seasonRange, creatureEmoji, type HuntLocation, type LocationKnowledge } from "@/data/gameData";
+import { HOLIDAYS, initiallySealed, plural, seasonRange, sealedView, creatureEmoji, type HuntLocation, type LocationKnowledge } from "@/data/gameData";
 import RoomMap, { MysteryMap } from "@/components/game/RoomMap";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
@@ -57,12 +57,20 @@ export default function LocationCard({ location: loc, knowledge, hunts }: Locati
         <div className="px-4 pb-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div>
             <p className="text-xs text-muted-foreground mb-2">Floor Plan</p>
-            {visited ? <RoomMap location={loc} /> : <MysteryMap />}
+            {/* The caravan's stops share cells on the map: show it as it starts out, at its first stop */}
+            {visited ? <RoomMap location={loc.caravan ? sealedView(loc, initiallySealed(loc)) : loc} /> : <MysteryMap />}
           </div>
           <div className="space-y-3 text-xs">
             <p className="text-muted-foreground italic flavor-text">{loc.flavorText}</p>
             <div className="space-y-1">
-              <div className="flex justify-between"><span className="text-muted-foreground">Party size:</span> <span className="text-foreground">{loc.partySize[0]}–{loc.partySize[1]}</span></div>
+              {loc.caravan ? (
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Party size:</span> <span className="text-foreground text-right">The caravan's {loc.caravan.members.length}, and locals at every stop (at most {loc.caravan.maxPeople})</span></div>
+              ) : (
+                <div className="flex justify-between"><span className="text-muted-foreground">Party size:</span> <span className="text-foreground">{loc.partySize[0]}–{loc.partySize[1]}</span></div>
+              )}
+              {visited && loc.caravan && (
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">The road:</span> <span className="text-foreground text-right">{[...loc.caravan.stops.map(s => s.name), loc.caravan.destination.name].join(" → ")}. Be aboard a wagon whenever it moves on</span></div>
+              )}
               {visited && loc.sinkingTurns && (
                 <div className="flex justify-between"><span className="text-muted-foreground">Sinks after:</span> <span className="text-foreground">{loc.sinkingTurns} turns</span></div>
               )}

@@ -320,10 +320,10 @@ export const CANNIBAL_MIMICS = 10;
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -400,6 +400,13 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `The captain never did abandon ship. ${n} made sure of it.`,
     isEarned: (c) => c.downWithTheShipReached,
     bannerLocation: "sinking_ship",
+  },
+  {
+    id: "alongForTheRide", name: "Along for the Ride", icon: "🐴",
+    description: "Ride the Traveling Caravan all the way to its destination: aboard a wagon every time it moves on, with some of its people still alive to drive it.",
+    flavor: (n) => `The caravan reached Lonmouth one crate heavier than it left. Nobody could say where ${n} got on.`,
+    isEarned: (c) => c.caravanArrived,
+    bannerLocation: "traveling_caravan",
   },
   {
     id: "cultOfPersonality", name: "Cult of Personality", icon: "🕯️",

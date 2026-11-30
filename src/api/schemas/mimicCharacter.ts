@@ -113,6 +113,8 @@ export const MimicCharacterFieldsSchema = z.strictObject({
     id: z.enum(LOCATIONS.map((l) => l.id) as [LocationId, ...LocationId[]]),
     huntsLeft: z.number().int().min(1),
   }).nullable().default(null),
+  /** True once this mimic has ridden the Traveling Caravan all the way to its destination (Along for the Ride). */
+  caravanArrived: z.boolean().default(false),
   /** True once this mimic has swallowed the Ship's Captain (and the strongbox) whole. */
   downWithTheShipReached: z.boolean().default(false),
   /** How many devotees have converted to this mimic's worship (Cult of Personality). */

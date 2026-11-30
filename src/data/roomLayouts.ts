@@ -57,6 +57,15 @@ const ROOM_LAYOUTS: { readonly [L in LocationId]: Readonly<Record<RoomOf<L>, Cel
     "Smugglers' Cave": [1, 3],
   },
   tear_in_time: { "Smoking Slopes": [0, 0], "Cave Mouth": [1, 0], "Tar Pits": [0, 1], "Mammoth Trail": [1, 1], "Fern Thicket": [0, 2], "The Tear": [1, 2] },
+  // The wagons down the middle; each stop's side rooms in the cells either side of them (only one
+  // stop's are ever open at once, so stops share cells)
+  traveling_caravan: {
+    "Lead Wagon": [1, 0], "Supply Wagon": [1, 1], "Handcart": [1, 2],
+    "Stable Yard": [0, 0], "Loading Yard": [0, 1], "Well Square": [2, 0], "Trading Post": [2, 2],
+    "Tents": [0, 0], "Creek Bank": [0, 2], "Hitching Line": [2, 0], "Fire Pit": [2, 1],
+    "Market Stalls": [0, 0], "Town Square": [0, 1], "Smithy": [2, 1], "Tavern Yard": [2, 2],
+    "Riverside Shrine": [0, 0], "Reed Beds": [0, 2], "Toll House": [2, 1], "Ferry Landing": [2, 2],
+  },
   sinking_ship: { "Quarterdeck": [0, 0], "Captain's Cabin": [1, 0], "Main Deck": [0, 1], "Galley": [1, 1], "Cargo Hold": [0, 2], "Bilge": [1, 2] },
   // A loop of houses around the village green
   spell_or_sweet_street: {

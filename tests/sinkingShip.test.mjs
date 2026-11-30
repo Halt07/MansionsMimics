@@ -13,7 +13,7 @@ export default async function ({ gameData: m, ok, log }) {
 
   const captain = T.find((t) => t.name === "Ship's Captain");
   ok(captain.treasure?.ap === 8, "the Captain carries the strongbox (+8 AP)");
-  ok(T.filter((t) => t.treasure).length === 1, 'only the Captain carries treasure');
+  ok(T.filter((t) => t.treasure).map((t) => t.name).sort().join() === "Peddler,Ship's Captain", 'only the Captain (and the caravan\'s Peddler) carry treasure');
 
   // Warnings: a third of the way, two thirds, and the last two turns
   const warnings = Array.from({ length: 15 }, (_, i) => m.sinkingWarning(15, i + 1));

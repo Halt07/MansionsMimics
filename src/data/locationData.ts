@@ -13,6 +13,37 @@ import type { HolidayId } from "./holidays";
 // roomGraph: adjacency list — each room connects to others by name
 // distance is computed at runtime via BFS from this graph
 // minTier: minimum mimic tier to access this location (undefined = always available)
+/** One stop on the Traveling Caravan's route. */
+export interface CaravanStop {
+  readonly name: string;
+  /** How many turns the caravan stays (the first stop: how long until it leaves). */
+  readonly turns: number;
+  /** Its side rooms, around the wagons; `sideRooms` of them open each time (at random). */
+  readonly rooms: readonly string[];
+  readonly sideRooms: readonly [number, number];
+  /**
+   * Who might turn up there (by template name): `arrivals` of them. One with a `room` stays put
+   * in it (the template is `stationary`), and only comes if that room is open.
+   */
+  readonly locals: readonly { readonly name: string; readonly room?: string }[];
+  readonly arrivals: readonly [number, number];
+  /** Told when the caravan pulls in (not the first stop: the hunt starts there). */
+  readonly arrive: string;
+  /** Told when it leaves. */
+  readonly leave: string;
+}
+
+export interface Caravan {
+  /** The caravan's own rooms, front to back: present all hunt. */
+  readonly wagons: readonly string[];
+  /** The caravan's people (by template name): they always climb back aboard. Once none are left, neither is the caravan. */
+  readonly members: readonly string[];
+  readonly stops: readonly CaravanStop[];
+  readonly travelTurns: number;
+  readonly destination: { readonly name: string; readonly arrive: string };
+  readonly maxPeople: number;
+}
+
 export interface LocationCreature {
   readonly id: string;
   readonly name: string;
@@ -61,6 +92,16 @@ interface LocationDef {
   readonly rivalNest?: readonly [number, number];
   /** The location sinks (and the hunt ends) after this many turns. */
   readonly sinkingTurns?: number;
+  /**
+   * The Traveling Caravan: the hunt follows a caravan along its route (see Turn.caravan and the
+   * CARAVAN section of ./events). The `wagons` are its own rooms, present all hunt. At each of the
+   * `stops` some of that stop's side rooms open around the wagons and its locals turn up; after
+   * `turns` turns the caravan moves on and the side rooms are gone, with whoever is in them. The
+   * `members` (by name) always climb back aboard; anyone else aboard rides along. Then
+   * `travelTurns` on the road, wagons only, to the next stop, and after the last, `destination`.
+   * Never more than `maxPeople` in the hunt at once.
+   */
+  readonly caravan?: Caravan;
   /** Seasonal locations are open only while this holiday is in season, to mimics of any tier. */
   readonly holiday?: HolidayId;
   /**
@@ -698,6 +739,98 @@ const LOCATION_DATA = [
     exclusiveRoster: true,
     alwaysIncludes: ["Ship's Captain"],
     sinkingTurns: 15,
+  },
+  {
+    // Three wagons down the middle; each stop's side rooms open around them (see roomLayouts)
+    id: "traveling_caravan", name: "The Traveling Caravan", minTier: "Minor", maxTier: "Apex",
+    description: "A merchant caravan on the long road somewhere, stopping wherever there's water, trade, or a fire for the night. It waits for no one.",
+    flavorText: "Wagons creak, the mule complains, and the Caravan Master is counting crates again. One of them is counting back.",
+    rooms: [
+      "Lead Wagon", "Supply Wagon", "Handcart",
+      "Stable Yard", "Loading Yard", "Well Square", "Trading Post",
+      "Tents", "Creek Bank", "Hitching Line", "Fire Pit",
+      "Market Stalls", "Town Square", "Smithy", "Tavern Yard",
+      "Riverside Shrine", "Reed Beds", "Toll House", "Ferry Landing",
+    ],
+    roomGraph: {
+      "Lead Wagon":       ["Supply Wagon", "Stable Yard", "Well Square", "Tents", "Hitching Line", "Market Stalls", "Riverside Shrine"],
+      "Supply Wagon":     ["Lead Wagon", "Handcart", "Loading Yard", "Fire Pit", "Town Square", "Smithy", "Toll House"],
+      "Handcart":         ["Supply Wagon", "Trading Post", "Creek Bank", "Tavern Yard", "Reed Beds", "Ferry Landing"],
+      // Hollowbrook
+      "Stable Yard":      ["Lead Wagon", "Loading Yard"],
+      "Loading Yard":     ["Supply Wagon", "Stable Yard"],
+      "Well Square":      ["Lead Wagon"],
+      "Trading Post":     ["Handcart"],
+      // The Camp Grounds
+      "Tents":            ["Lead Wagon"],
+      "Creek Bank":       ["Handcart"],
+      "Hitching Line":    ["Lead Wagon", "Fire Pit"],
+      "Fire Pit":         ["Supply Wagon", "Hitching Line"],
+      // Millford
+      "Market Stalls":    ["Lead Wagon", "Town Square"],
+      "Town Square":      ["Supply Wagon", "Market Stalls"],
+      "Smithy":           ["Supply Wagon", "Tavern Yard"],
+      "Tavern Yard":      ["Handcart", "Smithy"],
+      // Greywater Ferry
+      "Riverside Shrine": ["Lead Wagon"],
+      "Reed Beds":        ["Handcart"],
+      "Toll House":       ["Supply Wagon", "Ferry Landing"],
+      "Ferry Landing":    ["Handcart", "Toll House"],
+    },
+    partySize: [6, 7], suspicionGrowthRate: 1,
+    advantageTags: ["Transport", "Storage", "Rural"],
+    imageHint: "a line of covered merchant wagons and a handcart on a dirt road, a village behind them, a mule in harness",
+    rare: true,
+    exclusiveRoster: true,
+    caravan: {
+      wagons: ["Lead Wagon", "Supply Wagon", "Handcart"],
+      members: ["Caravan Master", "Teamster", "Caravan Guard", "Peddler"],
+      travelTurns: 5,
+      maxPeople: 10,
+      stops: [
+        {
+          name: "Hollowbrook", turns: 8, sideRooms: [2, 4], arrivals: [2, 3],
+          rooms: ["Stable Yard", "Loading Yard", "Well Square", "Trading Post"],
+          locals: [{ name: "Stablehand" }, { name: "Tearful Sweetheart" }, { name: "Well-Keeper", room: "Well Square" }, { name: "Trading Post Clerk", room: "Trading Post" }],
+          arrive: "",
+          leave: "The Caravan Master cracks the whip and the wagons roll out of Hollowbrook, the village shrinking behind them.",
+        },
+        {
+          name: "the Camp Grounds", turns: 6, sideRooms: [2, 4], arrivals: [2, 3],
+          rooms: ["Tents", "Creek Bank", "Hitching Line", "Fire Pit"],
+          locals: [{ name: "Wandering Minstrel" }, { name: "Hitchhiker" }, { name: "Camp Cook", room: "Fire Pit" }, { name: "Creek Angler", room: "Creek Bank" }],
+          arrive: "The caravan pulls off the road at the Camp Grounds. Tents go up, the mule is watered, and a fire is lit.",
+          leave: "The fire is kicked out, the tents come down, and the caravan rattles off down the road again.",
+        },
+        {
+          name: "Millford", turns: 6, sideRooms: [2, 4], arrivals: [2, 3],
+          rooms: ["Market Stalls", "Town Square", "Smithy", "Tavern Yard"],
+          locals: [{ name: "Lamplighter" }, { name: "Pickpocket" }, { name: "Stallkeeper", room: "Market Stalls" }, { name: "Blacksmith", room: "Smithy" }],
+          arrive: "The caravan rolls into Millford on market day. Stalls, smoke from the smithy, and far too many people.",
+          leave: "Trade done, the caravan squeezes out of Millford through the market crowd.",
+        },
+        {
+          name: "Greywater Ferry", turns: 6, sideRooms: [2, 4], arrivals: [2, 3],
+          rooms: ["Riverside Shrine", "Reed Beds", "Toll House", "Ferry Landing"],
+          locals: [{ name: "River Pilgrim" }, { name: "Reed Cutter" }, { name: "Toll Keeper", room: "Toll House" }, { name: "Ferryman", room: "Ferry Landing" }],
+          arrive: "The caravan reaches the river at Greywater Ferry and waits its turn for the crossing.",
+          leave: "The wagons are poled across the grey water, and the caravan takes the last stretch of road to the coast.",
+        },
+      ],
+      destination: {
+        name: "Lonmouth",
+        arrive: "Salt on the wind, gulls overhead: the caravan rolls through the gates of Lonmouth at last.",
+      },
+    },
+    locationCreatures: [
+      { id: "pack_mule", name: "Pack Mule", ap: 3, discipline: 2, max: 1, rooms: ["Lead Wagon", "Supply Wagon", "Handcart"], description: "Carries more than its share and complains about all of it." },
+      { id: "wagon_dog", name: "Wagon Dog", ap: 2, discipline: 3, max: 1, rooms: ["Lead Wagon", "Supply Wagon", "Handcart"], description: "Rides up front and barks at every milestone." },
+      { id: "crated_hen", name: "Crated Hen", ap: 1, discipline: 1, rooms: ["Supply Wagon", "Handcart"], description: "Bound for market, and lays an egg in protest every morning." },
+      { id: "barn_cat", name: "Barn Cat", ap: 2, discipline: 2, rooms: ["Stable Yard", "Loading Yard"], description: "Hollowbrook's best mouser. It watches the wagons with suspicion." },
+      { id: "camp_raccoon", name: "Camp Raccoon", ap: 2, discipline: 2, rooms: ["Tents", "Fire Pit", "Hitching Line"], description: "Comes to every camp, and leaves with something." },
+      { id: "market_pigeon", name: "Market Pigeon", ap: 1, discipline: 1, rooms: ["Market Stalls", "Town Square"], description: "Fat on spilled grain and dropped pastries." },
+      { id: "river_frog", name: "River Frog", ap: 1, discipline: 2, rooms: ["Reed Beds", "Ferry Landing"], description: "Croaks at the ferry every time it lands." },
+    ],
   },
   // ── Seasonal ──
   {
@@ -1382,6 +1515,35 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "lesser_chest":            { plausibility: -1, note: "In a mimic nest, the hunters open every chest first." } },
     "Cold Storage":        { "lesser_barrel":           { plausibility: 1, note: "Barrels of salted goods are kept cold." },
                              "lesser_crate":            { plausibility: 1, note: "Crates of perishables line the cold room." } },
+  },
+  // ── The Traveling Caravan · Minor–Apex mimics · wearable forms: Minor–Apex ──
+  traveling_caravan: {
+    "Lead Wagon":       { "lesser_chest":            { plausibility: 1, note: "The Caravan Master keeps the strongbox up front, where they can see it." },
+                          "minor_book":              { plausibility: 1, note: "Ledgers and manifests ride with the Caravan Master." } },
+    "Supply Wagon":     { "lesser_crate":            { plausibility: 1, note: "Crates, and more crates, roped down tight." },
+                          "lesser_barrel":           { plausibility: 1, note: "Water barrels for the road." },
+                          "grand_carriage":          { plausibility: -2, note: "A whole carriage inside a wagon?" } },
+    "Handcart":         { "lesser_crate":            { plausibility: 1, note: "One more crate on the handcart." },
+                          "lesser_barrel":           { plausibility: 1, note: "A barrel lashed to the handcart." } },
+    "Stable Yard":      { "apex_stable":             { plausibility: 1, note: "A stable in the stable yard. Of course." } },
+    "Loading Yard":     { "grand_carriage":          { plausibility: 2, note: "One more wagon, waiting to be loaded." },
+                          "lesser_crate":            { plausibility: 1, note: "Crates waiting for the wagons." } },
+    "Well Square":      { "greater_wishing_well":    { plausibility: 1, note: "Hollowbrook's well, or near enough." } },
+    "Trading Post":     { "lesser_crate":            { plausibility: 1, note: "Goods in, goods out." } },
+    "Tents":            { "minor_pillow":            { plausibility: 1, note: "Bedrolls and pillows everywhere." } },
+    "Fire Pit":         { "lesser_barrel":           { plausibility: 1, note: "Camp stores by the fire." },
+                          "minor_teapot":            { plausibility: 1, note: "There's always a kettle on the fire." } },
+    "Market Stalls":    { "minor_jewelry_box":       { plausibility: 1, allure: 1, note: "Trinkets for sale on every stall." },
+                          "minor_goblet":            { plausibility: 1, note: "Cups and goblets, three for a penny." } },
+    "Town Square":      { "greater_statue":          { plausibility: 1, note: "Millford's founder, in stone, looking pleased with himself." } },
+    "Smithy":           { "lesser_barrel":           { plausibility: 1, note: "The smith's quenching barrel." } },
+    "Tavern Yard":      { "lesser_barrel":           { plausibility: 1, note: "Ale barrels stacked by the back door." },
+                          "minor_beer_stein":        { plausibility: 1, note: "Somebody left their stein out here." } },
+    "Riverside Shrine": { "lesser_reliquary":        { plausibility: 1, note: "Offerings for a safe crossing." },
+                          "minor_candlestick":       { plausibility: 1, note: "Candles for the river's dead." } },
+    "Toll House":       { "lesser_chest":            { plausibility: 1, note: "The toll box." } },
+    "Ferry Landing":    { "lesser_crate":            { plausibility: 1, note: "Cargo waiting its turn for the ferry." } },
+    "Reed Beds":        { "lesser_chest":            { plausibility: -2, note: "A chest in the reeds? Somebody lost it, or hid it." } },
   },
   // ── The Sinking Ship · Lesser+ mimics · wearable forms: Minor–Apex ──
   sinking_ship: {

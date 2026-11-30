@@ -41,10 +41,12 @@ export default function RoomMap({
   location, mimicRoom = null, lureRange = 0, adventurers = [], creatures = [], rivals = [], remains = [], distracted = [], markers = [], formName,
 }: RoomMapProps) {
   const plan = floorPlan(location);
-  // Rooms still sealed in this hunt (the Long After's dig): in their places, but not yet named
+  // Rooms still sealed in this hunt (the Long After's dig): in their places, but not yet named. The
+  // caravan's closed side rooms just aren't there (its stops share cells), but the map keeps its width.
   const whole = LOCATIONS.find(l => l.id === location.id) ?? location;
-  const sealed = whole === location ? [] : floorPlan(whole).cells.filter(c => !location.rooms.includes(c.room));
-  const cols = Math.max(plan.cols, ...sealed.map(c => c.col + 1));
+  const sealed = whole === location || whole.caravan ? [] : floorPlan(whole).cells.filter(c => !location.rooms.includes(c.room));
+  const cols = Math.max(plan.cols, ...sealed.map(c => c.col + 1), whole.caravan ? floorPlan(whole).cols : 0);
+  const wagons: readonly string[] = whole.caravan?.wagons ?? [];
   return (
     <div className="room-map" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {sealed.map(cell => {
@@ -72,6 +74,8 @@ export default function RoomMap({
             data-distracted={distracted.includes(cell.room) || undefined}
             data-door-right={cell.doorRight || undefined}
             data-door-down={cell.doorDown || undefined}
+            data-wagon={wagons.includes(cell.room) || undefined}
+            title={wagons.includes(cell.room) ? "One of the caravan's wagons: it moves on with the caravan" : undefined}
           >
             <p className="room-name">{cell.room}</p>
             <div className="room-occupants">

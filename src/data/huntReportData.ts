@@ -54,6 +54,8 @@ export interface HuntReportInput {
   readonly mimicsDevoured: number;
   /** The Sinking Ship went down. */
   readonly sank: boolean;
+  /** The Traveling Caravan: how its road ended (see Hunt.caravanEnd). */
+  readonly caravan?: "arrived" | "leftBehind" | "devoured";
   /** For locations that tell their own story (LOCATION_REPORTS). */
   readonly locationId?: string;
   /** The volcano erupted this hunt (the Tear in Time): the tablet comes out scorched. */
@@ -286,6 +288,9 @@ function missingNotice(c: Ctx): HuntReport {
     ...(converted.length ? [`${the(converted[0].name, true)} was found wandering the road, asking strangers whether they have heard the good news about the ${form}. They are not considered a reliable witness.`] : []),
     ...(input.mimicsDevoured ? [`Locals report the screaming from inside has stopped, which they had not expected to find more worrying.`] : []),
     ...(input.sank ? [`The ship they boarded has gone down. No lifeboats were recovered.`] : []),
+    ...(input.caravan === "devoured" ? [`Their caravan was found standing on the road, the mule still in harness. Where it was bound, nobody can say.`] : []),
+    ...(input.caravan === "arrived" ? [`Their caravan reached Lonmouth on time, short several passengers and, by the manifest, one crate over.`] : []),
+    ...(input.caravan === "leftBehind" ? [`Their caravan reached Lonmouth without them. The Caravan Master says it waits for no one.`] : []),
     pick([
       `Anyone with information is asked to report to the Guild. Do not go looking yourself.`,
       `The Guild reminds members to sign out before entering a site, so we know where to stop looking.`,
@@ -332,6 +337,13 @@ function bardsVerse(c: Ctx): HuntReport {
   ]));
   if (input.mimicsDevoured) {
     stanzas.push(`And deeper in, the old ones hid,\n${numberWord(input.mimicsDevoured).toLowerCase()} more of the hungry kind;\nbut something hungrier came through\nand left not one behind.`);
+  }
+  if (input.caravan) {
+    stanzas.push({
+      arrived: `The caravan came to Lonmouth\nwith one crate more than planned;\nthe Master counted twice, and frowned,\nand let the extra stand.`,
+      leftBehind: `The wagons rolled on at morning,\nand none of them looked back;\nbut something sat at the roadside\nand watched them down the track.`,
+      devoured: `The wagons stand on the empty road,\nthe mule still in its traces;\nwherever they were bound for, friends,\nthey never reached those places.`,
+    }[input.caravan]);
   }
   if (input.sank) {
     stanzas.push(`The ship went down with all her gold,\nthe lifeboats pulled away;\nand something swam beneath them\nall the long way to the bay.`);

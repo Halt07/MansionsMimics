@@ -12,7 +12,7 @@ import {
   BURN_SUSPICION, advanceRareLocation, formBurn, locationBurn, shuffle, tickBurns, type RareLocationState,
 } from "./core";
 import {
-  addLurkers, addRealMonster, addStray, dressParty, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
+  addLurkers, addRealMonster, addStray, caravanParty, dressParty, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
 } from "./events";
 import { STAT_CAP, getActiveForm, isMagicUser, withCount, withFormUsed } from "./stats";
 import { withDiscovered } from "./codex";
@@ -204,8 +204,10 @@ export function spawnSmallCreatures(loc: HuntLocation, random: () => number = Ma
   const count = 3 + Math.floor(random() * 3);
   const creatures: SmallCreature[] = [];
   for (let i = 0; i < count; i++) {
-    // Skip any creature that has already reached its limit for the hunt (e.g. one reindeer)
-    const open = pool.filter(t => !t.max || creatures.filter(c => c.id === t.id).length < t.max);
+    // Skip any creature that has already reached its limit for the hunt (e.g. one reindeer), or
+    // whose rooms aren't open (the caravan's later stops)
+    const open = pool.filter(t => (!t.max || creatures.filter(c => c.id === t.id).length < t.max)
+      && (!t.rooms || t.rooms.some(r => loc.rooms.includes(r as RoomName))));
     if (open.length === 0) break;
     const template = open[Math.floor(random() * open.length)];
     // Some creatures keep to certain rooms (the Lodge's reindeer stays out by the woodpile)
@@ -304,6 +306,8 @@ export function startHunt(
   // them, everyone in costume, a few walking together and the rest spread out
   const base = withWarmth(bounty
     ? generateBountyParty(location, character.mass, random)
+    // The caravan's own, and the locals at its first stop (`location` has just that stop's side rooms open)
+    : location.caravan ? caravanParty(location, location.rooms.filter(r => !location.caravan?.wagons.includes(r)), random)
     : generateParty(location, character.tier, character.mass, random), location, random);
   const withMonster = bounty ? base : addRealMonster(base, location, character.tier, character.mass, random);
   const { party: strayed, stray } = addStray(withMonster, location, character.tier, character.mass, random);

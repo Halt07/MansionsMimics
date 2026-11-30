@@ -19,6 +19,12 @@ entries as decisions are made, with the reason if one was given.
 ## Rare locations
 
 - **Rare locations have a tier range** (`minTier` to `maxTier`): a mimic past the `maxTier` has outgrown the place and it no longer opens for it. Every rare location runs to Apex for now; the range exists so that, as more are added, small ones can drop out of a big mimic's draw instead of drowning out the ones meant for it.
+- **The Traveling Caravan runs Minor to Apex,** so every mimic can find it (a playtester was already at Apex). It's the only rare location a Minor mimic can find, so for a Minor mimic every rare that opens is the caravan.
+- **The caravan's route:** four stops you can explore (Hollowbrook 8 turns, then the Camp Grounds, Millford and Greywater Ferry, 6 turns each), 5 turns on the road between them, then Lonmouth on turn 46. The destination ends the hunt rather than being a stop of its own. Each stop opens 2–4 of its 4 side rooms and brings 2–3 of its locals; never more than 10 people in the hunt at once.
+- **When the caravan moves on,** its own four (Caravan Master, Teamster, Caravan Guard, Peddler) always climb back aboard at the nearest wagon. Anyone else still in a side room stays behind (gone from the hunt); anyone already on a wagon rides along, like someone joining partway. Each stop has locals who never leave their room, so reaching them means leaving the wagons.
+- **How the caravan hunt ends:** not on a wagon when it leaves, "You were left behind." (the hunt is over, survived, not a failure). All four of its own eaten: the caravan goes nowhere, everyone else scatters, and the hunt is a success with "I wonder where they were going? We'll never find out now..." Reaching Lonmouth: a success, and Along for the Ride.
+- **No boredom limit on the caravan:** the road is the clock, as the cold is at the Snowbound Lodge. (The route is 46 turns, under the 50-action limit, but meals and other actions don't line up with turns.)
+- **The Peddler carries treasure** (a pack of curios), the only adventurer besides the Ship's Captain who does.
 
 ## Seasonal locations
 

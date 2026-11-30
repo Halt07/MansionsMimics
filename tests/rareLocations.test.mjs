@@ -19,7 +19,7 @@ export default async function ({ gameData: m, ok }) {
   ok(m.advanceRareLocation(null, 'manor', 'Standard', 9, seq(0.5)).state === null, 'a roll of 15% or more opens nothing');
   const opened = m.advanceRareLocation(null, 'manor', 'Standard', 9, seq(0.1, 0));
   ok(opened.opened?.id === 'hollow_reliquary' && opened.state?.huntsLeft === m.RARE_LOCATION_HUNTS, 'a successful roll opens a qualifying rare location for 2 hunts');
-  ok(m.advanceRareLocation(null, 'manor', 'Minor', 3, seq(0.1, 0)).state === null, 'nothing opens if the mimic qualifies for no rare location');
+  ok(m.advanceRareLocation(null, 'manor', 'Minor', 3, seq(0.1, 0)).opened?.id === 'traveling_caravan', 'a Minor mimic qualifies for one rare location: the Traveling Caravan');
   ok(m.advanceRareLocation(null, 'manor', 'Apex', 40, seq(0.1, 0)).opened, 'an Apex mimic can still find rare locations');
   let opens = 0;
   for (let i = 0; i < 20000; i++) if (m.advanceRareLocation(null, 'manor', 'Standard', 9).opened) opens++;

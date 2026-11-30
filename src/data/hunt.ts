@@ -11,10 +11,11 @@ import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { LOCATIONS, type HuntLocation, type RoomName } from "./locationData";
 import { getBehaviorReactions, type BehaviorContext, type BehaviorTrigger } from "./behaviors";
 import { BURN_HUNTS, burnAfterDiscovery } from "./core";
+import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
   RIVAL_STATS, chillParty, distractedRooms, fireworksDue, fireworksRummage, isNestCleared, sinkingWarning,
-  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
+  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, nearestWagon, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
 } from "./events";
 import { DUPLICATE_ROOM_SUSPICION, resolveStealth } from "./lure";
 import { notices } from "./movement";
@@ -66,6 +67,14 @@ export interface Hunt {
   minions?: Minion[];
   /** The Hollow Court: minions arrived and waiting to be placed. */
   minionsToPlace?: number;
+  /** The Traveling Caravan: the side rooms open around the wagons at this stop (none on the road). `location` is the place with only these. */
+  caravanRooms?: RoomName[];
+  /**
+   * The Traveling Caravan: how it ended, once it has. Arrived at the destination; left behind at a
+   * stop; or the caravan's own people are all gone (eaten), so it goes nowhere. Everyone left in
+   * the hunt then goes their own way, so the hunt is cleared (see huntCleared).
+   */
+  caravanEnd?: "arrived" | "leftBehind" | "devoured";
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -311,8 +320,8 @@ export class Turn {
   countAction() {
     const actionCount = this.hunt.actionCount + 1;
     this.set({ actionCount });
-    // Snowed in, the party can't wander off: the cold is the only clock
-    if (actionCount >= ACTION_LIMIT && !this.hunt.location.snowbound && !this.hunt.ending) {
+    // Snowed in, the party can't wander off: the cold is the only clock. The caravan keeps its own schedule.
+    if (actionCount >= ACTION_LIMIT && !this.hunt.location.snowbound && !this.hunt.location.caravan && !this.hunt.ending) {
       this.info(`After ${ACTION_LIMIT} uneventful turns, the adventurers grow bored and depart. Nothing interesting here.`);
       this.system(`The party leaves ${the(this.hunt.location.name)} of their own accord. Find new prey.`);
       this.set({ ending: "abandoned" });
@@ -386,6 +395,7 @@ export class Turn {
     if (location.dig && !this.over) this.dig();
     if (location.tarPits && !this.over) this.tar();
     if (location.eruption && !this.over) this.erupt();
+    if (location.caravan && !this.over) this.caravan();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -427,6 +437,110 @@ export class Turn {
         this.set({ minions: (this.hunt.minions ?? []).map(x => x.id === minion.id ? { ...x, meals, destroyed } : x) });
       }
     }
+  }
+
+  // The Traveling Caravan: a warning the turn before it leaves a stop; leaving (the side rooms are
+  // gone, with whoever is in them, the mimic included); pulling in at the next stop; and the end of the road
+  private caravan() {
+    const { location, turn, mimicRoom } = this.hunt;
+    const caravan = location.caravan;
+    if (!caravan) return;
+    const table = caravanTimetable(caravan);
+    const leaving = table.stops.findIndex(s => s.depart === turn);
+    if (leaving >= 0) return this.caravanDeparts(leaving);
+    if (turn === table.destination) return this.caravanArrives();
+    const arriving = table.stops.findIndex((s, i) => i > 0 && s.arrive === turn);
+    if (arriving >= 0) return this.caravanStops(arriving);
+    const soon = table.stops.findIndex(s => s.depart - 1 === turn);
+    if (soon >= 0) {
+      const aboard = (caravan.wagons as readonly RoomName[]).includes(mimicRoom);
+      this.alert(aboard
+        ? `🐴 The drivers are hitching up. The caravan leaves ${caravan.stops[soon].name} after your next move.`
+        : `🐴 The drivers are hitching up. The caravan leaves ${caravan.stops[soon].name} after your next move, and you're not aboard a wagon!`);
+    }
+  }
+
+  /** The whole place, every room (the hunt's location is only what's open now). */
+  private get wholeLocation(): HuntLocation {
+    return LOCATIONS.find(l => l.id === this.hunt.location.id) ?? this.hunt.location;
+  }
+
+  /** Everyone still in the hunt goes their own way (the caravan's road is over, one way or another), and the hunt is done. */
+  private caravanEnds(end: NonNullable<Hunt["caravanEnd"]>) {
+    this.set({ caravanEnd: end, party: this.hunt.party.map(a => stillInHunt(a) ? { ...a, isAlive: false, isAttracted: false, fled: true } : a) });
+    this.record("survived");
+  }
+
+  private caravanDeparts(index: number) {
+    const caravan = this.hunt.location.caravan;
+    if (!caravan) return;
+    const stop = caravan.stops[index];
+    const wagons = caravan.wagons as readonly RoomName[];
+    const { mimicRoom } = this.hunt;
+    if (!wagons.includes(mimicRoom)) {
+      this.alert(`🐴 Wheels creak, the whip cracks, and the caravan rolls out of ${stop.name} without you.`);
+      this.system(`You were left behind.`);
+      this.caravanEnds("leftBehind");
+      return;
+    }
+    // Its own people climb back aboard (at the nearest wagon); anyone else not on a wagon stays behind
+    const view = this.hunt.location;
+    const boarded: PartyMember[] = [];
+    const stayed: string[] = [];
+    const party = this.hunt.party.map(a => {
+      if (!stillInHunt(a) || wagons.includes(a.location)) return a;
+      if (isCaravanMember(view, a)) {
+        const moved = { ...a, location: nearestWagon(view, a.location), isAttracted: false };
+        boarded.push(moved);
+        return moved;
+      }
+      stayed.push(a.name);
+      return { ...a, isAlive: false, isAttracted: false, fled: true };
+    });
+    this.set({
+      party,
+      creatures: this.hunt.creatures.filter(c => c.isConsumed || wagons.includes(c.location)),
+      caravanRooms: [],
+      location: caravanView(this.wholeLocation, []),
+    });
+    this.info(`🐴 ${stop.leave}`);
+    if (boarded.length) this.info(`${boarded.map(a => a.name).join(", ")} ${boarded.length === 1 ? "climbs" : "climb"} back aboard.`);
+    if (stayed.length) this.info(`${stayed.join(", ")} ${stayed.length === 1 ? "stays" : "stay"} behind.`);
+    // Climbing aboard your wagon, they get a look at you
+    this.stealth(boarded.filter(a => a.location === mimicRoom && notices(a)));
+  }
+
+  private caravanStops(index: number) {
+    const caravan = this.hunt.location.caravan;
+    if (!caravan) return;
+    const stop = caravan.stops[index];
+    const open = pickSideRooms(stop, this.random);
+    this.set({ caravanRooms: open, location: caravanView(this.wholeLocation, open) });
+    this.info(`🏘️ ${stop.arrive}`);
+    this.info(`Around the wagons: the ${open.join(", the ")}.`);
+    const locals = caravanLocals(stop, open, caravan.maxPeople - this.active.length, `stop${index}`, this.random);
+    if (locals.length) {
+      this.set({ party: [...this.hunt.party, ...locals] });
+      this.update({ adventurersMet: withDiscovered(this.character.adventurersMet, locals) });
+      locals.forEach(a => this.info(`${a.name} (${a.type}) is at the ${a.location}.`));
+    }
+    // And something small from the place (a cat, a pigeon…)
+    const pool = this.hunt.location.locationCreatures.filter(c => c.rooms?.some(r => open.includes(r as RoomName)));
+    if (pool.length) {
+      const template = this.pick(pool);
+      const rooms = open.filter(r => template.rooms?.includes(r));
+      this.set({ creatures: [...this.hunt.creatures, { ...template, uid: `sc_stop${index}`, isConsumed: false, location: this.pick(rooms) }] });
+    }
+  }
+
+  private caravanArrives() {
+    const caravan = this.hunt.location.caravan;
+    if (!caravan) return;
+    this.alert(`🏙️ ${caravan.destination.arrive}`);
+    this.info(`The passengers climb down and scatter into the streets. Nobody counts the crates.`);
+    this.update({ caravanArrived: true });
+    this.evolve(`🐴 Along for the Ride! You rode the whole road to ${caravan.destination.name}, and nobody ever noticed the extra passenger.`);
+    this.caravanEnds("arrived");
   }
 
   // The Long After: every few turns the dig opens another sealed room (cut free of the vines, or
@@ -650,6 +764,14 @@ export class Turn {
         staring.forEach(() => this.info(CAT_KNOWS_LINE));
         this.set({ catsThatKnow: [...hunt.catsThatKnow, ...staring.map(c => c.uid)] });
       }
+    }
+    // The Traveling Caravan: once its own people are all gone, it isn't going anywhere
+    const caravan = this.hunt.location.caravan;
+    if (caravan && !this.hunt.ending && !this.hunt.caravanEnd
+      && !this.hunt.party.some(a => isCaravanMember(this.hunt.location, a) && stillInHunt(a))) {
+      this.info(`The last of the caravan's own is gone. The wagons stand still on the road, and the other travelers take what they can carry and go.`);
+      this.info(`I wonder where they were going? We'll never find out now...`);
+      this.caravanEnds("devoured");
     }
     if (huntCleared(this.hunt)) this.record("survived");
     return { hunt: this.hunt, character: this.character, changes: this.changes, log: this.log, evolve: this.readyToEvolve, chooseForms: this.chooseForms };
