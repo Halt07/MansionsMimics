@@ -42,7 +42,7 @@ export default function LocationCard({ location: loc, knowledge, hunts }: Locati
               </span>
             ) : (
               <span className="text-[11px] px-1.5 py-0.5 rounded border border-orange-400/40 text-orange-400 bg-orange-400/5">
-                {loc.minTier}+{loc.minMass ? ` · Mass ${loc.minMass}+` : ""}
+                {loc.maxTier ? `${loc.minTier}–${loc.maxTier}` : `${loc.minTier}+`}{loc.minMass ? ` · Mass ${loc.minMass}+` : ""}
               </span>
             )}
             <span className={`text-[11px] ${visited ? "text-primary" : "text-muted-foreground/70 italic"}`}>

@@ -16,6 +16,10 @@ entries as decisions are made, with the reason if one was given.
 
 - **The haunted places save a place in every party for their own** (`nativeShare: 1`): the Lonely Moor (the Swamp Hag, Wailing Banshee, Cursed Revenant, Werewolf), the Haunted Roadside Inn and the Cursed Chapel (their undead, and the chapel's Gargoyle). Without it, each haunt was about 1 party in 90, too rare for the places to feel haunted, or for Connoisseur to be reasonable. Other places with adventurers tied to them don't save a place: there, being tied to a location only means they appear nowhere else.
 
+## Rare locations
+
+- **Rare locations have a tier range** (`minTier` to `maxTier`): a mimic past the `maxTier` has outgrown the place and it no longer opens for it. Every rare location runs to Apex for now; the range exists so that, as more are added, small ones can drop out of a big mimic's draw instead of drowning out the ones meant for it.
+
 ## Seasonal locations
 
 - **Open to every tier while their holiday is on.** Nobody should miss a holiday for being too small or too big.

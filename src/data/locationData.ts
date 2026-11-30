@@ -30,6 +30,11 @@ interface LocationDef {
   readonly name: string;
   readonly description: string;
   readonly minTier: Tier;
+  /**
+   * The largest tier that can still find it (no limit if omitted). Meant for rare locations, so a
+   * mimic outgrows the small ones and the big ones aren't drowned out by them.
+   */
+  readonly maxTier?: Tier;
   readonly minMass?: number;
   readonly flavorText: string;
   readonly rooms: readonly string[];
@@ -615,7 +620,7 @@ const LOCATION_DATA = [
 
   // ── Rare locations (open briefly at random; see advanceRareLocation) ──
   {
-    id: "hollow_reliquary", name: "The Hollow Reliquary", minTier: "Standard",
+    id: "hollow_reliquary", name: "The Hollow Reliquary", minTier: "Standard", maxTier: "Apex",
     description: "A half-ruined shrine built around a sacred chest that once \"consumed the unworthy.\" Pilgrims still come.",
     flavorText: "The altar where the chest once stood is bare, scrubbed clean, and waiting. The faithful say it will return.",
     rooms: ["Nave", "Reliquary Vault", "Candle Gallery", "Pilgrims' Dormitory", "Bell Loft", "Ossuary"],
@@ -642,7 +647,7 @@ const LOCATION_DATA = [
     alwaysIncludes: ["Wide-Eyed Pilgrim"],
   },
   {
-    id: "mimic_nest", name: "The Mimic Nest", minTier: "Greater",
+    id: "mimic_nest", name: "The Mimic Nest", minTier: "Greater", maxTier: "Apex",
     description: "A derelict dockside warehouse where cargo shifts on its own and porters stop coming back. Your kind has nested here — and one of them is very old.",
     flavorText: "Too many crates. Too many chests. Some of them are breathing.",
     rooms: ["Loading Dock", "Crate Stacks", "Foreman's Office", "Cold Storage", "Rope Loft", "Bonded Vault"],
@@ -668,7 +673,7 @@ const LOCATION_DATA = [
     rivalNest: [3, 4],
   },
   {
-    id: "sinking_ship", name: "The Sinking Ship", minTier: "Lesser",
+    id: "sinking_ship", name: "The Sinking Ship", minTier: "Lesser", maxTier: "Apex",
     description: "A merchant ship holed on the rocks and going down fast. Its captain refuses to leave without the strongbox.",
     flavorText: "Every timber groans. The water is already in the hold, and rising. Whatever you mean to eat, eat it quickly.",
     rooms: ["Main Deck", "Quarterdeck", "Captain's Cabin", "Galley", "Cargo Hold", "Bilge"],
