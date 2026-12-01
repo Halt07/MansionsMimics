@@ -57,6 +57,7 @@ export function createCompanion(
     partialLoot: option.partialLoot ?? ["scruff of fur", "a claw", "patch of hide"],
     wholeMealMass: option.wholeMealMass,
     behavior: option.behavior && random() < (option.behaviorChance ?? 1) ? option.behavior : undefined,
+    fearless: option.fearless,
     apReward: option.ap,
     id,
     isAlive: true,

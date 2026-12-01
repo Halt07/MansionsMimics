@@ -6,7 +6,7 @@
 // ============================================================
 import {
   type AdventurerType, type CompanionType, type InteractionStyle, type Material,
-  type PerceptionSense, type TeachableTrait, type Tier, type Trait, type UtilityTag,
+  type BranchTier, type PerceptionSense, type TeachableTrait, type Tier, type Trait, type UtilityTag,
 } from "./vocabulary";
 import type { LocationId, RoomName } from "./locationData";
 
@@ -63,6 +63,8 @@ export interface CompanionOption {
   readonly behavior?: BehaviorId;
   /** Chance (0–1) that a spawned companion actually has `behavior` (default 1: always). */
   readonly behaviorChance?: number;
+  /** Afraid of nothing, not even a Primordial mimic (see innateFear). */
+  readonly fearless?: boolean;
 }
 
 /**
@@ -120,6 +122,8 @@ export interface AdventurerTemplate {
   readonly convertedName?: string;
   /** Something valuable carried, swallowed along with them when consumed whole (not by bites). */
   readonly treasure?: Treasure;
+  /** Afraid of nothing, not even a Primordial mimic (see innateFear). Set from a companion's option. */
+  readonly fearless?: boolean;
 }
 
 // ============================================================
@@ -1573,7 +1577,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
       options: [
         {
           nameSuffix: "'s Giant Goose", type: "AnimalCompanion", ap: 6, discipline: 2, constitution: 4, weight: 2,
-          description: "A goose the size of a draft horse, ill-tempered and very, very loud.",
+          description: "A goose the size of a draft horse, ill-tempered and very, very loud.", fearless: true,
           group: "giantKin", wholeMealMass: 32, behavior: "keenHearing",
           perceptionAffinity: { material: 0, structure: 0, weight: 1, text: 0, magical: 0, social: 0, spatial: 1, environmental: 1, acoustic: 2, presence: 1 },
           lootTraits: ["Soft"],
@@ -1581,7 +1585,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
         },
         {
           nameSuffix: "'s Golden Goose", type: "AnimalCompanion", ap: 8, discipline: 2, constitution: 4, weight: 1,
-          description: "The prized goose itself, its feathers gleaming like coins. Guarded jealously, and just as loud.",
+          description: "The prized goose itself, its feathers gleaming like coins. Guarded jealously, and just as loud.", fearless: true,
           group: "giantKin", wholeMealMass: 32, behavior: "keenHearing",
           perceptionAffinity: { material: 0, structure: 0, weight: 1, text: 0, magical: 0, social: 0, spatial: 1, environmental: 1, acoustic: 2, presence: 1 },
           lootMaterials: ["Golden Goose Down"],
@@ -2095,7 +2099,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── The Tear in Time (Primordial's hunting ground) ──
   // They teach only what can be learned elsewhere, so Master of Disguise never needs the Tear
   {
-    name: "Cave Hunter", type: "Hunter", discipline: 5, baseSuspicion: 3, constitution: 4, interactionStyle: "touch",
+    name: "Cave Hunter", type: "Hunter", discipline: 6, baseSuspicion: 3, constitution: 4, interactionStyle: "touch",
     group: "beyondApex", locations: ["tear_in_time"],
     // Spoiled meat is no meal, and a carcass draws bigger predators than he wants to meet
     repelledBy: { traits: ["Foul"] },
@@ -2114,7 +2118,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     },
   },
   {
-    name: "Firekeeper", type: "Commoner", discipline: 3, baseSuspicion: 1, constitution: 2, interactionStyle: "sight",
+    name: "Firekeeper", type: "Commoner", discipline: 4, baseSuspicion: 1, constitution: 2, interactionStyle: "sight",
     group: "beyondApex", locations: ["tear_in_time"],
     repelledBy: { traits: ["Cold to Touch"] },
     quirks: ["Never lets the fire go out", "Warms anything that looks cold"],
@@ -2126,7 +2130,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a fire-blackened stick", "a pouch of tinder", "a scorched fur mitten"],
   },
   {
-    name: "Cave Painter", type: "Bard", discipline: 4, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
+    name: "Cave Painter", type: "Bard", discipline: 5, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
     group: "beyondApex", locations: ["tear_in_time"],
     quirks: ["Traces every new shape on the cave wall", "Stares a long time at outlines"],
     appliedQuirk: "{name} squints at the {form}, then starts sketching it in ochre.",
@@ -2137,7 +2141,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a lump of red ochre", "a charcoal-stained finger bone", "a brush of moss and fat"],
   },
   {
-    name: "Tribal Elder", type: "Druid", discipline: 5, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
+    name: "Tribal Elder", type: "Druid", discipline: 6, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
     group: "beyondApex", locations: ["tear_in_time"],
     quirks: ["Speaks to the spirit in every stone", "Leaves offerings on anything strange"],
     appliedQuirk: "{name} lays a bundle of herbs on the {form} and murmurs to it.",
@@ -2148,7 +2152,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a string of carved bone beads", "a bundle of dried herbs", "a feathered headdress"],
   },
   {
-    name: "Woolly Mammoth", type: "Beast", discipline: 4, baseSuspicion: 1, constitution: 8, interactionStyle: "touch",
+    name: "Woolly Mammoth", type: "Beast", discipline: 5, baseSuspicion: 1, constitution: 8, interactionStyle: "touch",
     group: "beyondApex", locations: ["tear_in_time"],
     repelledBy: { traits: ["Smoky"] },
     quirks: ["Rubs its flank against anything solid", "Trumpets at whatever won't get out of its way"],
@@ -2160,7 +2164,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a tuft of russet wool", "a chip of tusk ivory", "a clump of matted fur"],
   },
   {
-    name: "Raptor", type: "Beast", discipline: 4, baseSuspicion: 4, constitution: 3, interactionStyle: "touch",
+    name: "Raptor", type: "Beast", discipline: 5, baseSuspicion: 4, constitution: 3, interactionStyle: "touch",
     group: "beyondApex", locations: ["tear_in_time"],
     // Fast and jumpy: an extra die against a Strike, and gone from the room if it slips one
     behavior: "elusive",
@@ -2300,6 +2304,29 @@ export type PartyMember = Omit<AdventurerTemplate, "type" | "group"> & {
  */
 export const stillInHunt = (a: PartyMember): boolean =>
   a.isAlive && !a.isConsumed && !a.fled && !a.isDisappeared && !a.isConverted && !a.isFrozen && !a.isRoasted && !a.isBurned && !a.isSunk;
+
+/** Discipline lost to a Primordial mimic: something in every adventurer remembers the first one. */
+export const PRIMORDIAL_FEAR = 1;
+/** Things that can't feel fear. */
+const FEARLESS_TYPES: readonly (AdventurerType | CompanionType)[] = ["Construct", "Undead"];
+
+/**
+ * Innate fear: how much Discipline `adventurer` loses against this mimic when resisting a Lure, a
+ * Strike or a bite's hold (never in the stealth checks: fear doesn't make anyone less watchful).
+ * Nobody is afraid who can't feel fear (Constructs, the Undead), whose trade is facing mimics (the
+ * mimic hunters), who is only shopping (a buyer at the Feywild Market, `location`), or who is a goose.
+ */
+export function innateFear(
+  adventurer: Pick<PartyMember, "type" | "isMimicHunter" | "fearless" | "tiny">,
+  branchTier: BranchTier | null | undefined,
+  location?: { readonly market?: unknown },
+): number {
+  if (branchTier !== "Primordial") return 0;
+  if (adventurer.isMimicHunter || adventurer.fearless || FEARLESS_TYPES.includes(adventurer.type)) return 0;
+  // A buyer (see isBuyer in ./events): the market's own test, repeated here to keep this module free of rules
+  if (location?.market && !adventurer.tiny) return 0;
+  return PRIMORDIAL_FEAR;
+}
 
 // ============================================================
 // AP REWARDS & LOOT FALLBACKS

@@ -6,7 +6,7 @@
 // the result. Re-exported from ./gameData.
 // ============================================================
 import type { Appearance, MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
+import { getApReward, innateFear, stillInHunt, type PartyMember } from "./adventurerData";
 import { withDiscovered } from "./codex";
 import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetForChance, rollDice } from "./core";
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
@@ -447,6 +447,7 @@ function strikeBite(t: Turn, target: PartyMember, form: Form, dice: number, seen
   }
   const bite = resolveBite(target, {
     dice, patience: t.stats.patience, form, knownMaterials: character.learnedMaterials, snowbound: !!t.hunt.location.snowbound, witnesses: seen,
+    fear: innateFear(target, character.branchTier),
   }, t.random);
   if (!bite.latched) {
     t.escape(`${target.name} sidesteps your lunge — your jaws snap shut on nothing!`);
@@ -521,7 +522,7 @@ const STRONGBOX_SHRUGS = [
 /** Swallow them whole, treasure and all (or lunge, miss, and be seen). */
 function strikeSwallow(t: Turn, target: PartyMember, form: Form, dice: number, seen: Witnesses, looking: boolean) {
   const { character } = t;
-  const meal = resolveSwallow(target, character, { dice, form, witnesses: seen }, t.random);
+  const meal = resolveSwallow(target, character, { dice, form, witnesses: seen, fear: innateFear(target, character.branchTier) }, t.random);
   t.say(meal.swallowed ? "attack" : "escape", meal.narrative);
 
   if (!meal.swallowed && meal.oblivious) {
