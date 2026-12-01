@@ -68,6 +68,12 @@ export default function LocationCard({ location: loc, knowledge, hunts }: Locati
               ) : (
                 <div className="flex justify-between"><span className="text-muted-foreground">Party size:</span> <span className="text-foreground">{loc.partySize[0]}–{loc.partySize[1]}</span></div>
               )}
+              {visited && loc.market && (
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Buyers:</span> <span className="text-foreground text-right">Everyone but the tiny folk buys rather than gets eaten. Lure one in unseen ({loc.market.allure} allure here), and they take you home. Closes at dawn, after {loc.market.closesAt} turns</span></div>
+              )}
+              {visited && loc.carriedFrom && (
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Getting there:</span> <span className="text-foreground text-right">Only by being bought at the Feywild Market, and carried off</span></div>
+              )}
               {visited && loc.caravan && (
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">The road:</span> <span className="text-foreground text-right">{[...loc.caravan.stops.map(s => s.name), loc.caravan.destination.name].join(" → ")}. Be aboard a wagon whenever it moves on</span></div>
               )}

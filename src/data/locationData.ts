@@ -44,6 +44,27 @@ export interface Caravan {
   readonly maxPeople: number;
 }
 
+/** Someone who comes to the Feywild Market in some hunts, and carries off whatever they buy. */
+export interface MarketVisitor {
+  readonly name: string;
+  readonly chance: number;
+  readonly arrive: readonly [number, number];
+  readonly stays: number;
+  readonly room: string;
+  /** Where they take what they buy (a location id), the room it's set down in, and the room they're in themselves. */
+  readonly to: string;
+  readonly setDownIn: string;
+  readonly home: string;
+  readonly arriveLine: string;
+  readonly soldLine: string;
+}
+
+export interface Market {
+  readonly allure: number;
+  readonly closesAt: number;
+  readonly visitors: readonly MarketVisitor[];
+}
+
 export interface LocationCreature {
   readonly id: string;
   readonly name: string;
@@ -102,6 +123,20 @@ interface LocationDef {
    * Never more than `maxPeople` in the hunt at once.
    */
   readonly caravan?: Caravan;
+  /**
+   * The Feywild Market: nobody is easy to impress (`allure` on every Lure), and anyone who isn't
+   * `tiny` is a buyer, not prey. Lure one into your room without being seen through, and they buy
+   * you: an ordinary buyer carries you home (a meal, and the hunt is over); one of the `visitors`
+   * carries you off to another place, and the hunt goes on there. Each visitor comes in `chance`
+   * of hunts, on a turn in `arrive`, to `room`, and leaves `stays` turns later. The market closes
+   * at `closesAt` (no boredom limit). See Turn.market and sold in ./turns.
+   */
+  readonly market?: Market;
+  /**
+   * A place you only reach by being bought at the market and carried off (by `from`'s visitor):
+   * never on the hunting grounds, never drawn as a rare location, and in the Codex only once found.
+   */
+  readonly carriedFrom?: string;
   /** Seasonal locations are open only while this holiday is in season, to mimics of any tier. */
   readonly holiday?: HolidayId;
   /**
@@ -739,6 +774,99 @@ const LOCATION_DATA = [
     exclusiveRoster: true,
     alwaysIncludes: ["Ship's Captain"],
     sinkingTurns: 15,
+  },
+  {
+    // Everyone's a buyer but the tiny folk: impress the right one and they take you home
+    id: "feywild_market", name: "The Feywild Market", minTier: "Minor", maxTier: "Apex",
+    description: "A midnight market under the hollow hills, where the fey buy and sell things no mortal market would touch. Everything is for sale. So, it turns out, are you.",
+    flavorText: "Lanterns that are really fireflies, stalls that are really mushrooms, and buyers who know exactly what they want. Be what they want.",
+    rooms: ["Mushroom-Ring Gate", "Glimmer Stalls", "Moonlit Fountain", "Thornbriar Tent", "Hollow-Tree Stall", "Toadstool Tavern"],
+    roomGraph: {
+      "Mushroom-Ring Gate": ["Glimmer Stalls", "Moonlit Fountain"],
+      "Glimmer Stalls":     ["Mushroom-Ring Gate", "Thornbriar Tent"],
+      "Moonlit Fountain":   ["Mushroom-Ring Gate", "Thornbriar Tent", "Hollow-Tree Stall"],
+      "Thornbriar Tent":    ["Glimmer Stalls", "Moonlit Fountain", "Toadstool Tavern"],
+      "Hollow-Tree Stall":  ["Moonlit Fountain", "Toadstool Tavern"],
+      "Toadstool Tavern":   ["Thornbriar Tent", "Hollow-Tree Stall"],
+    },
+    partySize: [4, 6], suspicionGrowthRate: 1,
+    advantageTags: ["Valuable", "Decor", "Entertainment"],
+    imageHint: "a moonlit fairy market of mushroom stalls and firefly lanterns under a hollow hill",
+    rare: true,
+    exclusiveRoster: true,
+    market: {
+      allure: -2,
+      closesAt: 50,
+      visitors: [
+        {
+          name: "Traveling Merchant", chance: 0.5, arrive: [3, 10], stays: 15, room: "Mushroom-Ring Gate",
+          to: "curio_shop", setDownIn: "Back Room", home: "Appraiser's Desk",
+          arriveLine: "A mortal cart rattles through the Mushroom-Ring Gate: the Traveling Merchant, come to buy curiosities for his shop.",
+          soldLine: "The Traveling Merchant pays without haggling (a fey market spoils you for haggling), wraps you in sackcloth and loads you onto his cart. The road is long and bumpy.",
+        },
+        {
+          name: "Hobgoblin Haggler", chance: 0.5, arrive: [3, 10], stays: 15, room: "Toadstool Tavern",
+          to: "goblin_market", setDownIn: "Haggler's Stall", home: "Haggler's Stall",
+          arriveLine: "A Hobgoblin Haggler shoulders in through the Toadstool Tavern, sack over one shoulder, looking for bargains to sell on below.",
+          soldLine: "The Hobgoblin Haggler beats the price down to almost nothing, stuffs you in his sack, and carries you down, and down, and down, into the dark under the hill.",
+        },
+      ],
+    },
+    locationCreatures: [
+      { id: "glowcap_moth", name: "Glowcap Moth", ap: 1, discipline: 1, description: "Its wings are the color of the mushroom it was born on." },
+      { id: "toadstool_frog", name: "Toadstool Frog", ap: 1, discipline: 2, description: "Sits on the stalls, and croaks at the prices." },
+      { id: "jarred_wisp", name: "Will-o'-Wisp in a Jar", ap: 2, discipline: 1, max: 1, description: "For sale. It would rather not be." },
+      { id: "market_hare", name: "Moon Hare", ap: 2, discipline: 3, description: "Nobody owns it, and it sells nothing. It just likes markets." },
+    ],
+  },
+  // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
+  {
+    id: "curio_shop", name: "The Curio Shop", minTier: "Minor", carriedFrom: "feywild_market",
+    description: "The Traveling Merchant's antiques shop, crammed with everything he has ever bought on the road. Including, now, you.",
+    flavorText: "Dust, price tags, and a bell over the door. Every object here has a story. Yours has teeth.",
+    rooms: ["Display Window", "Shop Floor", "Back Room", "Appraiser's Desk", "Cellar Stock", "Upstairs Lodging"],
+    roomGraph: {
+      "Display Window":   ["Shop Floor"],
+      "Shop Floor":       ["Display Window", "Appraiser's Desk"],
+      "Back Room":        ["Appraiser's Desk", "Cellar Stock"],
+      "Appraiser's Desk": ["Shop Floor", "Back Room", "Upstairs Lodging"],
+      "Cellar Stock":     ["Back Room"],
+      "Upstairs Lodging": ["Appraiser's Desk"],
+    },
+    partySize: [3, 4], suspicionGrowthRate: 1,
+    advantageTags: ["Valuable", "Decor", "Storage"],
+    imageHint: "a cluttered antiques shop at dusk, price tags on everything, a bell over the door",
+    exclusiveRoster: true,
+    locationCreatures: [
+      { id: "shop_cat", name: "Shop Cat", ap: 2, discipline: 2, description: "Sleeps on the most expensive thing in the shop, always." },
+      { id: "dust_moth", name: "Dust Moth", ap: 1, discipline: 1, description: "Lives in the furs. Eats the furs." },
+      { id: "caged_pixie", name: "Caged Pixie", ap: 3, discipline: 2, max: 1, description: "Bought at the same market you were. Not for sale; for display." },
+      { id: "cellar_mouse", name: "Cellar Mouse", ap: 1, discipline: 1, rooms: ["Cellar Stock", "Back Room"], description: "Has nibbled the corner off every crate down here." },
+    ],
+  },
+  {
+    id: "goblin_market", name: "The Goblin Market", minTier: "Minor", carriedFrom: "feywild_market",
+    description: "The black market under the hill, where the goblins sell what was stolen, smuggled or never meant to be sold at all.",
+    flavorText: "Torchlight, haggling, and a sign in goblin that roughly reads: NO REFUNDS. NO QUESTIONS. NO.",
+    rooms: ["Tunnel Mouth", "Haggler's Stall", "Fence's Den", "Fungus Bazaar", "Smugglers' Cistern", "Pit Ring"],
+    roomGraph: {
+      "Tunnel Mouth":       ["Haggler's Stall", "Fence's Den"],
+      "Haggler's Stall":    ["Tunnel Mouth", "Fungus Bazaar"],
+      "Fence's Den":        ["Tunnel Mouth", "Fungus Bazaar", "Smugglers' Cistern"],
+      "Fungus Bazaar":      ["Haggler's Stall", "Fence's Den", "Pit Ring"],
+      "Smugglers' Cistern": ["Fence's Den", "Pit Ring"],
+      "Pit Ring":           ["Fungus Bazaar", "Smugglers' Cistern"],
+    },
+    partySize: [3, 4], suspicionGrowthRate: 1,
+    advantageTags: ["Valuable", "Storage", "Entertainment"],
+    imageHint: "a torchlit underground goblin bazaar of stolen goods, stalls carved into the rock",
+    exclusiveRoster: true,
+    locationCreatures: [
+      { id: "cave_rat", name: "Cave Rat", ap: 1, discipline: 1, description: "Blind, fat, and on the goblins' payroll." },
+      { id: "glowworm", name: "Glowworm", ap: 1, discipline: 1, description: "Hung from the ceiling as a lamp, against its will." },
+      { id: "tunnel_bat", name: "Tunnel Bat", ap: 1, discipline: 2, description: "Roosts over the Pit Ring and cheers, in its way." },
+      { id: "fungus_toad", name: "Fungus Toad", ap: 2, discipline: 2, description: "Grows mushrooms on its back. The goblins sell those too." },
+    ],
   },
   {
     // Three wagons down the middle; each stop's side rooms open around them (see roomLayouts)
@@ -1515,6 +1643,43 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "lesser_chest":            { plausibility: -1, note: "In a mimic nest, the hunters open every chest first." } },
     "Cold Storage":        { "lesser_barrel":           { plausibility: 1, note: "Barrels of salted goods are kept cold." },
                              "lesser_crate":            { plausibility: 1, note: "Crates of perishables line the cold room." } },
+  },
+  // ── The Feywild Market · Minor–Apex mimics · wearable forms: Minor–Apex ──
+  feywild_market: {
+    "Glimmer Stalls":     { "minor_jewelry_box":       { plausibility: 1, allure: 1, note: "Trinkets glitter on every stall." },
+                            "minor_music_box":         { plausibility: 1, note: "Music boxes that play songs nobody taught them." } },
+    "Hollow-Tree Stall":  { "minor_book":              { plausibility: 1, note: "Spellbooks and riddle-books, sold by the page." },
+                            "minor_grimoire":          { plausibility: 1, allure: 1, note: "A grimoire on a fey stall? Naturally." } },
+    "Toadstool Tavern":   { "minor_goblet":            { plausibility: 1, note: "Fey wine, in cups that refill themselves." },
+                            "lesser_barrel":           { plausibility: 1, note: "A barrel of something that glows." } },
+    "Moonlit Fountain":   { "greater_wishing_well":    { plausibility: 1, allure: 1, note: "Coins glint at the bottom of every fey fountain." } },
+    "Thornbriar Tent":    { "minor_candlestick":       { plausibility: 1, note: "The hag reads fortunes by candlelight." },
+                            "lesser_haunted_portrait": { plausibility: 1, note: "Portraits that watch you are a fortune-teller's stock in trade." } },
+    "Mushroom-Ring Gate": { "lesser_crate":            { plausibility: -1, note: "A plain mortal crate, at a fey market? It looks out of place." } },
+  },
+  // ── The Curio Shop · carried off from the Feywild Market · wearable forms: Minor–Apex ──
+  curio_shop: {
+    "Display Window":     { "minor_music_box":         { plausibility: 1, allure: 1, note: "The best pieces go in the window." },
+                            "lesser_statuette":        { plausibility: 1, note: "A statuette in the window, price tag on its foot." } },
+    "Shop Floor":         { "greater_grandfather_clock": { plausibility: 1, note: "Every antiques shop has a grandfather clock." },
+                            "lesser_painting":         { plausibility: 1, note: "Paintings hung frame to frame." },
+                            "lesser_chair":            { plausibility: 1, note: "Antique chairs, not for sitting in." } },
+    "Back Room":          { "lesser_crate":            { plausibility: 1, note: "New stock, still crated." },
+                            "lesser_chest":            { plausibility: 1, note: "Chests waiting to be priced." } },
+    "Appraiser's Desk":   { "minor_jewelry_box":       { plausibility: 1, note: "Jewelry boxes waiting to be appraised." } },
+    "Cellar Stock":       { "lesser_barrel":           { plausibility: 1, note: "Old barrels, nobody remembers of what." } },
+    "Upstairs Lodging":   { "greater_bed":             { plausibility: 1, note: "The merchant's own bed. Bought used, of course." } },
+  },
+  // ── The Goblin Market · carried off from the Feywild Market · wearable forms: Minor–Apex ──
+  goblin_market: {
+    "Haggler's Stall":    { "lesser_crate":            { plausibility: 1, note: "Stolen goods, still in their crates." },
+                            "lesser_chest":            { plausibility: 1, note: "A chest with someone else's crest filed off." } },
+    "Fence's Den":        { "minor_jewelry_box":       { plausibility: 1, allure: 1, note: "Jewelry nobody can prove is stolen." },
+                            "grand_vault":             { plausibility: 1, note: "The fence keeps the best goods locked up." } },
+    "Fungus Bazaar":      { "lesser_barrel":           { plausibility: 1, note: "Barrels of fungus beer." } },
+    "Smugglers' Cistern": { "lesser_crate":            { plausibility: 1, note: "Crates floated in through the water tunnels." },
+                            "lesser_rum_cask":         { plausibility: 1, note: "Smuggled rum, of course." } },
+    "Pit Ring":           { "lesser_chair":            { plausibility: 1, note: "Ringside seats." } },
   },
   // ── The Traveling Caravan · Minor–Apex mimics · wearable forms: Minor–Apex ──
   traveling_caravan: {

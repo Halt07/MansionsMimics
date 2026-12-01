@@ -226,7 +226,8 @@ export function resolveLure(party: readonly PartyMember[], ctx: LureContext, ran
     if ((adv.tarStuck !== undefined || adv.stationary) && adv.location !== ctx.mimicRoom) return adv;
     // The Siege Champion can't be lured at all
     if (adv.behavior === "unshakeable") return adv;
-    const result = allureCheck(ctx.mimic.baseAllure, ctx.plausibility, ctx.form, ctx.mimic.currentAppearance || {}, adv, roomMod, random);
+    // The Feywild Market: nobody there is easy to impress
+    const result = allureCheck(ctx.mimic.baseAllure + (ctx.location.market?.allure ?? 0), ctx.plausibility, ctx.form, ctx.mimic.currentAppearance || {}, adv, roomMod, random);
     suspicion += result.suspicionChange;
     const drawnIn = result.success && adv.location !== ctx.mimicRoom;
     attempts.push({ member: adv, result, drawnIn });

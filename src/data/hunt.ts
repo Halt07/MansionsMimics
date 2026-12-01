@@ -15,7 +15,7 @@ import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
   RIVAL_STATS, chillParty, distractedRooms, fireworksDue, fireworksRummage, isNestCleared, sinkingWarning,
-  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, nearestWagon, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
+  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, marketVisitor, nearestWagon, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
 } from "./events";
 import { DUPLICATE_ROOM_SUSPICION, resolveStealth } from "./lure";
 import { notices } from "./movement";
@@ -75,6 +75,12 @@ export interface Hunt {
    * the hunt then goes their own way, so the hunt is cleared (see huntCleared).
    */
   caravanEnd?: "arrived" | "leftBehind" | "devoured";
+  /** The Feywild Market: when this hunt's visitors come and go (see rollMarketVisitors). */
+  marketVisitors?: { name: string; arrive: number; leave: number }[];
+  /** The Feywild Market: how it ended, once it has: bought and taken home (a meal), or the market closed at dawn. */
+  marketEnd?: "boughtHome" | "closed";
+  /** Bought at the Feywild Market by a visitor and carried off: who bought you (`location` is now where they took you). */
+  carriedOffBy?: string;
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -320,8 +326,10 @@ export class Turn {
   countAction() {
     const actionCount = this.hunt.actionCount + 1;
     this.set({ actionCount });
-    // Snowed in, the party can't wander off: the cold is the only clock. The caravan keeps its own schedule.
-    if (actionCount >= ACTION_LIMIT && !this.hunt.location.snowbound && !this.hunt.location.caravan && !this.hunt.ending) {
+    // Snowed in, the party can't wander off: the cold is the only clock. The caravan keeps its own
+    // schedule, and the Feywild Market is open until dawn.
+    const { location } = this.hunt;
+    if (actionCount >= ACTION_LIMIT && !location.snowbound && !location.caravan && !location.market && !this.hunt.ending) {
       this.info(`After ${ACTION_LIMIT} uneventful turns, the adventurers grow bored and depart. Nothing interesting here.`);
       this.system(`The party leaves ${the(this.hunt.location.name)} of their own accord. Find new prey.`);
       this.set({ ending: "abandoned" });
@@ -331,11 +339,11 @@ export class Turn {
 
   /**
    * Stealth checks for adventurers who just came into the mimic's room (see resolveStealth):
-   * writes them up, and raises the suspicion.
+   * writes them up, and raises the suspicion. Returns the ids of those who saw through it.
    */
-  stealth(arrivals: readonly PartyMember[]) {
+  stealth(arrivals: readonly PartyMember[]): Set<string> {
     const form = this.form;
-    if (!form || arrivals.length === 0 || this.over) return;
+    if (!form || arrivals.length === 0 || this.over) return new Set();
     const { plausibility, patience } = this.stats;
     const { location, mimicRoom } = this.hunt;
     const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience }, this.random);
@@ -353,6 +361,7 @@ export class Turn {
       this.alert(`There is already a ${stealth.duplicateRoom} in this location — a second one raises immediate suspicion! (+${DUPLICATE_ROOM_SUSPICION})`);
     }
     this.raise(stealth.suspicion);
+    return new Set(stealth.checks.filter(c => !c.result.success).map(c => c.member.id));
   }
 
   /** Adventurers with special behaviors (see BEHAVIORS) react to what the mimic just did. */
@@ -396,6 +405,7 @@ export class Turn {
     if (location.tarPits && !this.over) this.tar();
     if (location.eruption && !this.over) this.erupt();
     if (location.caravan && !this.over) this.caravan();
+    if (location.market && !this.over) this.market();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -458,6 +468,35 @@ export class Turn {
         ? `🐴 The drivers are hitching up. The caravan leaves ${caravan.stops[soon].name} after your next move.`
         : `🐴 The drivers are hitching up. The caravan leaves ${caravan.stops[soon].name} after your next move, and you're not aboard a wagon!`);
     }
+  }
+
+  // The Feywild Market: its visitors come and go, and at dawn the market closes (the hunt is over)
+  private market() {
+    const { location, turn } = this.hunt;
+    const market = location.market;
+    if (!market) return;
+    for (const v of this.hunt.marketVisitors ?? []) {
+      const visitor = market.visitors.find(x => x.name === v.name);
+      if (turn === v.arrive && visitor) {
+        const member = marketVisitor(location, v.name, turn);
+        if (!member) continue;
+        this.set({ party: [...this.hunt.party, member] });
+        this.update({ adventurersMet: withDiscovered(this.character.adventurersMet, [member]) });
+        this.alert(`🛒 ${visitor.arriveLine}`);
+      }
+      if (turn === v.leave) {
+        const here = this.hunt.party.find(a => a.name === v.name && stillInHunt(a));
+        if (!here) continue;
+        this.patchMember(here.id, () => ({ isAlive: false, isAttracted: false, fled: true }));
+        this.escape(`${v.name} packs up and leaves the market, without you.`);
+      }
+    }
+    if (turn === market.closesAt - 2) this.alert(`🏮 The firefly lanterns are dimming. The market closes at dawn, in two turns.`);
+    if (turn < market.closesAt) return;
+    this.set({ marketEnd: "closed", party: this.hunt.party.map(a => stillInHunt(a) ? { ...a, isAlive: false, isAttracted: false, fled: true } : a) });
+    this.alert(`🌅 Dawn. The stalls fold themselves back into mushrooms, the buyers melt into the hill, and the market is gone. Nobody bought you.`);
+    this.system(`You're left alone on a cold, empty hillside. The hunt is over.`);
+    this.record("survived");
   }
 
   /** The whole place, every room (the hunt's location is only what's open now). */

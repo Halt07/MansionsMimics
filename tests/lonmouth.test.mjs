@@ -2,7 +2,7 @@
 // Its waterfront layout, its locals (two places in every party), and Briny mattering there.
 export default async function ({ gameData: m, ok }) {
   const port = m.LOCATIONS.find((l) => l.id === 'lonmouth');
-  const plain = (tier, mass) => m.LOCATIONS.filter((l) => !l.holiday && !l.rare && !l.branch && m.meetsLocationRequirements(l, tier, mass)).length;
+  const plain = (tier, mass) => m.LOCATIONS.filter((l) => !l.holiday && !l.rare && !l.branch && !l.carriedFrom && m.meetsLocationRequirements(l, tier, mass)).length;
 
   // ---------- where it fits ----------
   ok(port && port.name === 'Port City of Lonmouth' && port.minTier === 'Standard' && !port.rare && !port.holiday && !port.branch, 'Lonmouth: an ordinary hunting ground, from Standard');

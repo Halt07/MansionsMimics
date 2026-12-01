@@ -82,8 +82,10 @@ export function adhesionCheck(adhesion: number, form: Form, adventurer: PartyMem
 export const BITE_MATERIAL_CHANCE = 0.35; // chance a held bite teaches one of the target's loot materials
 
 export function needsPartialBites(
-  character: Pick<MimicCharacter, "tier" | "mass">, target: Pick<PartyMember, "wholeMealMass">,
+  character: Pick<MimicCharacter, "tier" | "mass">, target: Pick<PartyMember, "wholeMealMass" | "tiny">,
 ): boolean {
+  // The tiny folk (pixies, sprites) go down whole, even for a Minor mimic
+  if (target.tiny) return false;
   if (character.tier === "Minor") return true;
   return !!target.wholeMealMass && (character.mass ?? 0) < target.wholeMealMass;
 }
@@ -112,8 +114,11 @@ export function strikeDice(adhesion: number, appearance: Partial<Appearance> | n
  * room too, since they're all staring at the sky; anyone stuck in the tar in the mimic's room; and
  * an unshakeable adventurer (the Siege Champion) in the mimic's room, who can never be lured.
  */
-export function strikeCandidates(party: readonly PartyMember[], mimicRoom: RoomName | null, skyward: boolean): PartyMember[] {
-  return party.filter(a => stillInHunt(a) &&
+export function strikeCandidates(
+  party: readonly PartyMember[], mimicRoom: RoomName | null, skyward: boolean, location?: Pick<HuntLocation, "market">,
+): PartyMember[] {
+  // At the Feywild Market only the tiny folk are prey: the rest are buyers (see isBuyer)
+  return party.filter(a => stillInHunt(a) && !(location?.market && !a.tiny) &&
     (a.isAttracted || ((skyward || a.tarStuck !== undefined || a.behavior === "unshakeable") && a.location === mimicRoom)));
 }
 

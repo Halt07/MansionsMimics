@@ -6,25 +6,26 @@
 // the result. Re-exported from ./gameData.
 // ============================================================
 import type { Appearance, MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { stillInHunt, type PartyMember } from "./adventurerData";
+import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { withDiscovered } from "./codex";
 import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetForChance, rollDice } from "./core";
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
 import {
   PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
-  caravanView, initiallySealed, pickSideRooms, sealedView, unmask, type RivalMimic,
+  caravanView, initiallySealed, isBuyer, pickSideRooms, placeRivals, sealedView, unmask, type RivalMimic,
 } from "./events";
 import { formsStillAllowed, formTier } from "./forms";
 import { minionRooms, skyward, Turn, type Hunt, type TurnOptions, type TurnResult } from "./hunt";
-import type { HuntLocation, RoomName } from "./locationData";
+import { LOCATIONS, type HuntLocation, type MarketVisitor, type RoomName } from "./locationData";
 import { resolveLure } from "./lure";
-import { BOUNTY_START_SUSPICION, startHunt } from "./mealPrep";
+import { BOUNTY_START_SUSPICION, RIVAL_CHANCE, RIVAL_MIN_TIER, generateParty, spawnSmallCreatures, startHunt } from "./mealPrep";
 import { ALL_FORMS, type Form } from "./mimicData";
+import { TIER_ORDER } from "./vocabulary";
 import { VANISHING_LINES, isStationary, moveCreatures, moveParty, notices, rivalAteFirst } from "./movement";
-import { CANNIBAL_MIMICS, TITANIC_FEAST_GIANTS, becomePrimordial, branchMealRecords, lureRange, withBiggestMeal, withFormUsed } from "./stats";
+import { CANNIBAL_MIMICS, TITANIC_FEAST_GIANTS, becomePrimordial, branchMealRecords, lureRange, withBiggestMeal, withCount, withFormUsed } from "./stats";
 import {
   COLLAPSE_BONUS_AP, LUCKY_WANDER_CHANCE, consumeSuspicion, escapeRoom, needsPartialBites, pickStrikeTarget, resolveBite,
-  resolveRivalStrike, resolveSwallow, strikeCandidates, strikeDice, strikeWitnesses, type Witnesses,
+  resolveRivalStrike, resolveSwallow, rollLearning, strikeCandidates, strikeDice, strikeWitnesses, type Witnesses,
 } from "./strike";
 import { plural, the } from "./text";
 
@@ -50,6 +51,7 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, room: 
     actionCount: 0, turn: 0, starFragment: null, fireworksRoom: null, eruptionTurn: start.eruptionTurn, ending: null,
     ...(sealedRooms.length ? { sealedRooms } : {}),
     ...(caravanRooms ? { caravanRooms } : {}),
+    ...(start.marketVisitors.length ? { marketVisitors: start.marketVisitors } : {}),
     // The Hollow Court: one of your subjects is there from the start, waiting to be placed
     ...(location.siege?.minions ? { minionsToPlace: 1, minions: [] } : {}),
     stillTurns: 0, catsThatKnow: [], peakSuspicion: 0, biggestMeal: null,
@@ -78,6 +80,9 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, room: 
   if (burned.form && startForm) t.alert(`🔥 The survivors described a ${startForm.name} that moved. People are watching for one. (+${BURN_SUSPICION} suspicion)`);
   if (sickness) {
     t.alert(`⚠ You are afflicted with ${sickness.name}: ${sickness.description} ${Object.entries(sickness.penalties).map(([k, v]) => `–${v} ${k}`).join(", ")} this hunt.`);
+  }
+  if (location.market) {
+    t.alert(`🏮 Everything here is for sale, and so are you. Nobody here is easy to impress (${location.market.allure} allure): the tiny folk are prey, but anyone bigger is a buyer. Lure one into your room without being seen through, and they'll buy you.`);
   }
   if (location.caravan) {
     const first = location.caravan.stops[0];
@@ -212,16 +217,102 @@ export function lure(hunt: Hunt, character: MimicCharacter, opts: TurnOptions = 
   // A Lure that draws nobody into the room still counts as holding still (the spiderweb)
   t.holdStill(arrivals.length > 0);
   // Whoever came in faces a stealth check
-  t.stealth(arrivals);
+  const sawThrough = t.stealth(arrivals);
+  // The Feywild Market: a buyer drawn in who didn't see through you buys you (a visitor first:
+  // they're the ones who carry you somewhere new). Those who saw through you lose interest.
+  if (location.market && !t.over) {
+    t.set({ party: t.hunt.party.map(a => sawThrough.has(a.id) && isBuyer(location, a) ? { ...a, isAttracted: false } : a) });
+    const buyers = t.hunt.party.filter(a =>
+      stillInHunt(a) && a.isAttracted && a.location === t.hunt.mimicRoom && isBuyer(location, a) && !sawThrough.has(a.id));
+    const buyer = buyers.find(a => location.market?.visitors.some(v => v.name === a.name)) ?? buyers[0];
+    if (buyer) {
+      sold(t, buyer);
+      return t.finish();
+    }
+  }
   t.endTurn();
   return t.finish();
+}
+
+// ---------- Being bought (the Feywild Market) ----------
+
+/** Achievement flags for being carried off to each place (see MarketVisitor.to). */
+const CARRIED_OFF_TO: Readonly<Record<string, { flag: "soldToMerchant" | "soldToHaggler"; line: string }>> = {
+  curio_shop: { flag: "soldToMerchant", line: "🏷️ Caveat Emptor! Sold to the Traveling Merchant, and carried off to his shop. Let the buyer beware." },
+  goblin_market: { flag: "soldToHaggler", line: "🔥 Hot Goods! Haggled down, bagged up, and carried off to the Goblin Market under the hill." },
+};
+
+/**
+ * A buyer at the Feywild Market buys you. A visitor carries you off to their own place, and the
+ * hunt goes on there; anyone else takes you home, where you eat them, and the hunt is over.
+ */
+function sold(t: Turn, buyer: PartyMember) {
+  const visitor = t.hunt.location.market?.visitors.find(v => v.name === buyer.name);
+  if (visitor) return carriedOff(t, buyer, visitor);
+  const { character } = t;
+  const ap = getApReward(buyer);
+  const learning = rollLearning(buyer, character, t.random);
+  t.consume(`💰 ${buyer.name} can't take their eyes off you. A price is named, and paid. You've been bought!`);
+  t.consume(`${buyer.name} carries you home and sets you down in pride of place. That night, the house goes very quiet. +${ap} AP.`);
+  t.patchMember(buyer.id, () => ({ isConsumed: true, isAlive: false, isAttracted: false }));
+  if (learning.newMaterials.length > 0) t.evolve(`New materials absorbed: ${learning.newMaterials.join(", ")}!`);
+  if (learning.newTraits.length > 0) t.evolve(`New traits assimilated: ${learning.newTraits.join(", ")}!`);
+  t.noteMeal(buyer.name, ap);
+  t.feed(ap, {
+    learnedMaterials: [...new Set([...(character.learnedMaterials || []), ...learning.materials])],
+    learnedTraits: [...new Set([...(character.learnedTraits || []), ...learning.traits])],
+    adventurersEaten: withDiscovered(character.adventurersEaten, [buyer]),
+    partyMembersEaten: character.partyMembersEaten + 1,
+    biggestMeal: withBiggestMeal(character.biggestMeal, buyer.name, ap),
+    ...branchMealRecords(character, buyer),
+  });
+  // Everyone else is still at the market, but you're long gone
+  t.set({ marketEnd: "boughtHome", party: t.hunt.party.map(a => stillInHunt(a) ? { ...a, isAlive: false, isAttracted: false, fled: true } : a) });
+  t.system(`Bought, carried home, and fed. The hunt is over.`);
+  t.record("survived");
+}
+
+/**
+ * Bought by one of the market's visitors: carried off to their place (the Curio Shop, the Goblin
+ * Market), set down in `setDownIn`, and the hunt goes on there with its own people and the buyer.
+ * Suspicion and the boredom count start over; what you've eaten is kept. Never bounty hunters (the
+ * party is the place's own), but a lone rival mimic may be lurking, as in an ordinary hunt.
+ */
+function carriedOff(t: Turn, buyer: PartyMember, visitor: MarketVisitor) {
+  const dest = LOCATIONS.find(l => l.id === visitor.to);
+  if (!dest) return;
+  const { character } = t;
+  const room = visitor.setDownIn as RoomName;
+  const owner: PartyMember = { ...buyer, location: visitor.home as RoomName, isAttracted: false, suspicion: buyer.baseSuspicion };
+  const party = [owner, ...generateParty(dest, character.tier, character.mass, t.random)];
+  const creatures = spawnSmallCreatures(dest, t.random);
+  const rivalTier = TIER_ORDER.indexOf(character.tier) >= TIER_ORDER.indexOf(RIVAL_MIN_TIER);
+  const rivals = rivalTier && t.random() < RIVAL_CHANCE ? placeRivals(dest, room, ["lone"], t.random) : [];
+  t.alert(`💰 ${visitor.soldLine}`);
+  t.set({
+    location: dest, mimicRoom: room, party, creatures, rivals, suspicion: 0, actionCount: 0, stillTurns: 0,
+    marketVisitors: undefined, carriedOffBy: buyer.name, starFragment: null, fireworksRoom: null,
+  });
+  const reached = CARRIED_OFF_TO[dest.id];
+  t.update({
+    ...(reached ? { [reached.flag]: true } : {}),
+    locationHuntCounts: withCount(t.character.locationHuntCounts, dest.id),
+    adventurersMet: withDiscovered(t.character.adventurersMet, party),
+  });
+  if (reached) t.evolve(reached.line);
+  t.info(`You're set down in the ${room} of ${the(dest.name)}, perfectly still.`);
+  t.system(`${party.length} people are about. Suspicion starts fresh here.`);
+  party.forEach(a => t.info(`${a.name} (${a.type}) — currently in the ${a.location}.`));
+  t.info(`Small creatures scurry about: ${creatures.map(c => c.name).join(", ")}.`);
+  if (rivals.length > 0) t.alert(`Something feels wrong. Another predator lurks nearby — and it is not you.`);
+  if (hasMagic(character.currentAppearance, "Soulglass")) t.senseRival();
 }
 
 // ---------- Strike ----------
 
 /** Whether a Strike has anything to strike: someone lured, a revealed rival here, or (under the fireworks) anyone here. */
 export function canStrike(hunt: Hunt): boolean {
-  return !!rivalInRoom(hunt.rivals, hunt.mimicRoom)?.revealed || strikeCandidates(hunt.party, hunt.mimicRoom, skyward(hunt)).length > 0;
+  return !!rivalInRoom(hunt.rivals, hunt.mimicRoom)?.revealed || strikeCandidates(hunt.party, hunt.mimicRoom, skyward(hunt), hunt.location).length > 0;
 }
 
 /** Strike (see strike.ts for the rules). With nothing in reach it takes no turn. */
@@ -242,7 +333,7 @@ export function strike(hunt: Hunt, character: MimicCharacter, opts: TurnOptions 
 
   // Under the fireworks, anyone in your room is staring at the sky: no need to lure them first
   const looking = skyward(hunt);
-  const candidates = strikeCandidates(hunt.party, mimicRoom, looking);
+  const candidates = strikeCandidates(hunt.party, mimicRoom, looking, location);
   if (candidates.length === 0) {
     t.info("No adventurers are close enough to strike. Use Allure first.");
     return t.finish();

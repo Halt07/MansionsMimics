@@ -25,6 +25,15 @@ entries as decisions are made, with the reason if one was given.
 - **How the caravan hunt ends:** not on a wagon when it leaves, "You were left behind." (the hunt is over, survived, not a failure). All four of its own eaten: the caravan goes nowhere, everyone else scatters, and the hunt is a success with "I wonder where they were going? We'll never find out now..." Reaching Lonmouth: a success, and Along for the Ride.
 - **No boredom limit on the caravan:** the road is the clock, as the cold is at the Snowbound Lodge. (The route is 46 turns, under the 50-action limit, but meals and other actions don't line up with turns.)
 - **The Peddler carries treasure** (a pack of curios), the only adventurer besides the Ship's Captain who does.
+- **The Feywild Market runs Minor to Apex.** Only the tiny folk (Pixie Trader, Sprite Courier, Brownie Tinker; `tiny`) are prey, and even a Minor mimic swallows them whole. Everyone else, at any tier, is a buyer: they can't be Struck. Lure one into your room without them seeing through you, and they buy you. The game is finding the look a particular buyer wants.
+- **At the market, nobody is easy to impress:** −2 allure on every Lure, and the buyers are discerning (Discipline 3–6). A look a buyer doesn't care about almost never works; one built for them usually does.
+- **Bought by an ordinary buyer:** they take you home and you eat them. The hunt is over (survived), with that one meal. So each market hunt eats at most one buyer, which makes them slow to collect for Connoisseur.
+- **The visitors:** the Traveling Merchant and the Hobgoblin Haggler each come in half the hunts (sometimes both), arriving between turns 3 and 10 and staying 15 turns. Bought by one, you're carried off (the Curio Shop, set down in the Back Room; or the Goblin Market, on the Haggler's Stall), and the hunt goes on there under the usual rules with fresh suspicion and the buyer present. A visitor among the buyers in your room is the one who buys you.
+- **Caveat Emptor and Hot Goods are for being carried off,** not for eating anyone there.
+- **The Curio Shop and the Goblin Market are only reached by being bought:** never on the hunting grounds or in the rare draw, and in the Codex (under Carried Off) only once a mimic has been there.
+- **The visitors and the carried-off places' people are hidden adventurers** (the Carried Off group): left out of Connoisseur and Master of Disguise, since reaching them takes too much luck. (The visitors can only be eaten after they've carried you off.)
+- **The market has no boredom limit;** it closes at dawn on turn 50 instead, ending the hunt (survived) if nobody bought you.
+- **No bounty hunters at the market, the Curio Shop or the Goblin Market, and no rival mimics at the market itself.** Carried off to the Curio Shop or the Goblin Market, a lone rival mimic may be lurking there, by the same rules as an ordinary hunt (1 in 7, Greater and up).
 
 ## Seasonal locations
 

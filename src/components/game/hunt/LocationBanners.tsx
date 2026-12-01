@@ -47,8 +47,9 @@ export default function LocationBanners() {
       {live && location.dig && props.sealedRooms.length > 0 && <DigBanner {...props} />}
       {live && location.tarPits && props.party.some(a => a.tarStuck !== undefined && stillInHunt(a)) && <TarBanner {...props} />}
       {live && location.caravan && <CaravanBanner {...props} />}
-      {/* The party gets bored and leaves (not when snowed in, or on the caravan: the cold, or the road, is the clock there) */}
-      {!location.snowbound && !location.caravan && actionsLeft <= ACTION_WARNING && (
+      {live && location.market && <MarketBanner {...props} />}
+      {/* The party gets bored and leaves (not when snowed in, on the caravan or at the market: they have their own clocks) */}
+      {!location.snowbound && !location.caravan && !location.market && actionsLeft <= ACTION_WARNING && (
         <Banner
           tone={actionsLeft <= ACTION_WARNING / 2 ? "border-destructive/40 bg-destructive/5 text-destructive/80" : "border-yellow-400/30 bg-yellow-400/5 text-yellow-400/80"}
           title={`⏳ ${actionsLeft} ${plural(actionsLeft, "action")} remaining`}
@@ -103,6 +104,27 @@ function SinkingBanner({ total, turn }: { total: number; turn: number }) {
       <div className="h-1 mt-1.5 bg-muted rounded-full overflow-hidden">
         <div className={`h-full ${urgent ? "bg-destructive/70" : "bg-sky-400/60"} transition-all duration-500`} style={{ width: `${(turn / total) * 100}%` }} />
       </div>
+    </Banner>
+  );
+}
+
+// The Feywild Market: how long until it closes at dawn, how buying works, and which visitors are
+// about (and how long they'll stay)
+function MarketBanner({ location, huntTurn, party, marketVisitors }: BannerProps) {
+  const market = location.market;
+  if (!market) return null;
+  const left = market.closesAt - huntTurn;
+  const here = marketVisitors.flatMap(v => {
+    const member = party.find(a => a.name === v.name && stillInHunt(a));
+    return member ? [{ ...v, room: member.location }] : [];
+  });
+  return (
+    <Banner
+      tone={left <= 3 ? "border-destructive/40 bg-destructive/5 text-destructive/80" : "border-violet-300/30 bg-violet-300/5 text-violet-200/90"}
+      title={`🏮 The market closes at dawn, in ${turns(left)}`}
+    >
+      <Note>Nobody here is easy to impress ({market.allure} allure). The tiny folk are prey; lure anyone bigger into your room without being seen through, and they'll buy you.</Note>
+      {here.map(v => <Note key={v.name}>🛒 The {v.name} is in the {v.room}, and leaves in {turns(v.leave - huntTurn)}.</Note>)}
     </Banner>
   );
 }

@@ -320,10 +320,10 @@ export const CANNIBAL_MIMICS = 10;
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -407,6 +407,20 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `The caravan reached Lonmouth one crate heavier than it left. Nobody could say where ${n} got on.`,
     isEarned: (c) => c.caravanArrived,
     bannerLocation: "traveling_caravan",
+  },
+  {
+    id: "caveatEmptor", name: "Caveat Emptor", icon: "🏷️",
+    description: "At the Feywild Market, impress the Traveling Merchant enough that he buys you, and be carried off to his shop. He doesn't come to every market.",
+    flavor: (n) => `Let the buyer beware. The Traveling Merchant's ledger lists ${n} as "one curio, very fine." It doesn't say what happened next.`,
+    isEarned: (c) => c.soldToMerchant,
+    bannerLocation: "curio_shop",
+  },
+  {
+    id: "hotGoods", name: "Hot Goods", icon: "🔥",
+    description: "At the Feywild Market, impress the Hobgoblin Haggler enough that he buys you, and be carried off to the Goblin Market under the hill. He doesn't come to every market.",
+    flavor: (n) => `${n} was bought cheap and sold on dear, no questions asked. Somebody down there is asking questions now.`,
+    isEarned: (c) => c.soldToHaggler,
+    bannerLocation: "goblin_market",
   },
   {
     id: "cultOfPersonality", name: "Cult of Personality", icon: "🕯️",

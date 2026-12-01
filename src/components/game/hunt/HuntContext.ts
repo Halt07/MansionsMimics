@@ -54,6 +54,8 @@ export interface HuntState {
   breached: readonly RoomName[];
   /** The Hollow Court: the mimic's minions, placed. */
   minions: readonly Minion[];
+  /** The Feywild Market: when this hunt's visitors come and go. */
+  marketVisitors: readonly { name: string; arrive: number; leave: number }[];
   /** Everyone in your room is watching fireworks right now. */
   skyward: boolean;
 }
@@ -75,6 +77,7 @@ export function huntState(
     activeAdventurers: hunt ? activeAdventurers(hunt) : [], creatures: hunt?.creatures ?? [], rivals: hunt?.rivals ?? [],
     isBountyHunt: hunt?.bounty ?? false, huntOver, actionCount: hunt?.actionCount ?? 0, acting,
     huntTurn: hunt?.turn ?? 0, fireworksRoom: hunt?.fireworksRoom ?? null, starFragment: hunt?.starFragment ?? null, eruptionTurn: hunt?.eruptionTurn ?? null, sealedRooms: hunt?.sealedRooms ?? [], wavesArrived: hunt?.wavesArrived ?? 0, breached: hunt?.breached ?? [], minions: hunt?.minions ?? [],
+    marketVisitors: hunt?.marketVisitors ?? [],
     skyward: !!hunt && skyward(hunt),
   };
 }

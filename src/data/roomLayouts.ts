@@ -57,6 +57,9 @@ const ROOM_LAYOUTS: { readonly [L in LocationId]: Readonly<Record<RoomOf<L>, Cel
     "Smugglers' Cave": [1, 3],
   },
   tear_in_time: { "Smoking Slopes": [0, 0], "Cave Mouth": [1, 0], "Tar Pits": [0, 1], "Mammoth Trail": [1, 1], "Fern Thicket": [0, 2], "The Tear": [1, 2] },
+  feywild_market: { "Mushroom-Ring Gate": [0, 0], "Glimmer Stalls": [1, 0], "Moonlit Fountain": [0, 1], "Thornbriar Tent": [1, 1], "Hollow-Tree Stall": [0, 2], "Toadstool Tavern": [1, 2] },
+  curio_shop: { "Display Window": [0, 0], "Shop Floor": [1, 0], "Back Room": [0, 1], "Appraiser's Desk": [1, 1], "Cellar Stock": [0, 2], "Upstairs Lodging": [1, 2] },
+  goblin_market: { "Tunnel Mouth": [0, 0], "Haggler's Stall": [1, 0], "Fence's Den": [0, 1], "Fungus Bazaar": [1, 1], "Smugglers' Cistern": [0, 2], "Pit Ring": [1, 2] },
   // The wagons down the middle; each stop's side rooms in the cells either side of them (only one
   // stop's are ever open at once, so stops share cells)
   traveling_caravan: {

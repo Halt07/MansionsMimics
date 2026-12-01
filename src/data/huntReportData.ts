@@ -56,6 +56,10 @@ export interface HuntReportInput {
   readonly sank: boolean;
   /** The Traveling Caravan: how its road ended (see Hunt.caravanEnd). */
   readonly caravan?: "arrived" | "leftBehind" | "devoured";
+  /** The Feywild Market: bought and taken home, or the market closed at dawn (see Hunt.marketEnd). */
+  readonly market?: "boughtHome" | "closed";
+  /** Bought at the market by a visitor, and carried off to where the hunt ended. */
+  readonly carriedOffBy?: string;
   /** For locations that tell their own story (LOCATION_REPORTS). */
   readonly locationId?: string;
   /** The volcano erupted this hunt (the Tear in Time): the tablet comes out scorched. */
@@ -291,6 +295,7 @@ function missingNotice(c: Ctx): HuntReport {
     ...(input.caravan === "devoured" ? [`Their caravan was found standing on the road, the mule still in harness. Where it was bound, nobody can say.`] : []),
     ...(input.caravan === "arrived" ? [`Their caravan reached Lonmouth on time, short several passengers and, by the manifest, one crate over.`] : []),
     ...(input.caravan === "leftBehind" ? [`Their caravan reached Lonmouth without them. The Caravan Master says it waits for no one.`] : []),
+    ...(input.carriedOffBy ? [`The ${input.carriedOffBy} is asked to explain where the piece came from. The ${input.carriedOffBy} cannot be found either.`] : []),
     pick([
       `Anyone with information is asked to report to the Guild. Do not go looking yourself.`,
       `The Guild reminds members to sign out before entering a site, so we know where to stop looking.`,
@@ -337,6 +342,15 @@ function bardsVerse(c: Ctx): HuntReport {
   ]));
   if (input.mimicsDevoured) {
     stanzas.push(`And deeper in, the old ones hid,\n${numberWord(input.mimicsDevoured).toLowerCase()} more of the hungry kind;\nbut something hungrier came through\nand left not one behind.`);
+  }
+  if (input.market) {
+    stanzas.push({
+      boughtHome: `They sold it at the Feywild Market\nfor a song and a silver thread;\nthe buyer took it home that night,\nand the buyer's in it, instead.`,
+      closed: `The market folded up at dawn\nlike mushrooms after rain;\nand something no one bought sat on\nthe cold hill, all in vain.`,
+    }[input.market]);
+  }
+  if (input.carriedOffBy) {
+    stanzas.push(`It came up from the fey folks' market,\nbought and carried far;\nso ask the ${input.carriedOffBy} where he got it,\nif you know where his bones are.`);
   }
   if (input.caravan) {
     stanzas.push({

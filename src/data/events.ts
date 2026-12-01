@@ -294,9 +294,9 @@ export function uneatenRemains(party: readonly PartyMember[]): PartyMember[] {
 // Moat Serpents are in the moats from the start. Neither the Champion nor the Serpents come in
 // the ordinary party draw (see heldBack).
 // ============================================================
-/** Adventurers who only come their own way (the siege's Champion, the lurkers), never in the ordinary draw. */
-export function heldBack(location: Pick<HuntLocation, "siege" | "lurkers">): string[] {
-  return [location.siege?.champion, location.lurkers?.name].filter((n): n is string => !!n);
+/** Adventurers who only come their own way (the siege's Champion, the lurkers, the market's visitors), never in the ordinary draw. */
+export function heldBack(location: Pick<HuntLocation, "siege" | "lurkers" | "market">): string[] {
+  return [location.siege?.champion, location.lurkers?.name, ...(location.market?.visitors.map(v => v.name) ?? [])].filter((n): n is string => !!n);
 }
 
 const asMember = (t: (typeof ADVENTURER_TEMPLATES)[number], id: string, room: RoomName): PartyMember => ({
@@ -689,4 +689,32 @@ export function caravanParty(view: HuntLocation, open: readonly RoomName[], rand
   });
   const locals = caravanLocals(caravan.stops[0], open, caravan.maxPeople - crew.length, "stop0", random);
   return [...crew, ...locals];
+}
+
+// ============================================================
+// THE FEYWILD MARKET
+// Everyone but the tiny folk is a buyer, not prey: they can't be struck. Lure one into your room
+// without being seen through, and they buy you (see sold in ./turns). Nobody is easy to impress
+// here. Sometimes a visitor comes who carries what they buy off somewhere else. See `market`.
+// ============================================================
+/** At the market, someone who would buy you rather than be eaten (anyone not tiny). */
+export function isBuyer(location: Pick<HuntLocation, "market">, member: Pick<PartyMember, "tiny">): boolean {
+  return !!location.market && !member.tiny;
+}
+
+/** When this hunt's visitors come and go (each comes in `chance` of hunts): rolled once, when the hunt starts. */
+export function rollMarketVisitors(location: Pick<HuntLocation, "market">, random: () => number = Math.random): { name: string; arrive: number; leave: number }[] {
+  return (location.market?.visitors ?? []).flatMap(v => {
+    if (random() >= v.chance) return [];
+    const [first, last] = v.arrive;
+    const arrive = first + Math.floor(random() * (last - first + 1));
+    return [{ name: v.name, arrive, leave: arrive + v.stays }];
+  });
+}
+
+/** A visitor arriving at the market: in the room they come in by. */
+export function marketVisitor(location: HuntLocation, name: string, turn: number): PartyMember | null {
+  const visitor = location.market?.visitors.find(v => v.name === name);
+  const t = ADVENTURER_TEMPLATES.find(a => a.name === name);
+  return visitor && t ? asMember(t, `visitor_${turn}_${name.replace(/\W+/g, "_")}`, visitor.room as RoomName) : null;
 }
