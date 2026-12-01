@@ -13,7 +13,7 @@ import {
   type Form, type GameEvent, type GameEventType, type HuntLocation, type RoomName,
   // DEV ONLY (achievement-preview branch): the dev buttons below
   ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS,
-  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, type Material, type HolidayId,
+  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, type Material, type HolidayId,
 } from "@/data/gameData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -497,6 +497,17 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     persist(updates);
   };
 
+  // Open or close the Endless Library for this mimic (saved), to try it without waiting for it to
+  // turn up. Opening it replaces whatever rare location was open, for the usual RARE_LOCATION_HUNTS.
+  const LIBRARY = LOCATIONS.find(l => l.id === "endless_library")!;
+  const devToggleLibrary = () => {
+    if (!character) return;
+    const open = character.rareLocation?.id === LIBRARY.id;
+    const rareLocation = open ? null : { id: LIBRARY.id, huntsLeft: RARE_LOCATION_HUNTS };
+    setCharacter(prev => prev ? { ...prev, rareLocation } : prev);
+    persist({ rareLocation });
+  };
+
   const displayCharacter = character && previewAchievements
     ? {
         ...character,
@@ -518,7 +529,9 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
         },
         // The hidden ones. A mimic is only ever on one branch, so this shows Primordial (Eternal's
         // entry can't be earned alongside it; its banner still shows, see AchievementBanners showAll)
-        branchTier: "Primordial" as const, sovereignReached: true, timeCasterEaten: true,
+        branchTier: "Primordial" as const, sovereignReached: true, timeCasterEaten: true, curatorEaten: true, championEaten: true,
+        // The rare locations' own
+        caravanArrived: true, soldToMerchant: true, soldToHaggler: true, warlockEaten: true,
       }
     : character;
   // If a new achievement is added and the preview above doesn't earn it, say so (Eternal can't be: see above)
@@ -741,6 +754,25 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
                 🛠 Dev: {open
                   ? "take away the Tear in Time (saved)"
                   : `give the Tear in Time: Apex, ${TIME_TEAR_MASS}+ mass, ${TIME_TEAR_MAGIC_USERS} magic users (saved)`}
+              </Button>
+            );
+          })()}
+          {/* DEV ONLY (achievement-preview branch): open or close the Endless Library for this mimic.
+              Saved, like the buttons above. It's Greater to Apex, so it's disabled outside that. */}
+          {import.meta.env.DEV && phase === "setup" && !roomSelecting && (() => {
+            const open = character.rareLocation?.id === LIBRARY.id;
+            const fits = meetsLocationRequirements(LIBRARY, character.tier, character.mass);
+            return (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
+                onClick={devToggleLibrary}
+                disabled={!open && !fits}
+              >
+                🛠 Dev: {open
+                  ? "close the Endless Library (saved)"
+                  : fits ? "open the Endless Library (saved)" : `open the Endless Library (needs ${LIBRARY.minTier}–${LIBRARY.maxTier})`}
               </Button>
             );
           })()}
