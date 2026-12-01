@@ -212,7 +212,9 @@ export function RoomSelect({ onConfirm, onBack }: RoomSelectProps) {
             <CardContent className="p-4">
               <h3 id={`${ids}-${i}-name`} className="font-cinzel text-sm text-foreground group-hover:text-primary transition-colors mb-1">{room}</h3>
               <p id={`${ids}-${i}-next`} className="text-[11px] text-muted-foreground">
-                Adjacent: {getAdjacentRooms(sealedView(location, initiallySealed(location)), room).join(", ")}
+                {location.library
+                  ? "The only way in. After that, the rooms move."
+                  : `Adjacent: ${getAdjacentRooms(sealedView(location, initiallySealed(location)), room).join(", ")}`}
               </p>
             </CardContent>
           </Card>

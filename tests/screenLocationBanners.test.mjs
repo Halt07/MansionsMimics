@@ -110,4 +110,10 @@ export default async function ({ gameData: m, load, ok }) {
   const visited = { ...fey, turn: 6, party: [...fey.party, merchant], marketVisitors: [{ name: 'Traveling Merchant', arrive: 4, leave: 14 }] };
   ok(banners(visited).includes('🛒 The Traveling Merchant is in the Moonlit Fountain, and leaves in 8 turns.'), '…and where a visitor is, and how long they\'ll stay');
   ok(!banners({ ...fey, actionCount: m.ACTION_LIMIT - 1 }).includes('actions remaining'), 'open until dawn: nobody gets bored and leaves');
+
+  // ---------- the Endless Library ----------
+  const stacks = start('endless_library');
+  ok(banners(stacks).includes('📚 The rooms never stay put') && !banners(stacks).includes('in 1 turn'), 'the library: its rooms move, with no countdown (no warning)');
+  ok(banners({ ...stacks, actionCount: 14 }).includes('⏳ 16 actions remaining') === false && banners({ ...stacks, actionCount: 15 }).includes('⏳ 15 actions remaining'),
+    '…and its restless readers: the warning comes at 15 actions left (half its 30)');
 }

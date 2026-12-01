@@ -320,10 +320,10 @@ export const CANNIBAL_MIMICS = 10;
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -407,6 +407,13 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `The caravan reached Lonmouth one crate heavier than it left. Nobody could say where ${n} got on.`,
     isEarned: (c) => c.caravanArrived,
     bannerLocation: "traveling_caravan",
+  },
+  {
+    id: "forbiddenKnowledge", name: "Forbidden Knowledge", icon: "📖",
+    description: "At the Endless Library, find your way into the Warlock's study and eat him. Its rooms keep moving: you'll have to learn their pattern.",
+    flavor: (n) => `The Warlock spent a lifetime hiding what he knew in the one room nobody could find. ${n} found it.`,
+    isEarned: (c) => c.warlockEaten,
+    bannerLocation: "endless_library",
   },
   {
     id: "caveatEmptor", name: "Caveat Emptor", icon: "🏷️",

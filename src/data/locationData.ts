@@ -44,6 +44,20 @@ export interface Caravan {
   readonly maxPeople: number;
 }
 
+/** One arrangement of the Endless Library: where each room sits, and which rooms connect. */
+export interface LibraryArrangement {
+  readonly cells: Readonly<Record<string, readonly [number, number]>>;
+  readonly links: readonly (readonly [string, string])[];
+}
+
+export interface Library {
+  readonly every: readonly [number, number];
+  readonly entrance: string;
+  readonly study: string;
+  readonly warlock: string;
+  readonly patterns: readonly (readonly LibraryArrangement[])[];
+}
+
 /** Someone who comes to the Feywild Market in some hunts, and carries off whatever they buy. */
 export interface MarketVisitor {
   readonly name: string;
@@ -137,6 +151,17 @@ interface LocationDef {
    * never on the hunting grounds, never drawn as a rare location, and in the Codex only once found.
    */
   readonly carriedFrom?: string;
+  /** Actions without a meal before the party gets bored and leaves, if not the usual ACTION_LIMIT. */
+  readonly actionLimit?: number;
+  /**
+   * The Endless Library: each hunt follows one of `patterns`, a cycle of arrangements (where every
+   * room sits, and which connect). Every `every` turns (at random, in that range) it moves on to the
+   * next, without warning. The hunt starts at `entrance`; the `warlock` never leaves the `study`,
+   * which is connected in only one arrangement of each cycle. See Turn.library.
+   */
+  readonly library?: Library;
+  /** Where each room sits on the map, when it isn't where roomLayouts puts it (the Endless Library's moving rooms). */
+  readonly layout?: Readonly<Record<string, readonly [number, number]>>;
   /** Seasonal locations are open only while this holiday is in season, to mimics of any tier. */
   readonly holiday?: HolidayId;
   /**
@@ -817,6 +842,79 @@ const LOCATION_DATA = [
       { id: "toadstool_frog", name: "Toadstool Frog", ap: 1, discipline: 2, description: "Sits on the stalls, and croaks at the prices." },
       { id: "jarred_wisp", name: "Will-o'-Wisp in a Jar", ap: 2, discipline: 1, max: 1, description: "For sale. It would rather not be." },
       { id: "market_hare", name: "Moon Hare", ap: 2, discipline: 3, description: "Nobody owns it, and it sells nothing. It just likes markets." },
+    ],
+  },
+  {
+    // The rooms never stay put: one of three patterns a hunt, each a cycle of arrangements (see library)
+    id: "endless_library", name: "The Endless Library", minTier: "Greater", maxTier: "Apex",
+    description: "A library of magic with no end and no fixed shape. Its rooms turn, slide and swap places when nobody's looking, and somewhere in it a Warlock has shut himself away with what he found.",
+    flavorText: "Shelves grind past each other like millstones. The way you came in is not the way out. It never was.",
+    rooms: ["Main Entrance", "Reading Room", "Card Catalogue", "Map Room", "Spiral Stair", "Scroll Vault", "Bestiary Stacks", "Forbidden Section", "Warlock's Study"],
+    roomGraph: {
+      "Main Entrance": ["Reading Room", "Spiral Stair", "Card Catalogue"],
+      "Reading Room": ["Map Room", "Main Entrance"],
+      "Card Catalogue": ["Main Entrance", "Scroll Vault"],
+      "Map Room": ["Spiral Stair", "Reading Room"],
+      "Spiral Stair": ["Map Room", "Scroll Vault", "Main Entrance"],
+      "Scroll Vault": ["Spiral Stair", "Card Catalogue"],
+      "Bestiary Stacks": ["Forbidden Section"],
+      "Forbidden Section": ["Bestiary Stacks"],
+      "Warlock's Study": [],
+    },
+    partySize: [3, 5], suspicionGrowthRate: 1,
+    advantageTags: ["Knowledge", "Decor"],
+    imageHint: "an impossible library of shifting shelves and stairways, candles floating between the stacks",
+    rare: true,
+    // Magic users, like the Old Academy: wizards from anywhere, and its own three
+    magicUsersOnly: true,
+    alwaysIncludes: ["Warlock of the Stacks"],
+    actionLimit: 30,
+    library: {
+      every: [2, 10],
+      entrance: "Main Entrance",
+      study: "Warlock's Study",
+      warlock: "Warlock of the Stacks",
+      patterns: [
+      // The study in the middle (through the Forbidden Section, then the Bestiary Stacks)
+      [
+          { cells: { "Map Room": [0, 0], "Spiral Stair": [1, 0], "Scroll Vault": [2, 0], "Reading Room": [0, 1], "Main Entrance": [1, 1], "Card Catalogue": [2, 1], "Forbidden Section": [0, 2], "Bestiary Stacks": [1, 2], "Warlock's Study": [2, 2] },
+            links: [["Map Room", "Spiral Stair"], ["Spiral Stair", "Scroll Vault"], ["Map Room", "Reading Room"], ["Reading Room", "Main Entrance"], ["Main Entrance", "Spiral Stair"], ["Main Entrance", "Card Catalogue"], ["Scroll Vault", "Card Catalogue"], ["Forbidden Section", "Bestiary Stacks"]] },
+          { cells: { "Spiral Stair": [0, 0], "Scroll Vault": [1, 0], "Map Room": [2, 0], "Main Entrance": [0, 1], "Forbidden Section": [1, 1], "Reading Room": [2, 1], "Card Catalogue": [0, 2], "Warlock's Study": [1, 2], "Bestiary Stacks": [2, 2] },
+            links: [["Spiral Stair", "Scroll Vault"], ["Scroll Vault", "Map Room"], ["Map Room", "Reading Room"], ["Spiral Stair", "Main Entrance"], ["Main Entrance", "Card Catalogue"], ["Main Entrance", "Forbidden Section"]] },
+          { cells: { "Scroll Vault": [0, 0], "Map Room": [1, 0], "Spiral Stair": [2, 0], "Card Catalogue": [0, 1], "Reading Room": [1, 1], "Main Entrance": [2, 1], "Warlock's Study": [0, 2], "Forbidden Section": [1, 2], "Bestiary Stacks": [2, 2] },
+            links: [["Map Room", "Spiral Stair"], ["Map Room", "Reading Room"], ["Card Catalogue", "Reading Room"], ["Reading Room", "Main Entrance"], ["Spiral Stair", "Main Entrance"], ["Forbidden Section", "Bestiary Stacks"]] },
+          { cells: { "Forbidden Section": [0, 0], "Bestiary Stacks": [1, 0], "Map Room": [2, 0], "Reading Room": [0, 1], "Warlock's Study": [1, 1], "Spiral Stair": [2, 1], "Card Catalogue": [0, 2], "Main Entrance": [1, 2], "Scroll Vault": [2, 2] },
+            links: [["Map Room", "Spiral Stair"], ["Spiral Stair", "Scroll Vault"], ["Scroll Vault", "Main Entrance"], ["Main Entrance", "Card Catalogue"], ["Card Catalogue", "Reading Room"], ["Reading Room", "Forbidden Section"], ["Bestiary Stacks", "Warlock's Study"]] },
+      ],
+      // The study in the top right (through the Spiral Stair, then the Scroll Vault)
+      [
+          { cells: { "Reading Room": [0, 0], "Map Room": [1, 0], "Warlock's Study": [2, 0], "Card Catalogue": [0, 1], "Main Entrance": [1, 1], "Forbidden Section": [2, 1], "Spiral Stair": [0, 2], "Scroll Vault": [1, 2], "Bestiary Stacks": [2, 2] },
+            links: [["Reading Room", "Map Room"], ["Reading Room", "Card Catalogue"], ["Card Catalogue", "Main Entrance"], ["Main Entrance", "Map Room"], ["Main Entrance", "Forbidden Section"], ["Forbidden Section", "Bestiary Stacks"], ["Spiral Stair", "Scroll Vault"]] },
+          { cells: { "Map Room": [0, 0], "Spiral Stair": [1, 0], "Reading Room": [2, 0], "Main Entrance": [0, 1], "Card Catalogue": [1, 1], "Bestiary Stacks": [2, 1], "Forbidden Section": [0, 2], "Scroll Vault": [1, 2], "Warlock's Study": [2, 2] },
+            links: [["Map Room", "Main Entrance"], ["Map Room", "Spiral Stair"], ["Main Entrance", "Card Catalogue"], ["Card Catalogue", "Bestiary Stacks"], ["Bestiary Stacks", "Reading Room"], ["Main Entrance", "Forbidden Section"]] },
+          { cells: { "Card Catalogue": [0, 0], "Reading Room": [1, 0], "Main Entrance": [2, 0], "Forbidden Section": [0, 1], "Bestiary Stacks": [1, 1], "Map Room": [2, 1], "Warlock's Study": [0, 2], "Spiral Stair": [1, 2], "Scroll Vault": [2, 2] },
+            links: [["Card Catalogue", "Reading Room"], ["Reading Room", "Main Entrance"], ["Card Catalogue", "Forbidden Section"], ["Forbidden Section", "Bestiary Stacks"], ["Bestiary Stacks", "Map Room"], ["Main Entrance", "Map Room"], ["Spiral Stair", "Scroll Vault"]] },
+          { cells: { "Main Entrance": [0, 0], "Scroll Vault": [1, 0], "Warlock's Study": [2, 0], "Bestiary Stacks": [0, 1], "Forbidden Section": [1, 1], "Card Catalogue": [2, 1], "Map Room": [0, 2], "Reading Room": [1, 2], "Spiral Stair": [2, 2] },
+            links: [["Main Entrance", "Bestiary Stacks"], ["Bestiary Stacks", "Forbidden Section"], ["Forbidden Section", "Card Catalogue"], ["Bestiary Stacks", "Map Room"], ["Map Room", "Reading Room"], ["Reading Room", "Spiral Stair"], ["Scroll Vault", "Warlock's Study"]] },
+      ],
+      // The study in the top right, up a secret stair from the far corner (through the Map Room, the Scroll Vault, then the Forbidden Section)
+      [
+          { cells: { "Main Entrance": [0, 0], "Reading Room": [1, 0], "Spiral Stair": [2, 0], "Card Catalogue": [0, 1], "Map Room": [1, 1], "Bestiary Stacks": [2, 1], "Scroll Vault": [0, 2], "Forbidden Section": [1, 2], "Warlock's Study": [2, 2] },
+            links: [["Main Entrance", "Reading Room"], ["Reading Room", "Spiral Stair"], ["Main Entrance", "Card Catalogue"], ["Spiral Stair", "Bestiary Stacks"], ["Card Catalogue", "Map Room"], ["Map Room", "Reading Room"], ["Scroll Vault", "Forbidden Section"]] },
+          { cells: { "Bestiary Stacks": [0, 0], "Spiral Stair": [1, 0], "Main Entrance": [2, 0], "Reading Room": [0, 1], "Card Catalogue": [1, 1], "Map Room": [2, 1], "Warlock's Study": [0, 2], "Forbidden Section": [1, 2], "Scroll Vault": [2, 2] },
+            links: [["Bestiary Stacks", "Spiral Stair"], ["Spiral Stair", "Main Entrance"], ["Bestiary Stacks", "Reading Room"], ["Reading Room", "Card Catalogue"], ["Spiral Stair", "Card Catalogue"], ["Map Room", "Scroll Vault"]] },
+          { cells: { "Card Catalogue": [0, 0], "Main Entrance": [1, 0], "Reading Room": [2, 0], "Map Room": [0, 1], "Bestiary Stacks": [1, 1], "Spiral Stair": [2, 1], "Scroll Vault": [0, 2], "Forbidden Section": [1, 2], "Warlock's Study": [2, 2] },
+            links: [["Card Catalogue", "Main Entrance"], ["Main Entrance", "Reading Room"], ["Card Catalogue", "Map Room"], ["Map Room", "Bestiary Stacks"], ["Bestiary Stacks", "Spiral Stair"], ["Reading Room", "Spiral Stair"], ["Scroll Vault", "Forbidden Section"]] },
+          { cells: { "Reading Room": [0, 0], "Bestiary Stacks": [1, 0], "Warlock's Study": [2, 0], "Main Entrance": [0, 1], "Card Catalogue": [1, 1], "Spiral Stair": [2, 1], "Forbidden Section": [0, 2], "Map Room": [1, 2], "Scroll Vault": [2, 2] },
+            links: [["Reading Room", "Bestiary Stacks"], ["Reading Room", "Main Entrance"], ["Main Entrance", "Card Catalogue"], ["Card Catalogue", "Spiral Stair"], ["Bestiary Stacks", "Card Catalogue"], ["Map Room", "Scroll Vault"], ["Forbidden Section", "Warlock's Study"]] },
+      ],
+      ],
+    },
+    locationCreatures: [
+      { id: "bookworm", name: "Bookworm", ap: 1, discipline: 1, description: "Has eaten its way through three volumes of the same encyclopedia." },
+      { id: "library_owl", name: "Library Owl", ap: 2, discipline: 3, description: "Shushes anything that moves." },
+      { id: "ink_imp", name: "Ink Imp", ap: 2, discipline: 2, description: "Crawled out of a spilled inkwell and never went back." },
+      { id: "paper_moth", name: "Paper Moth", ap: 1, discipline: 1, description: "Folded from a page of a spellbook. Still a little magical." },
     ],
   },
   // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
@@ -1643,6 +1741,22 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "lesser_chest":            { plausibility: -1, note: "In a mimic nest, the hunters open every chest first." } },
     "Cold Storage":        { "lesser_barrel":           { plausibility: 1, note: "Barrels of salted goods are kept cold." },
                              "lesser_crate":            { plausibility: 1, note: "Crates of perishables line the cold room." } },
+  },
+  // ── The Endless Library · Greater–Apex mimics · wearable forms: Standard–Apex (Lesser with Thimblewood) ──
+  endless_library: {
+    "Reading Room":      { "standard_writing_desk":   { plausibility: 1, note: "Reading desks in long rows." },
+                           "lesser_chair":            { plausibility: 1, note: "One more reading chair." } },
+    "Card Catalogue":    { "standard_bookshelf":      { plausibility: 1, note: "Drawers and shelves of index cards." } },
+    "Map Room":          { "standard_dining_table":   { plausibility: 1, note: "A long table, for unrolling maps." } },
+    "Scroll Vault":      { "lesser_chest":            { plausibility: 1, note: "Scrolls are kept in locked chests." },
+                           "grand_vault":             { plausibility: 1, note: "A vault within the vault." } },
+    "Bestiary Stacks":   { "lesser_bookshelf_small":  { plausibility: 1, note: "Bestiaries, one shelf after another." },
+                           "standard_bookshelf":      { plausibility: 1, note: "Shelves that growl at night." } },
+    "Forbidden Section": { "lesser_chest":            { plausibility: 2, allure: 1, note: "A chained chest of forbidden books. Of course it's here." },
+                           "lesser_haunted_portrait": { plausibility: 1, note: "The portraits in the Forbidden Section watch the readers." } },
+    "Warlock's Study":   { "lesser_bookshelf_small":  { plausibility: 1, note: "The Warlock's own books." },
+                           "standard_writing_desk":   { plausibility: 1, note: "The Warlock's desk, buried in notes." } },
+    "Spiral Stair":      { "greater_grandfather_clock": { plausibility: -1, note: "A clock on a staircase? It must have been left in the shuffle." } },
   },
   // ── The Feywild Market · Minor–Apex mimics · wearable forms: Minor–Apex ──
   feywild_market: {

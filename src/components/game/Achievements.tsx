@@ -7,6 +7,7 @@ export const ACHIEVEMENT_STYLES: Record<AchievementId, { text: string; box: stri
   apexPeak:          { text: "text-primary",    box: "bg-primary/10 border-primary/40" },
   titanicFeast:      { text: "text-amber-400",  box: "bg-amber-500/10 border-amber-500/40" },
   downWithTheShip:   { text: "text-cyan-400",   box: "bg-cyan-500/10 border-cyan-500/40" },
+  forbiddenKnowledge: { text: "text-indigo-300", box: "bg-indigo-400/10 border-indigo-400/40" },
   caveatEmptor:      { text: "text-violet-300", box: "bg-violet-400/10 border-violet-400/40" },
   hotGoods:          { text: "text-orange-400", box: "bg-orange-500/10 border-orange-500/40" },
   alongForTheRide:   { text: "text-amber-200",  box: "bg-amber-200/10 border-amber-200/40" },

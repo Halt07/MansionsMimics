@@ -358,6 +358,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     caravan: hunt.caravanEnd,
     market: hunt.marketEnd,
     carriedOffBy: hunt.carriedOffBy,
+    warlockEaten: !!hunt.warlockEaten,
     locationId: hunt.location.id,
     erupted: !!hunt.erupted,
   }) : null;

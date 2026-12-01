@@ -15,7 +15,7 @@ import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
   RIVAL_STATS, chillParty, distractedRooms, fireworksDue, fireworksRummage, isNestCleared, sinkingWarning,
-  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, marketVisitor, nearestWagon, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
+  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
 } from "./events";
 import { DUPLICATE_ROOM_SUSPICION, resolveStealth } from "./lure";
 import { notices } from "./movement";
@@ -81,6 +81,10 @@ export interface Hunt {
   marketEnd?: "boughtHome" | "closed";
   /** Bought at the Feywild Market by a visitor and carried off: who bought you (`location` is now where they took you). */
   carriedOffBy?: string;
+  /** The Endless Library: this hunt's pattern, the arrangement it's in now, and the turn it next rearranges. `location` is the library as arranged. */
+  library?: { pattern: number; stage: number; shiftAt: number };
+  /** The Endless Library: the Warlock has been eaten, which ends the hunt. */
+  warlockEaten?: boolean;
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -329,8 +333,9 @@ export class Turn {
     // Snowed in, the party can't wander off: the cold is the only clock. The caravan keeps its own
     // schedule, and the Feywild Market is open until dawn.
     const { location } = this.hunt;
-    if (actionCount >= ACTION_LIMIT && !location.snowbound && !location.caravan && !location.market && !this.hunt.ending) {
-      this.info(`After ${ACTION_LIMIT} uneventful turns, the adventurers grow bored and depart. Nothing interesting here.`);
+    const limit = location.actionLimit ?? ACTION_LIMIT;
+    if (actionCount >= limit && !location.snowbound && !location.caravan && !location.market && !this.hunt.ending) {
+      this.info(`After ${limit} uneventful turns, the adventurers grow bored and depart. Nothing interesting here.`);
       this.system(`The party leaves ${the(this.hunt.location.name)} of their own accord. Find new prey.`);
       this.set({ ending: "abandoned" });
       this.record("survived");
@@ -406,6 +411,7 @@ export class Turn {
     if (location.eruption && !this.over) this.erupt();
     if (location.caravan && !this.over) this.caravan();
     if (location.market && !this.over) this.market();
+    if (location.library && !this.over) this.libraryShifts();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -468,6 +474,21 @@ export class Turn {
         ? `🐴 The drivers are hitching up. The caravan leaves ${caravan.stops[soon].name} after your next move.`
         : `🐴 The drivers are hitching up. The caravan leaves ${caravan.stops[soon].name} after your next move, and you're not aboard a wagon!`);
     }
+  }
+
+  // The Endless Library: without warning, the rooms move to the pattern's next arrangement.
+  // Everyone stays in the room they're in, and goes where it goes.
+  private libraryShifts() {
+    const { location, turn, library } = this.hunt;
+    const whole = this.wholeLocation;
+    if (!library || !whole.library || turn < library.shiftAt) return;
+    const cycle = whole.library.patterns[library.pattern];
+    const stage = (library.stage + 1) % cycle.length;
+    this.set({
+      location: libraryView(whole, library.pattern, stage),
+      library: { ...library, stage, shiftAt: nextLibraryShift(location, turn, this.random) },
+    });
+    this.alert(`📚 The shelves grind and turn. The library rearranges itself around you.`);
   }
 
   // The Feywild Market: its visitors come and go, and at dawn the market closes (the hunt is over)
@@ -803,6 +824,15 @@ export class Turn {
         staring.forEach(() => this.info(CAT_KNOWS_LINE));
         this.set({ catsThatKnow: [...hunt.catsThatKnow, ...staring.map(c => c.uid)] });
       }
+    }
+    // The Endless Library: the Warlock eaten, the hunt is over (Forbidden Knowledge)
+    const warlock = this.hunt.location.library?.warlock;
+    if (warlock && !this.hunt.warlockEaten && this.hunt.party.some(a => a.name === warlock && a.isConsumed)) {
+      this.update({ warlockEaten: true });
+      this.evolve(`📖 Forbidden Knowledge! You found the Warlock's study, and everything he knew is yours now.`);
+      this.info(`With its Warlock gone, the library stops turning. The shelves settle, the doors stay where they are, and the readers find their way out at last.`);
+      this.set({ warlockEaten: true, party: this.hunt.party.map(a => stillInHunt(a) ? { ...a, isAlive: false, isAttracted: false, fled: true } : a) });
+      this.record("survived");
     }
     // The Traveling Caravan: once its own people are all gone, it isn't going anywhere
     const caravan = this.hunt.location.caravan;

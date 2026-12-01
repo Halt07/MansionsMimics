@@ -32,7 +32,10 @@ export default function LocationBanners() {
   if (!location) return null;
   const props: BannerProps = { ...hunt, location };
   const live = !huntOver;
-  const actionsLeft = ACTION_LIMIT - actionCount;
+  // Some places have their own, shorter limit (the Endless Library), and warn from halfway
+  const limit = location.actionLimit ?? ACTION_LIMIT;
+  const warnAt = Math.min(ACTION_WARNING, Math.floor(limit / 2));
+  const actionsLeft = limit - actionCount;
   return (
     <>
       {live && props.rivals.some(r => !r.consumed) && <RivalStatus {...props} />}
@@ -48,10 +51,15 @@ export default function LocationBanners() {
       {live && location.tarPits && props.party.some(a => a.tarStuck !== undefined && stillInHunt(a)) && <TarBanner {...props} />}
       {live && location.caravan && <CaravanBanner {...props} />}
       {live && location.market && <MarketBanner {...props} />}
+      {live && location.library && (
+        <Banner tone="border-indigo-300/30 bg-indigo-300/5 text-indigo-200/90" title="📚 The rooms never stay put">
+          <Note>Without warning, the library rearranges itself. Somewhere in it is the Warlock's study: watch the map.</Note>
+        </Banner>
+      )}
       {/* The party gets bored and leaves (not when snowed in, on the caravan or at the market: they have their own clocks) */}
-      {!location.snowbound && !location.caravan && !location.market && actionsLeft <= ACTION_WARNING && (
+      {!location.snowbound && !location.caravan && !location.market && actionsLeft <= warnAt && (
         <Banner
-          tone={actionsLeft <= ACTION_WARNING / 2 ? "border-destructive/40 bg-destructive/5 text-destructive/80" : "border-yellow-400/30 bg-yellow-400/5 text-yellow-400/80"}
+          tone={actionsLeft <= warnAt / 2 ? "border-destructive/40 bg-destructive/5 text-destructive/80" : "border-yellow-400/30 bg-yellow-400/5 text-yellow-400/80"}
           title={`⏳ ${actionsLeft} ${plural(actionsLeft, "action")} remaining`}
         >
           <p className="text-[11px] mt-0.5 opacity-70">The adventurers grow restless. Strike soon or they will leave.</p>

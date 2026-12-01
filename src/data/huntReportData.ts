@@ -60,6 +60,8 @@ export interface HuntReportInput {
   readonly market?: "boughtHome" | "closed";
   /** Bought at the market by a visitor, and carried off to where the hunt ended. */
   readonly carriedOffBy?: string;
+  /** The Endless Library: the Warlock was eaten in his study. */
+  readonly warlockEaten?: boolean;
   /** For locations that tell their own story (LOCATION_REPORTS). */
   readonly locationId?: string;
   /** The volcano erupted this hunt (the Tear in Time): the tablet comes out scorched. */
@@ -295,6 +297,7 @@ function missingNotice(c: Ctx): HuntReport {
     ...(input.caravan === "devoured" ? [`Their caravan was found standing on the road, the mule still in harness. Where it was bound, nobody can say.`] : []),
     ...(input.caravan === "arrived" ? [`Their caravan reached Lonmouth on time, short several passengers and, by the manifest, one crate over.`] : []),
     ...(input.caravan === "leftBehind" ? [`Their caravan reached Lonmouth without them. The Caravan Master says it waits for no one.`] : []),
+    ...(input.warlockEaten ? [`The Warlock's study was found at last, empty. Readers report the library has stopped moving. Most of them are relieved.`] : []),
     ...(input.carriedOffBy ? [`The ${input.carriedOffBy} is asked to explain where the piece came from. The ${input.carriedOffBy} cannot be found either.`] : []),
     pick([
       `Anyone with information is asked to report to the Guild. Do not go looking yourself.`,
@@ -348,6 +351,9 @@ function bardsVerse(c: Ctx): HuntReport {
       boughtHome: `They sold it at the Feywild Market\nfor a song and a silver thread;\nthe buyer took it home that night,\nand the buyer's in it, instead.`,
       closed: `The market folded up at dawn\nlike mushrooms after rain;\nand something no one bought sat on\nthe cold hill, all in vain.`,
     }[input.market]);
+  }
+  if (input.warlockEaten) {
+    stanzas.push(`He hid among the turning shelves\nwhere no one found the door;\nbut something learned the way the rooms\nwent round, and it found more.`);
   }
   if (input.carriedOffBy) {
     stanzas.push(`It came up from the fey folks' market,\nbought and carried far;\nso ask the ${input.carriedOffBy} where he got it,\nif you know where his bones are.`);

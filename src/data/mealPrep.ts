@@ -12,7 +12,7 @@ import {
   BURN_SUSPICION, advanceRareLocation, formBurn, locationBurn, shuffle, tickBurns, type RareLocationState,
 } from "./core";
 import {
-  addLurkers, addRealMonster, addStray, caravanParty, dressParty, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
+  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
 } from "./events";
 import { STAT_CAP, getActiveForm, isMagicUser, withCount, withFormUsed } from "./stats";
 import { withDiscovered } from "./codex";
@@ -315,7 +315,9 @@ export function startHunt(
   const { party: strayed, stray } = addStray(withMonster, location, character.tier, character.mass, random);
   const withStray = addLurkers(strayed, location, random);
   const dressed = location.costumes ? dressParty(withStray, random) : withStray;
-  const party = location.procession ? placeProcession(dressed, location, room, random) : dressed;
+  const placed = location.procession ? placeProcession(dressed, location, room, random) : dressed;
+  // The Endless Library: the Warlock in his study, nobody else in it
+  const party = location.library ? placeInLibrary(placed, location, random) : placed;
   const creatures = spawnSmallCreatures(location, random);
   const eruptionTurn = rollEruption(location, random);
   const marketVisitors = rollMarketVisitors(location, random);

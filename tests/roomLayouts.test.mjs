@@ -4,7 +4,9 @@ export default async function ({ gameData: m, ok }) {
   const problems = [];
   const withStairs = [];
   // The Traveling Caravan's stops share cells (only one is ever open): check it one stop at a time
-  const views = m.LOCATIONS.flatMap((l) => l.caravan ? l.caravan.stops.map((s) => m.caravanView(l, s.rooms)) : [l]);
+  // …and the Endless Library's rooms move: check every arrangement of every pattern
+  const views = m.LOCATIONS.flatMap((l) => l.caravan ? l.caravan.stops.map((s) => m.caravanView(l, s.rooms))
+    : l.library ? l.library.patterns.flatMap((p, i) => p.map((_, j) => m.libraryView(l, i, j))) : [l]);
   for (const loc of views) {
     const plan = m.floorPlan(loc);
     const cells = new Set(plan.cells.map((c) => `${c.col},${c.row}`));
@@ -34,7 +36,7 @@ export default async function ({ gameData: m, ok }) {
   ok(problems.length === 0, `floor plans are consistent${problems.length ? ` — ${problems.join('; ')}` : ''}`);
   // Only rooms in a loop of odd length can't all be placed side by side on a grid
   const stairLocations = [...new Set(withStairs)].sort().join(', ');
-  ok(stairLocations === 'noble_estate, wizard_tower', `stairs only where a grid can't fit the rooms (${stairLocations})`);
+  ok(stairLocations === 'endless_library, noble_estate, wizard_tower', `stairs only where a grid can't fit the rooms, or a secret stair is the point (${stairLocations})`);
 
   // Every adventurer and companion type gets its own marker colour on the map (index.css)
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
