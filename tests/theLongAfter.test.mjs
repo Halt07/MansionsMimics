@@ -108,5 +108,9 @@ export default async function ({ gameData: m, ok }) {
   const fits = (form, room) => m.getRoomContextMod(form, 'the_long_after', room).plausibility;
   ok(fits('giant_throne', 'Throne Hall') > 0 && fits('grand_vault', 'Treasury') > 0 && fits('apex_colossus', 'Old Hall') > 0 && fits('apex_lighthouse', 'Jungle Camp') < 0,
     'a throne in the Throne Hall, a vault in the Treasury, the Colossus in the Old Hall; not a lighthouse in the jungle');
+  ok(fits('apex_monolith', 'Derelict Shrine') > 0 && fits('apex_strangler_fig', 'Toppled Arch') > 0 && fits('apex_overgrown_fountain', 'Jungle Camp') > 0,
+    'each Eternal form has somewhere it fits in: the Monolith in the shrine, the Strangler Fig at the arch, the fountain in the camp');
+  ok(fits('apex_strangler_fig', 'Treasury') < 0 && fits('apex_strangler_fig', 'Royal Chambers') < 0 && fits('apex_monolith', 'Royal Chambers') < 0 && fits('apex_overgrown_fountain', 'Throne Hall') < 0,
+    '…and is out of place somewhere: no tree grows in the buried rooms, no standing stone in the bedchamber, no fountain before the throne');
   ok(ruin.locationCreatures.every((c) => m.creatureEmoji(c.name) !== m.CREATURE_EMOJI_FALLBACK), 'monkeys, snakes, glow beetles, tree frogs and parrots');
 }

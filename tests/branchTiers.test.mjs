@@ -84,10 +84,10 @@ export default async function ({ gameData: m, ok }) {
   ok(['Colossus', 'Volcano', 'T. Rex Carcass', 'Cave'].every((n) => offered({ branchTier: 'Primordial' }).includes(n)), 'a Primordial one: the Colossus, Volcano, T. Rex Carcass and Cave');
   ok(['Colossus', 'Hoard', 'Drawbridge', 'Siege Tower'].every((n) => offered({ branchTier: 'Sovereign' }).includes(n)) && !offered({ branchTier: 'Sovereign' }).includes('Volcano'),
     'a Sovereign one: the Colossus, Hoard, Drawbridge and Siege Tower, and none of Primordial\'s');
-  ok(offered({ branchTier: 'Eternal' }).includes('Colossus') && !['Volcano', 'Hoard'].some((n) => offered({ branchTier: 'Eternal' }).includes(n)),
-    'an Eternal one: only the Colossus so far (its own forms are still to come)');
+  ok(['Colossus', 'Monolith', 'Strangler Fig', 'Overgrown Fountain'].every((n) => offered({ branchTier: 'Eternal' }).includes(n)) && !['Volcano', 'Hoard'].some((n) => offered({ branchTier: 'Eternal' }).includes(n)),
+    'an Eternal one: the Colossus, Monolith, Strangler Fig and Overgrown Fountain, and none of the other branches\'');
   ok(!names(m.getValidForms('Apex', 48, { learnedMaterials: [], learnedTraits: [], branchTier: 'Primordial' })).includes('Volcano'), 'branch forms need 50 mass');
-  ok(['Primordial', 'Sovereign'].every((b) => m.ALL_FORMS.filter((f) => f.branches?.includes(b)).length === 4), 'Primordial and Sovereign have four forms each, no more');
+  ok(['Primordial', 'Eternal', 'Sovereign'].every((b) => m.ALL_FORMS.filter((f) => f.branches?.includes(b)).length === 4), 'each branch has four forms, no more');
   ok(m.ALL_FORMS.filter((f) => f.branches).every((f) => !m.VARIANT_FORMS.includes(f) && f.tier === 'Apex'), 'branch forms are Apex forms of their own, not variants (Curiosity Cabinet doesn\'t need them)');
   const colossus = m.ALL_FORMS.find((f) => f.id === 'apex_colossus');
   const told = ['Primordial', 'Eternal', 'Sovereign'].map((b) => m.formDescription(colossus, b));

@@ -765,6 +765,46 @@ const FORM_DATA = {
         { type: "social", description: "Nobody in the crusade remembers building it" },
       ],
     },
+    // Eternal's own: old things that belong to a ruin, since at the Long After age is the disguise
+    {
+      id: "apex_monolith", name: "Monolith", tier: "Apex", baseMassRange: [50, 99],
+      branches: ["Eternal"],
+      builtInTraits: ["Carved", "Whispering"],
+      baseAllureModifier: 4, plausibilityModifier: 2, utilityTags: ["Knowledge", "Religious"],
+      materialSlots: 6, digestCapacityRequired: 10, description: "A standing slab of dark stone, carved in a script nobody alive can read. It was old when the court was built around it.",
+      flawProfiles: [
+        { type: "text", description: "The inscription is a little different every morning" },
+        { type: "environmental", description: "The vines grow around it, never on it" },
+        { type: "light", description: "Its shadow points the wrong way at noon" },
+        { type: "presence", description: "People near it lower their voices without knowing why" },
+      ],
+    },
+    {
+      id: "apex_strangler_fig", name: "Strangler Fig", tier: "Apex", baseMassRange: [50, 99],
+      branches: ["Eternal"],
+      builtInTraits: ["Rustic", "Arched"],
+      baseAllureModifier: 3, plausibilityModifier: 2, utilityTags: ["Rural", "Structural"],
+      materialSlots: 5, digestCapacityRequired: 10, description: "A fig that sprouted in a crack in the old walls and spent a thousand years strangling them. Now it's the only thing holding them up.",
+      flawProfiles: [
+        { type: "environmental", description: "No birds nest in it, and no fruit ever falls" },
+        { type: "acoustic", description: "Its leaves rustle against the wind" },
+        { type: "structure", description: "The roots have shifted when nobody was watching" },
+        { type: "presence", description: "Whatever is left leaning against its roots is never quite in the same spot" },
+      ],
+    },
+    {
+      id: "apex_overgrown_fountain", name: "Overgrown Fountain", tier: "Apex", baseMassRange: [50, 99],
+      branches: ["Eternal"],
+      builtInTraits: ["Carved", "Ornate"],
+      baseAllureModifier: 4, plausibilityModifier: 2, utilityTags: ["Decor", "Social"],
+      materialSlots: 6, digestCapacityRequired: 10, description: "The court's old fountain, cracked and choked with ferns, still trickling after all this time. Nobody knows where the water comes from.",
+      flawProfiles: [
+        { type: "environmental", description: "The water is clear, though nothing has cleaned the basin in centuries" },
+        { type: "acoustic", description: "The trickle stops when someone leans in to listen" },
+        { type: "temperature", description: "The water is warm, like something's breath" },
+        { type: "presence", description: "Insects that land on the water don't come back up" },
+      ],
+    },
     // ── Giant's Castle forms (mass 28+, giant-realm only) ──
     {
       id: "giant_pillow", name: "Giant Pillow", tier: "Apex", baseMassRange: [28, 99],
