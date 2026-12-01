@@ -294,9 +294,9 @@ export function uneatenRemains(party: readonly PartyMember[]): PartyMember[] {
 // Moat Serpents are in the moats from the start. Neither the Champion nor the Serpents come in
 // the ordinary party draw (see heldBack).
 // ============================================================
-/** Adventurers who only come their own way (the siege's Champion, the lurkers), never in the ordinary draw. */
-export function heldBack(location: Pick<HuntLocation, "siege" | "lurkers">): string[] {
-  return [location.siege?.champion, location.lurkers?.name].filter((n): n is string => !!n);
+/** Adventurers who only come their own way (the siege's Champion, the lurkers, the market's visitors), never in the ordinary draw. */
+export function heldBack(location: Pick<HuntLocation, "siege" | "lurkers" | "market">): string[] {
+  return [location.siege?.champion, location.lurkers?.name, ...(location.market?.visitors.map(v => v.name) ?? [])].filter((n): n is string => !!n);
 }
 
 const asMember = (t: (typeof ADVENTURER_TEMPLATES)[number], id: string, room: RoomName): PartyMember => ({
@@ -380,8 +380,9 @@ export function initiallySealed(location: Pick<HuntLocation, "dig" | "caravan">)
   return (location.dig?.stages.flat() ?? []) as RoomName[];
 }
 
-/** The rooms a hunt can start in: everything not sealed. */
+/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance). */
 export function openRooms(location: HuntLocation): RoomName[] {
+  if (location.library) return [location.library.entrance as RoomName];
   const sealed = initiallySealed(location);
   return location.rooms.filter(r => !sealed.includes(r));
 }
@@ -689,4 +690,71 @@ export function caravanParty(view: HuntLocation, open: readonly RoomName[], rand
   });
   const locals = caravanLocals(caravan.stops[0], open, caravan.maxPeople - crew.length, "stop0", random);
   return [...crew, ...locals];
+}
+
+// ============================================================
+// THE FEYWILD MARKET
+// Everyone but the tiny folk is a buyer, not prey: they can't be struck. Lure one into your room
+// without being seen through, and they buy you (see sold in ./turns). Nobody is easy to impress
+// here. Sometimes a visitor comes who carries what they buy off somewhere else. See `market`.
+// ============================================================
+/** At the market, someone who would buy you rather than be eaten (anyone not tiny). */
+export function isBuyer(location: Pick<HuntLocation, "market">, member: Pick<PartyMember, "tiny">): boolean {
+  return !!location.market && !member.tiny;
+}
+
+/** When this hunt's visitors come and go (each comes in `chance` of hunts): rolled once, when the hunt starts. */
+export function rollMarketVisitors(location: Pick<HuntLocation, "market">, random: () => number = Math.random): { name: string; arrive: number; leave: number }[] {
+  return (location.market?.visitors ?? []).flatMap(v => {
+    if (random() >= v.chance) return [];
+    const [first, last] = v.arrive;
+    const arrive = first + Math.floor(random() * (last - first + 1));
+    return [{ name: v.name, arrive, leave: arrive + v.stays }];
+  });
+}
+
+/** A visitor arriving at the market: in the room they come in by. */
+export function marketVisitor(location: HuntLocation, name: string, turn: number): PartyMember | null {
+  const visitor = location.market?.visitors.find(v => v.name === name);
+  const t = ADVENTURER_TEMPLATES.find(a => a.name === name);
+  return visitor && t ? asMember(t, `visitor_${turn}_${name.replace(/\W+/g, "_")}`, visitor.room as RoomName) : null;
+}
+
+// ============================================================
+// THE ENDLESS LIBRARY
+// Each hunt follows one of the library's patterns: a cycle of arrangements, each placing every
+// room on the map and saying which connect. Every few turns (at random) it moves on to the next,
+// without warning. The hunt's location is a view of the library as it's arranged right now (see
+// libraryView). The Warlock never leaves his study, which is connected in only one arrangement,
+// and only through rooms you have to be in at the right times. See `library` on the location.
+// ============================================================
+/** The library as arranged now: its rooms where this arrangement puts them, joined as it joins them. */
+export function libraryView(whole: HuntLocation, pattern: number, stage: number): HuntLocation {
+  const arrangement = whole.library?.patterns[pattern]?.[stage];
+  if (!arrangement) return whole;
+  const graph: Record<string, RoomName[]> = Object.fromEntries(whole.rooms.map(r => [r, [] as RoomName[]]));
+  for (const [a, b] of arrangement.links) {
+    graph[a].push(b as RoomName);
+    graph[b].push(a as RoomName);
+  }
+  return { ...whole, roomGraph: graph as HuntLocation["roomGraph"], layout: arrangement.cells };
+}
+
+/** The turn the library next rearranges itself: `every` turns from now (at random, in that range). */
+export function nextLibraryShift(location: Pick<HuntLocation, "library">, turn: number, random: () => number = Math.random): number {
+  const [least, most] = location.library?.every ?? [0, 0];
+  return turn + least + Math.floor(random() * (most - least + 1));
+}
+
+/** Everyone where they belong in the library: the Warlock in his study, nobody else in it. */
+export function placeInLibrary(party: readonly PartyMember[], location: HuntLocation, random: () => number = Math.random): PartyMember[] {
+  const library = location.library;
+  if (!library) return [...party];
+  const study = library.study as RoomName;
+  const elsewhere = location.rooms.filter(r => r !== study && r !== library.entrance);
+  return party.map(a => {
+    if (a.name === library.warlock) return { ...a, location: study };
+    if (a.location !== study) return a;
+    return { ...a, location: elsewhere[Math.floor(random() * elsewhere.length)] };
+  });
 }

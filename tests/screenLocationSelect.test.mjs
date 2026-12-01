@@ -26,7 +26,7 @@ export default async function ({ gameData: m, load, storage, ok }) {
     // ---------- an ordinary day ----------
     onDate(storage, '5-15');
     const lesser = choose(mimic());
-    const expected = m.LOCATIONS.filter((l) => !l.holiday && !l.rare && m.meetsLocationRequirements(l, 'Lesser', 6)).map((l) => l.id);
+    const expected = m.LOCATIONS.filter((l) => !l.holiday && !l.rare && !l.carriedFrom && m.meetsLocationRequirements(l, 'Lesser', 6)).map((l) => l.id);
     ok(expected.length > 0 && offered().join() === expected.join(), 'a Lesser mimic is offered every ground its size allows, and nothing bigger, seasonal or rare');
     ok(has('Wilderness territories unlock at Grand tier and beyond.'), 'below Grand: a hint that the wilderness comes later');
     ok(cardOf('manor').textContent.includes(`${loc('manor').partySize[0]}–${loc('manor').partySize[1]} adventurers`), 'each card shows the party size');

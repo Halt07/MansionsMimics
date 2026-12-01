@@ -380,6 +380,9 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     mimicsDevoured: hunt.rivals.filter(r => r.consumed).length,
     sank: !!hunt.location.sinkingTurns && hunt.turn >= hunt.location.sinkingTurns,
     caravan: hunt.caravanEnd,
+    market: hunt.marketEnd,
+    carriedOffBy: hunt.carriedOffBy,
+    warlockEaten: !!hunt.warlockEaten,
     locationId: hunt.location.id,
     erupted: !!hunt.erupted,
   }) : null;

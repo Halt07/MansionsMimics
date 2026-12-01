@@ -12,7 +12,7 @@ import {
   BURN_SUSPICION, advanceRareLocation, formBurn, locationBurn, shuffle, tickBurns, type RareLocationState,
 } from "./core";
 import {
-  addLurkers, addRealMonster, addStray, caravanParty, dressParty, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
+  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
 } from "./events";
 import { STAT_CAP, getActiveForm, isMagicUser, withCount, withFormUsed } from "./stats";
 import { withDiscovered } from "./codex";
@@ -283,6 +283,8 @@ export interface HuntStart {
   stray: PartyMember | null;
   /** The Tear in Time: the turn the volcano erupts this hunt, or null if it won't (see rollEruption). */
   eruptionTurn: number | null;
+  /** The Feywild Market: when this hunt's visitors come and go (none, one or both; see rollMarketVisitors). */
+  marketVisitors: { name: string; arrive: number; leave: number }[];
   /** What to save on the character now: burns tick down, the rare location, discovery, hunt counts. */
   changes: Partial<MimicCharacter>;
 }
@@ -313,9 +315,12 @@ export function startHunt(
   const { party: strayed, stray } = addStray(withMonster, location, character.tier, character.mass, random);
   const withStray = addLurkers(strayed, location, random);
   const dressed = location.costumes ? dressParty(withStray, random) : withStray;
-  const party = location.procession ? placeProcession(dressed, location, room, random) : dressed;
+  const placed = location.procession ? placeProcession(dressed, location, room, random) : dressed;
+  // The Endless Library: the Warlock in his study, nobody else in it
+  const party = location.library ? placeInLibrary(placed, location, random) : placed;
   const creatures = spawnSmallCreatures(location, random);
   const eruptionTurn = rollEruption(location, random);
+  const marketVisitors = rollMarketVisitors(location, random);
   const sickness = rollForSickness(character, random);
 
   // Burned places and shapes (from being found out before) start the hunt under suspicion
@@ -336,5 +341,5 @@ export function startHunt(
     formHuntCounts: withCount(character.formHuntCounts, startForm?.id),
     locationHuntCounts: withCount(character.locationHuntCounts, location.id),
   };
-  return { bounty, party, rivals, creatures, sickness, suspicion, startForm, burned, openedRare: rare.opened, stray, eruptionTurn, changes };
+  return { bounty, party, rivals, creatures, sickness, suspicion, startForm, burned, openedRare: rare.opened, stray, eruptionTurn, marketVisitors, changes };
 }

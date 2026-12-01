@@ -102,4 +102,18 @@ export default async function ({ gameData: m, load, ok }) {
   ok(banners(off).includes('leaves in 2 turns') && banners(off).includes('Be aboard a wagon when it goes, or be left behind.'), '…a warning when you aren\'t');
   ok(banners({ ...road, turn: 9 }).includes('🛤️ On the road: the Camp Grounds in 4 turns') && banners({ ...road, turn: 44 }).includes('Lonmouth in 2 turns'), '…on the road, how far to the next stop, and at last to Lonmouth');
   ok(!banners({ ...road, actionCount: m.ACTION_LIMIT - 1 }).includes('actions remaining'), 'the caravan keeps its own schedule: nobody gets bored and leaves');
+
+  // ---------- the Feywild Market ----------
+  const fey = start('feywild_market');
+  ok(banners(fey).includes(`🏮 The market closes at dawn, in ${loc('feywild_market').market.closesAt} turns`) && banners(fey).includes('Nobody here is easy to impress (-2 allure)'), 'the market: when it closes, and how buying works');
+  const merchant = { ...m.ADVENTURER_TEMPLATES.find((t) => t.name === 'Traveling Merchant'), id: 'tm', suspicion: 0, isAlive: true, isConsumed: false, isAttracted: false, location: 'Moonlit Fountain' };
+  const visited = { ...fey, turn: 6, party: [...fey.party, merchant], marketVisitors: [{ name: 'Traveling Merchant', arrive: 4, leave: 14 }] };
+  ok(banners(visited).includes('🛒 The Traveling Merchant is in the Moonlit Fountain, and leaves in 8 turns.'), '…and where a visitor is, and how long they\'ll stay');
+  ok(!banners({ ...fey, actionCount: m.ACTION_LIMIT - 1 }).includes('actions remaining'), 'open until dawn: nobody gets bored and leaves');
+
+  // ---------- the Endless Library ----------
+  const stacks = start('endless_library');
+  ok(banners(stacks).includes('📚 The rooms never stay put') && !banners(stacks).includes('in 1 turn'), 'the library: its rooms move, with no countdown (no warning)');
+  ok(banners({ ...stacks, actionCount: 14 }).includes('⏳ 16 actions remaining') === false && banners({ ...stacks, actionCount: 15 }).includes('⏳ 15 actions remaining'),
+    '…and its restless readers: the warning comes at 15 actions left (half its 30)');
 }

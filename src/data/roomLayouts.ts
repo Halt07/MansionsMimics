@@ -57,6 +57,11 @@ const ROOM_LAYOUTS: { readonly [L in LocationId]: Readonly<Record<RoomOf<L>, Cel
     "Smugglers' Cave": [1, 3],
   },
   tear_in_time: { "Smoking Slopes": [0, 0], "Cave Mouth": [1, 0], "Tar Pits": [0, 1], "Mammoth Trail": [1, 1], "Fern Thicket": [0, 2], "The Tear": [1, 2] },
+  // The Endless Library's rooms move (see library on the location): this is its first pattern's first arrangement
+  endless_library: { "Map Room": [0, 0], "Spiral Stair": [1, 0], "Scroll Vault": [2, 0], "Reading Room": [0, 1], "Main Entrance": [1, 1], "Card Catalogue": [2, 1], "Forbidden Section": [0, 2], "Bestiary Stacks": [1, 2], "Warlock's Study": [2, 2] },
+  feywild_market: { "Mushroom-Ring Gate": [0, 0], "Glimmer Stalls": [1, 0], "Moonlit Fountain": [0, 1], "Thornbriar Tent": [1, 1], "Hollow-Tree Stall": [0, 2], "Toadstool Tavern": [1, 2] },
+  curio_shop: { "Display Window": [0, 0], "Shop Floor": [1, 0], "Back Room": [0, 1], "Appraiser's Desk": [1, 1], "Cellar Stock": [0, 2], "Upstairs Lodging": [1, 2] },
+  goblin_market: { "Tunnel Mouth": [0, 0], "Haggler's Stall": [1, 0], "Fence's Den": [0, 1], "Fungus Bazaar": [1, 1], "Smugglers' Cistern": [0, 2], "Pit Ring": [1, 2] },
   // The wagons down the middle; each stop's side rooms in the cells either side of them (only one
   // stop's are ever open at once, so stops share cells)
   traveling_caravan: {
@@ -97,7 +102,8 @@ export interface FloorPlan {
 
 /** The floor plan for a location: each room's cell, its doors, and any stairs. */
 export function floorPlan(location: HuntLocation): FloorPlan {
-  const layout = ROOM_LAYOUTS[location.id] as Readonly<Partial<Record<RoomName, Cell>>>;
+  // The Endless Library's rooms move: a view of it carries its own layout
+  const layout = (location.layout ?? ROOM_LAYOUTS[location.id]) as Readonly<Partial<Record<RoomName, Cell>>>;
   const at = (room: RoomName) => layout[room] ?? ([0, 0] as const);
   const connected = (a: RoomName, b: RoomName) => location.roomGraph[a]?.includes(b) ?? false;
   const roomAt = (col: number, row: number) => location.rooms.find(r => at(r)[0] === col && at(r)[1] === row);
