@@ -13,7 +13,7 @@ import {
   type Form, type GameEvent, type GameEventType, type HuntLocation, type RoomName,
   // DEV ONLY (achievement-preview branch): the dev buttons below
   ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS,
-  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, type Material, type HolidayId,
+  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, TIER_CONFIG, type Material, type HolidayId,
 } from "@/data/gameData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -499,13 +499,22 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
 
   // Open or close the Endless Library for this mimic (saved), to try it without waiting for it to
   // turn up. Opening it replaces whatever rare location was open, for the usual RARE_LOCATION_HUNTS.
+  // A mimic below Greater is made Greater (with at least Greater's smallest mass) so it can go in.
   const LIBRARY = LOCATIONS.find(l => l.id === "endless_library")!;
   const devToggleLibrary = () => {
     if (!character) return;
-    const open = character.rareLocation?.id === LIBRARY.id;
-    const rareLocation = open ? null : { id: LIBRARY.id, huntsLeft: RARE_LOCATION_HUNTS };
-    setCharacter(prev => prev ? { ...prev, rareLocation } : prev);
-    persist({ rareLocation });
+    if (character.rareLocation?.id === LIBRARY.id) {
+      setCharacter(prev => prev ? { ...prev, rareLocation: null } : prev);
+      persist({ rareLocation: null });
+      return;
+    }
+    const grow = !meetsLocationRequirements(LIBRARY, character.tier, character.mass);
+    const updates: Partial<MimicCharacter> = {
+      rareLocation: { id: LIBRARY.id, huntsLeft: RARE_LOCATION_HUNTS },
+      ...(grow ? { tier: LIBRARY.minTier, mass: Math.max(character.mass, TIER_CONFIG[LIBRARY.minTier].massRange[0]) } : {}),
+    };
+    setCharacter(prev => prev ? { ...prev, ...updates } : prev);
+    persist(updates);
   };
 
   const displayCharacter = character && previewAchievements
@@ -758,7 +767,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
             );
           })()}
           {/* DEV ONLY (achievement-preview branch): open or close the Endless Library for this mimic.
-              Saved, like the buttons above. It's Greater to Apex, so it's disabled outside that. */}
+              Saved, like the buttons above. It's Greater to Apex, so a smaller mimic is made Greater. */}
           {import.meta.env.DEV && phase === "setup" && !roomSelecting && (() => {
             const open = character.rareLocation?.id === LIBRARY.id;
             const fits = meetsLocationRequirements(LIBRARY, character.tier, character.mass);
@@ -768,11 +777,10 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
                 size="sm"
                 className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
                 onClick={devToggleLibrary}
-                disabled={!open && !fits}
               >
                 🛠 Dev: {open
                   ? "close the Endless Library (saved)"
-                  : fits ? "open the Endless Library (saved)" : `open the Endless Library (needs ${LIBRARY.minTier}–${LIBRARY.maxTier})`}
+                  : fits ? "open the Endless Library (saved)" : `open the Endless Library: ${LIBRARY.minTier}, ${TIER_CONFIG[LIBRARY.minTier].massRange[0]}+ mass (saved)`}
               </Button>
             );
           })()}
