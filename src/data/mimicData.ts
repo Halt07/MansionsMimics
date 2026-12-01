@@ -725,6 +725,46 @@ const FORM_DATA = {
         { type: "presence", description: "The walls are faintly damp, and faintly warm, like the inside of a mouth" },
       ],
     },
+    // Sovereign's own: not a palace (the Hollow Court already is one) but its biggest pieces
+    {
+      id: "apex_hoard", name: "Hoard", tier: "Apex", baseMassRange: [50, 99],
+      branches: ["Sovereign"],
+      builtInTraits: ["Ornate", "Radiant"],
+      baseAllureModifier: 5, plausibilityModifier: 1, utilityTags: ["Valuable"],
+      materialSlots: 6, digestCapacityRequired: 10, description: "A mountain of the King's gold, crowns and goblets spilling down its sides. Half the crusade came for it.",
+      flawProfiles: [
+        { type: "acoustic", description: "The coins don't clink when someone climbs it" },
+        { type: "structure", description: "Nothing ever slides down the pile, however steep it gets" },
+        { type: "visual", description: "Every coin is struck with the same face, and nobody knows whose" },
+        { type: "presence", description: "A coin pressed into the pile sinks in, and doesn't come back out" },
+      ],
+    },
+    {
+      id: "apex_drawbridge", name: "Drawbridge", tier: "Apex", baseMassRange: [50, 99],
+      branches: ["Sovereign"],
+      builtInTraits: ["Reinforced", "Iron-Banded"],
+      baseAllureModifier: 3, plausibilityModifier: 2, utilityTags: ["Structural", "Defensive"],
+      materialSlots: 7, digestCapacityRequired: 10, description: "A great bridge of beams and chain, let down across the moat. Every army that takes the court has to cross it.",
+      flawProfiles: [
+        { type: "acoustic", description: "The chains don't rattle when it moves" },
+        { type: "structure", description: "The planks give underfoot, like something breathing in" },
+        { type: "spatial", description: "It reaches a little farther across the moat than it should" },
+        { type: "environmental", description: "The water beneath it is perfectly still" },
+      ],
+    },
+    {
+      id: "apex_siege_tower", name: "Siege Tower", tier: "Apex", baseMassRange: [50, 99],
+      branches: ["Sovereign"],
+      builtInTraits: ["Reinforced", "Rustic"],
+      baseAllureModifier: 4, plausibilityModifier: 1, utilityTags: ["Defensive", "Structural"],
+      materialSlots: 7, digestCapacityRequired: 10, description: "A tower of timber and hide on great wheels, rolled up to the walls. The crusade's own, surely. Or one left from the last siege.",
+      flawProfiles: [
+        { type: "grounding", description: "Its wheels have left no tracks" },
+        { type: "acoustic", description: "It creaks when nobody is climbing it" },
+        { type: "spatial", description: "There's more room inside than the frame allows" },
+        { type: "social", description: "Nobody in the crusade remembers building it" },
+      ],
+    },
     // ── Giant's Castle forms (mass 28+, giant-realm only) ──
     {
       id: "giant_pillow", name: "Giant Pillow", tier: "Apex", baseMassRange: [28, 99],

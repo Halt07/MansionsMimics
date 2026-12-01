@@ -106,7 +106,8 @@ export default async function ({ gameData: m, load, storage, ok }) {
     const colossus = m.ALL_FORMS.find((f) => f.id === 'apex_colossus');
     ok(cardFor('Colossus').textContent.includes(colossus.branchDescriptions.Primordial), '…the Colossus told as a primeval idol');
     open(mimic({ tier: 'Apex', mass: 60, branchTier: 'Sovereign' }));
-    ok(cardFor('Colossus').textContent.includes(colossus.branchDescriptions.Sovereign) && !cardNames().includes('Volcano'), 'a Sovereign: only the Colossus, as a monument to the Mimic King');
+    ok(cardFor('Colossus').textContent.includes(colossus.branchDescriptions.Sovereign) && ['Hoard', 'Drawbridge', 'Siege Tower'].every((n) => cardNames().includes(n)) && !cardNames().includes('Volcano'),
+      'a Sovereign: its own forms, and the Colossus as a monument to the Mimic King');
   } finally {
     onDate(storage, null);
   }

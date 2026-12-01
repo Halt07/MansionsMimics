@@ -82,10 +82,12 @@ export default async function ({ gameData: m, ok }) {
   const offered = (over) => names(m.getValidForms('Apex', 60, { learnedMaterials: [], learnedTraits: [], ...over }));
   ok(!offered({}).some((n) => ['Colossus', 'Volcano', 'T. Rex Carcass', 'Cave'].includes(n)), 'a plain Apex mimic is offered none of the branch forms');
   ok(['Colossus', 'Volcano', 'T. Rex Carcass', 'Cave'].every((n) => offered({ branchTier: 'Primordial' }).includes(n)), 'a Primordial one: the Colossus, Volcano, T. Rex Carcass and Cave');
-  ok(offered({ branchTier: 'Eternal' }).includes('Colossus') && !offered({ branchTier: 'Eternal' }).includes('Volcano') && offered({ branchTier: 'Sovereign' }).includes('Colossus'),
-    'Eternal and Sovereign share only the Colossus (their own forms are still to come)');
+  ok(['Colossus', 'Hoard', 'Drawbridge', 'Siege Tower'].every((n) => offered({ branchTier: 'Sovereign' }).includes(n)) && !offered({ branchTier: 'Sovereign' }).includes('Volcano'),
+    'a Sovereign one: the Colossus, Hoard, Drawbridge and Siege Tower, and none of Primordial\'s');
+  ok(offered({ branchTier: 'Eternal' }).includes('Colossus') && !['Volcano', 'Hoard'].some((n) => offered({ branchTier: 'Eternal' }).includes(n)),
+    'an Eternal one: only the Colossus so far (its own forms are still to come)');
   ok(!names(m.getValidForms('Apex', 48, { learnedMaterials: [], learnedTraits: [], branchTier: 'Primordial' })).includes('Volcano'), 'branch forms need 50 mass');
-  ok(m.ALL_FORMS.filter((f) => f.branches?.includes('Primordial')).length === 4, 'Primordial has four forms, no more');
+  ok(['Primordial', 'Sovereign'].every((b) => m.ALL_FORMS.filter((f) => f.branches?.includes(b)).length === 4), 'Primordial and Sovereign have four forms each, no more');
   ok(m.ALL_FORMS.filter((f) => f.branches).every((f) => !m.VARIANT_FORMS.includes(f) && f.tier === 'Apex'), 'branch forms are Apex forms of their own, not variants (Curiosity Cabinet doesn\'t need them)');
   const colossus = m.ALL_FORMS.find((f) => f.id === 'apex_colossus');
   const told = ['Primordial', 'Eternal', 'Sovereign'].map((b) => m.formDescription(colossus, b));
