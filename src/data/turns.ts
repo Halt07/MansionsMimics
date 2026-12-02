@@ -7,7 +7,7 @@
 // ============================================================
 import type { Appearance, MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { getApReward, innateFear, stillInHunt, type PartyMember } from "./adventurerData";
-import { withDiscovered } from "./codex";
+import { withDiscovered, withEaten } from "./codex";
 import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetForChance, rollDice } from "./core";
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
 import {
@@ -284,7 +284,7 @@ function carriedOut(t: Turn, rescuer: PartyMember) {
   t.feed(ap, {
     learnedMaterials: [...new Set([...(character.learnedMaterials || []), ...learning.materials])],
     learnedTraits: [...new Set([...(character.learnedTraits || []), ...learning.traits])],
-    adventurersEaten: withDiscovered(character.adventurersEaten, [rescuer]),
+    adventurersEaten: withEaten(character.adventurersEaten, [rescuer]),
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, rescuer.name, ap),
     ...branchMealRecords(character, rescuer),
@@ -326,7 +326,7 @@ function sold(t: Turn, buyer: PartyMember) {
   t.feed(ap, {
     learnedMaterials: [...new Set([...(character.learnedMaterials || []), ...learning.materials])],
     learnedTraits: [...new Set([...(character.learnedTraits || []), ...learning.traits])],
-    adventurersEaten: withDiscovered(character.adventurersEaten, [buyer]),
+    adventurersEaten: withEaten(character.adventurersEaten, [buyer]),
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, buyer.name, ap),
     ...branchMealRecords(character, buyer),
@@ -570,7 +570,7 @@ function strikeBite(t: Turn, target: PartyMember, form: Form, dice: number, seen
     t.noteMeal(target.name, meal);
     changes = {
       ...changes,
-      adventurersEaten: withDiscovered(character.adventurersEaten, [unmask(target)]),
+      adventurersEaten: withEaten(character.adventurersEaten, [unmask(target)]),
       partyMembersEaten: character.partyMembersEaten + 1,
       biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, meal),
       ...branchMealRecords(character, unmask(target)),
@@ -684,7 +684,7 @@ function strikeSwallow(t: Turn, target: PartyMember, form: Form, dice: number, s
     giantsConsumedWhole: meal.giantsConsumedWhole,
     titanicFeastReached: character.titanicFeastReached || meal.feastComplete,
     downWithTheShipReached: character.downWithTheShipReached || meal.sankWithShip,
-    adventurersEaten: withDiscovered(character.adventurersEaten, [unmask(target)]),
+    adventurersEaten: withEaten(character.adventurersEaten, [unmask(target)]),
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, total),
     ...branchMealRecords(character, unmask(target)),
@@ -830,7 +830,7 @@ export function eatRemains(hunt: Hunt, character: MimicCharacter, id: string, op
   t.noteMeal(body.name, ap);
   t.set({ actionCount: 0 });
   t.feed(ap, {
-    adventurersEaten: withDiscovered(character.adventurersEaten, [unmask(body)]),
+    adventurersEaten: withEaten(character.adventurersEaten, [unmask(body)]),
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(body).name, ap),
     ...branchMealRecords(character, unmask(body)),

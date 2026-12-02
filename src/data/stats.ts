@@ -318,11 +318,26 @@ export const CULT_CONVERSIONS = 3;
 export const CANNIBAL_MIMICS = 10;
 /** Playing with Fire: burned this many times in one hunt at the Burning Gull, and survived it. */
 export const PLAYING_WITH_FIRE_BURNS = 3;
+/**
+ * Under Lock and Key: the Prison of the Damned's prisoners (everyone there who never leaves a
+ * cell). Only 3 or 4 of them are locked up there in any one hunt, so it takes several visits.
+ */
+export const PRISONERS: readonly string[] = ADVENTURER_TEMPLATES
+  .filter(t => t.stationary && t.locations?.includes("prison_of_the_damned"))
+  .map(t => t.name);
+/**
+ * Curiosity Killed the Cat: every companion (the pets, familiars and attendants adventurers bring
+ * along), by its own name ("Wild Ranger's Bear"). Not the hidden adventurers' companions: only
+ * one branch tier can ever meet them.
+ */
+export const CURIOSITY_COMPANIONS: readonly string[] = ADVENTURER_TEMPLATES
+  .filter(t => !isHiddenAdventurer(t))
+  .flatMap(t => (t.companion?.options ?? []).map(o => t.name + o.nameSuffix));
 
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat";
 
 type AchievementProgress = Pick<MimicCharacter,
   "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" |
@@ -425,6 +440,13 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     bannerLocation: "burning_gull",
   },
   {
+    id: "underLockAndKey", name: "Under Lock and Key", icon: "🔐",
+    description: `At the Prison of the Damned, eat every one of its ${PRISONERS.length} prisoners at least once. Only a few are locked up there at a time.`,
+    flavor: (n) => `Every cell in the Prison of the Damned has held something the realm couldn't kill. ${n} has eaten them all.`,
+    isEarned: (c) => PRISONERS.every(name => c.adventurersEaten.includes(name)),
+    bannerLocation: "prison_of_the_damned",
+  },
+  {
     id: "forbiddenKnowledge", name: "Forbidden Knowledge", icon: "📖",
     description: "At the Endless Library, find your way into the Warlock's study and eat him. Its rooms keep moving: you'll have to learn their pattern.",
     flavor: (n) => `The Warlock spent a lifetime hiding what he knew in the one room nobody could find. ${n} found it.`,
@@ -465,6 +487,13 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `There is no one left that ${n} hasn't tasted. It has opinions about all of them.`,
     // Not the hidden ones, who only one branch tier can ever meet
     isEarned: (c) => ADVENTURER_TEMPLATES.filter(t => !isHiddenAdventurer(t)).every(t => c.adventurersEaten.includes(t.name)),
+  },
+  {
+    // Nothing tracks it as you go (unlike Connoisseur's count in the Codex): most mimics will just find they've earned it
+    id: "curiosityKilledTheCat", name: "Curiosity Killed the Cat", icon: "🐈",
+    description: `Eat at least one of every companion: all ${CURIOSITY_COMPANIONS.length} of the pets, familiars and attendants that adventurers bring along.`,
+    flavor: (n) => `Every hound, imp and lady-in-waiting that came sniffing round ${n} learned too late: curiosity killed the cat. Little did they know Curiosity was a mimic.`,
+    isEarned: (c) => CURIOSITY_COMPANIONS.every(name => c.adventurersEaten.includes(name)),
   },
   {
     id: "masterOfDisguise", name: "Master of Disguise", icon: "🎭",
