@@ -17,7 +17,9 @@ export default async function ({ gameData: m, ok }) {
   const GUARDS = ['Beastkeeper', 'Jailer', 'Prison Warden', 'Turnkey'];
 
   // ---------- the place, and how it opens ----------
-  ok(prison && prison.rare && prison.minTier === 'Apex' && prison.maxTier === 'Apex' && prison.exclusiveRoster, 'the Prison of the Damned: a rare location with its own roster');
+  ok(prison && prison.rare && prison.minTier === 'Grand' && prison.maxTier === 'Apex' && prison.exclusiveRoster, 'the Prison of the Damned: a rare Grand–Apex location with its own roster');
+  ok(guardhouse.minTier === 'Grand' && !guardhouse.minMass && m.ADVENTURER_TEMPLATES.filter((t) => t.locations?.includes('prison_of_the_damned') && t.stationary).every((t) => m.isTemplateEligible(t, prison, 'Grand', 17)),
+    'a Grand mimic can reach the guardhouse, follow the lead, and meet every prisoner');
   ok(prison.lead?.from === 'border_guardhouse' && prison.lead.codex.includes('Border Guardhouse'), 'opened by a lead from the Border Guardhouse, which the Codex explains once visited');
   ok(Array.from({ length: 200 }, (_, i) => m.advanceRareLocation(null, 'manor', 'Apex', 40, (() => { let n = 0; return () => (n++ === 0 ? 0 : i / 200); })()).opened?.id)
     .every((id) => id !== 'prison_of_the_damned'), 'never opened by the random draw');

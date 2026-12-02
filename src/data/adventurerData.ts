@@ -839,7 +839,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Chained Ogre", type: "Beast", discipline: 2, baseSuspicion: 1, constitution: 6, interactionStyle: "touch",
-    group: "supernatural", minTier: "Apex",
+    group: "supernatural", minTier: "Grand",
     locations: ["prison_of_the_damned"],
     stationary: true,
     quirks: ["Chained at the wrists, ankles and neck", "Hums lullabies to the rats", "Very, very hungry"],
@@ -878,7 +878,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Caged Harpy", type: "Beast", discipline: 4, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
-    group: "supernatural", minTier: "Apex",
+    group: "supernatural", minTier: "Grand",
     locations: ["prison_of_the_damned"],
     stationary: true,
     quirks: ["Screeches whenever a guard goes by", "Has lined her cage with stolen buttons", "Can't stand being looked at"],

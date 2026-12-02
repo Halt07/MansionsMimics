@@ -464,6 +464,7 @@ const LOCATION_DATA = [
   },
 
   // ── Greater+: a school of magic ──
+
   {
     id: "old_academy", name: "The Old Academy", minTier: "Greater",
     description: "A rambling old school of magic around a cloistered courtyard, half library and half laboratory, where the scholars never look up from their books.",
@@ -493,32 +494,32 @@ const LOCATION_DATA = [
       { id: "stray_familiar", name: "Stray Familiar", ap: 2, discipline: 2, description: "Somebody's familiar, between somebodies." },
     ],
   },
-
-  // ── Grand+ outdoor / wilderness locations ──
   {
-    id: "hidden_grove", name: "Hidden Grove", minTier: "Grand",
-    description: "A sacred clearing deep in old-growth forest, known to druids and the lost.",
-    flavorText: "The trees here grow too straight. The silence is wrong. Something vast has been waiting for a very long time.",
-    rooms: ["Grove Clearing", "Ancient Altar", "Forest Path", "Streamside Bank", "Old Well", "Collapsed Shrine"],
+    id: "ruined_mill", name: "Ruined Watermill", minTier: "Greater",
+    description: "An abandoned mill on a forgotten river bend, frequented by smugglers and wanderers.",
+    flavorText: "The wheel still turns. Nobody remembers why. The grindstone is never warm.",
+    rooms: ["Mill House", "Millpond Bank", "Grain Storage", "River Crossing", "Smuggler's Cellar", "Overgrown Track"],
     roomGraph: {
-      "Grove Clearing":   ["Ancient Altar", "Forest Path", "Streamside Bank"],
-      "Ancient Altar":    ["Grove Clearing", "Collapsed Shrine"],
-      "Forest Path":      ["Grove Clearing", "Old Well"],
-      "Streamside Bank":  ["Grove Clearing", "Old Well"],
-      "Old Well":         ["Forest Path", "Streamside Bank"],
-      "Collapsed Shrine": ["Ancient Altar"],
+      "Mill House":       ["Millpond Bank", "Grain Storage", "Overgrown Track"],
+      "Millpond Bank":    ["Mill House", "River Crossing"],
+      "Grain Storage":    ["Mill House", "Smuggler's Cellar"],
+      "River Crossing":   ["Millpond Bank"],
+      "Smuggler's Cellar":["Grain Storage"],
+      "Overgrown Track":  ["Mill House"],
     },
     partySize: [3, 5], suspicionGrowthRate: 1,
-    advantageTags: ["Structural", "Religious", "Rural"],
-    imageHint: "dark magical forest grove with ancient stone altar",
+    advantageTags: ["Storage", "Rural", "Structural"],
+    imageHint: "dark ruined watermill by a misty river at night",
     locationCreatures: [
-      { id: "wood_sprite", name: "Wood Sprite", ap: 2, discipline: 2, description: "A nimble fairy-like creature of living bark and leaf, darting between the roots." },
-      { id: "fox", name: "Forest Fox", ap: 1, discipline: 2, description: "Curious and fast." },
-      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Watching from the branches above." },
-      { id: "feral_boar", name: "Feral Boar", ap: 3, discipline: 2, description: "Ill-tempered and territorial." },
-      { id: "will_o_wisp", name: "Will-o'-Wisp", ap: 2, discipline: 1, description: "A drifting light, leading the unwary astray." },
+      { id: "rat", name: "Rat", ap: 1, discipline: 1, description: "A mill rat, fat on old grain." },
+      { id: "otter", name: "River Otter", ap: 2, discipline: 2, description: "Slipped in from the millpond." },
+      { id: "frog", name: "Giant Frog", ap: 2, discipline: 1, description: "An enormous frog from the boggy millpond bank." },
+      { id: "water_sprite", name: "Water Sprite", ap: 2, discipline: 2, description: "A small river spirit, displaced by the mill's ruin." },
+      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Roosting in the rotted mill beams." },
     ],
   },
+
+  // ── Grand+ outdoor / wilderness locations ──
   {
     id: "country_road", name: "Country Road & Waystation", minTier: "Grand",
     description: "A lonely stretch of road with a crumbling waystation and a well-worn crossing.",
@@ -567,32 +568,8 @@ const LOCATION_DATA = [
     ],
   },
   {
-    id: "ruined_mill", name: "Ruined Watermill", minTier: "Grand",
-    description: "An abandoned mill on a forgotten river bend, frequented by smugglers and wanderers.",
-    flavorText: "The wheel still turns. Nobody remembers why. The grindstone is never warm.",
-    rooms: ["Mill House", "Millpond Bank", "Grain Storage", "River Crossing", "Smuggler's Cellar", "Overgrown Track"],
-    roomGraph: {
-      "Mill House":       ["Millpond Bank", "Grain Storage", "Overgrown Track"],
-      "Millpond Bank":    ["Mill House", "River Crossing"],
-      "Grain Storage":    ["Mill House", "Smuggler's Cellar"],
-      "River Crossing":   ["Millpond Bank"],
-      "Smuggler's Cellar":["Grain Storage"],
-      "Overgrown Track":  ["Mill House"],
-    },
-    partySize: [3, 5], suspicionGrowthRate: 1,
-    advantageTags: ["Storage", "Rural", "Structural"],
-    imageHint: "dark ruined watermill by a misty river at night",
-    locationCreatures: [
-      { id: "rat", name: "Rat", ap: 1, discipline: 1, description: "A mill rat, fat on old grain." },
-      { id: "otter", name: "River Otter", ap: 2, discipline: 2, description: "Slipped in from the millpond." },
-      { id: "frog", name: "Giant Frog", ap: 2, discipline: 1, description: "An enormous frog from the boggy millpond bank." },
-      { id: "water_sprite", name: "Water Sprite", ap: 2, discipline: 2, description: "A small river spirit, displaced by the mill's ruin." },
-      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Roosting in the rotted mill beams." },
-    ],
-  },
-  // ── Mass-gated Apex locations ──
-  {
-    id: "border_guardhouse", name: "Border Guardhouse", minTier: "Apex", minMass: 33,
+    // Grand and up: its rooms want room-sized forms (a vault, a carriage, a bed, a stretch of wall)
+    id: "border_guardhouse", name: "Border Guardhouse", minTier: "Grand",
     description: "A squat stone gatehouse on a lonely mountain pass, where soldiers check every traveler's papers.",
     flavorText: "Everyone passes through. Everyone is checked. The gate has never once failed to open — until now.",
     rooms: ["Gate Arch", "Guard Room", "Barracks", "Watch Tower", "Storeroom", "Stable Yard"],
@@ -612,6 +589,31 @@ const LOCATION_DATA = [
       { id: "rat", name: "Rat", ap: 1, discipline: 1, description: "Scrounging through the storeroom." },
       { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Perched on the battlement." },
       { id: "horse", name: "Warhorse", ap: 3, discipline: 2, description: "A soldier's mount, nervous and powerful." },
+    ],
+  },
+  // ── Mass-gated Apex locations ──
+  {
+    id: "hidden_grove", name: "Hidden Grove", minTier: "Apex", minMass: 33,
+    description: "A sacred clearing deep in old-growth forest, known to druids and the lost.",
+    flavorText: "The trees here grow too straight. The silence is wrong. Something vast has been waiting for a very long time.",
+    rooms: ["Grove Clearing", "Ancient Altar", "Forest Path", "Streamside Bank", "Old Well", "Collapsed Shrine"],
+    roomGraph: {
+      "Grove Clearing":   ["Ancient Altar", "Forest Path", "Streamside Bank"],
+      "Ancient Altar":    ["Grove Clearing", "Collapsed Shrine"],
+      "Forest Path":      ["Grove Clearing", "Old Well"],
+      "Streamside Bank":  ["Grove Clearing", "Old Well"],
+      "Old Well":         ["Forest Path", "Streamside Bank"],
+      "Collapsed Shrine": ["Ancient Altar"],
+    },
+    partySize: [3, 5], suspicionGrowthRate: 1,
+    advantageTags: ["Structural", "Religious", "Rural"],
+    imageHint: "dark magical forest grove with ancient stone altar",
+    locationCreatures: [
+      { id: "wood_sprite", name: "Wood Sprite", ap: 2, discipline: 2, description: "A nimble fairy-like creature of living bark and leaf, darting between the roots." },
+      { id: "fox", name: "Forest Fox", ap: 1, discipline: 2, description: "Curious and fast." },
+      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Watching from the branches above." },
+      { id: "feral_boar", name: "Feral Boar", ap: 3, discipline: 2, description: "Ill-tempered and territorial." },
+      { id: "will_o_wisp", name: "Will-o'-Wisp", ap: 2, discipline: 1, description: "A drifting light, leading the unwary astray." },
     ],
   },
   {
@@ -939,7 +941,7 @@ const LOCATION_DATA = [
   },
   {
     // Opened only by a lead: found out at the Border Guardhouse, the mimic hears where they'd have put it
-    id: "prison_of_the_damned", name: "The Prison of the Damned", minTier: "Apex", maxTier: "Apex",
+    id: "prison_of_the_damned", name: "The Prison of the Damned", minTier: "Grand", maxTier: "Apex",
     description: "A fortress gaol in the mountains past the border, where the realm locks away the criminals and monsters it can't kill. Every cell has a door, and every door has a lock.",
     flavorText: "Keys turn. Doors slam. Somewhere below, something enormous rattles its chains. Everyone here is waiting for something.",
     rooms: ["Condemned Cell", "Guardroom", "Debtors' Cell", "West Block", "Yard", "East Block", "Beast Pit", "Warden's Office", "Oubliette"],
@@ -1580,7 +1582,7 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                                "lesser_rum_cask":         { plausibility: 2, note: "Contraband rum, waiting for a dark night." },
                                "standard_wardrobe":       { plausibility: -2, note: "A wardrobe, in a sea cave?" } },
   },
-  // ── Hidden Grove · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
+  // ── Hidden Grove · Apex mimics only, mass 33+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   hidden_grove: {
     "Streamside Bank":     { "apex_cave":               { plausibility: 2, note: "The stream has cut a cave into the bank." } },
     "Ancient Altar":       { "greater_statue":          { plausibility: 1, note: "Old forest altars are often watched over by weathered statues." },
@@ -1592,7 +1594,7 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "apex_strangler_fig":      { plausibility: 2, note: "Its roots have pulled the shrine apart, stone by stone." } },
     "Grove Clearing":      { "grand_chandelier":        { plausibility: -2, note: "A chandelier hanging from… nothing." },
                              "grand_antler_chandelier": { plausibility: -2, note: "Antlers belong on stags out here, not hanging from the sky." },
-                             "standard_wardrobe":       { plausibility: -2, note: "A wardrobe standing alone in a forest clearing." } },
+                             "greater_piano":           { plausibility: -2, note: "A piano standing alone in a forest clearing." } },
     "Old Well":            { "greater_wall":            { plausibility: 1, note: "Old well-stones are easy to mistake for a stretch of wall." } },
   },
   // ── Country Road & Waystation · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
@@ -1625,38 +1627,57 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "standard_door":           { plausibility: -2, note: "A door standing in the middle of a crossroads." } },
     "Hanging Tree":        { "greater_gargoyle":        { plausibility: -1, note: "A gargoyle with no building to guard looks wrong out here." } },
   },
-  // ── Ruined Watermill · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
+  // ── Ruined Watermill · Greater+ mimics · wearable forms: Standard–Apex (Lesser with Thimblewood) ──
   ruined_mill: {
-    "Smuggler's Cellar":   { "grand_vault":             { plausibility: 1, allure: 1, note: "A smuggler's stash — of course there's a vault down here." } },
+    "Smuggler's Cellar":   { "grand_vault":             { plausibility: 1, allure: 1, note: "A smuggler's stash — of course there's a vault down here." },
+                             "lesser_rum_cask":         { plausibility: 1, note: "The smugglers' own stock, waiting for a buyer." },
+                             "lesser_chest":            { plausibility: 1, note: "A smuggler's chest, waiting to be moved on." } },
     "Mill House":          { "greater_bed":             { plausibility: 1, note: "The miller had to sleep somewhere." },
                              "grand_personal_library":  { plausibility: -1, note: "A scholar's library in a mill house is out of place." },
                              "standard_dining_table":   { plausibility: 1, note: "The miller's family table." },
                              "standard_writing_desk":   { plausibility: 1, note: "Where the miller kept the ledgers." } },
     "River Crossing":      { "grand_carriage":          { plausibility: 1, note: "Carriages wait at the crossing for the ford to clear." },
                              "apex_cave":               { plausibility: 1, note: "The river has hollowed a cave beneath the crossing." } },
-    "Grain Storage":       { "standard_wardrobe":       { plausibility: -1, note: "A wardrobe in the grain store is out of place." } },
+    "Grain Storage":       { "standard_wardrobe":       { plausibility: -1, note: "A wardrobe in the grain store is out of place." },
+                             "lesser_barrel":           { plausibility: 1, note: "Flour barrels, stacked along the grain store's wall." },
+                             "lesser_crate":            { plausibility: 1, note: "One more crate of sacking in the grain store." } },
+    "Overgrown Track":     { "lesser_chest":            { plausibility: -1, note: "Who leaves a chest out on the track?" } },
   },
-  // ── Border Guardhouse · Apex mimics only, mass 33+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
+  // ── Border Guardhouse · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
   border_guardhouse: {
-    "Gate Arch":           { "apex_castle_gate":        { plausibility: 1, note: "A border post's gate is expected to be heavy and fortified." } },
-    "Storeroom":           { "grand_vault":             { plausibility: 1, note: "Guardhouses lock away seized goods." } },
-    "Stable Yard":         { "grand_carriage":          { plausibility: 1, note: "Carriages are inspected in the stable yard." } },
-    "Barracks":            { "greater_bed":             { plausibility: 1, note: "Barracks are full of beds." } },
-    "Guard Room":          { "greater_wall":            { plausibility: 1, note: "Just another stretch of guardhouse wall." } },
+    "Gate Arch":           { "apex_castle_gate":        { plausibility: 1, note: "A border post's gate is expected to be heavy and fortified." },
+                             "standard_door":           { plausibility: 1, note: "A wicket door set into the gate, for travelers on foot." } },
+    "Storeroom":           { "grand_vault":             { plausibility: 1, note: "Guardhouses lock away seized goods." },
+                             "standard_bookshelf":      { plausibility: -1, note: "Nobody here reads. The shelves hold boots and rope." } },
+    "Stable Yard":         { "grand_carriage":          { plausibility: 1, note: "Carriages are inspected in the stable yard." },
+                             "standard_wardrobe":       { plausibility: -2, note: "A wardrobe standing out in the stable muck." } },
+    "Barracks":            { "greater_bed":             { plausibility: 1, note: "Barracks are full of beds." },
+                             "standard_wardrobe":       { plausibility: 1, note: "Every soldier gets a locker for their kit." } },
+    "Guard Room":          { "greater_wall":            { plausibility: 1, note: "Just another stretch of guardhouse wall." },
+                             "standard_writing_desk":   { plausibility: 1, note: "The sergeant's desk, where every traveler's papers are checked." },
+                             "standard_dining_table":   { plausibility: 1, note: "The guards eat and play dice here between watches." } },
+    "Watch Tower":         { "standard_grand_chair":    { plausibility: -1, note: "Nobody keeps watch from an armchair. Not if the captain finds out." } },
   },
-  // ── The Prison of the Damned · rare, Apex, opened by a lead from the Border Guardhouse ──
+  // ── The Prison of the Damned · rare, Grand–Apex, opened by a lead from the Border Guardhouse · wearable forms: Greater–Apex (Standard with Thimblewood) ──
   prison_of_the_damned: {
     "Guardroom":       { "grand_vault":             { plausibility: 1, note: "Seized goods and confiscated weapons, locked up by the guards." },
-                         "greater_bed":             { plausibility: -1, note: "Nobody sleeps on duty here. Not where the Warden can see." } },
+                         "greater_bed":             { plausibility: -1, note: "Nobody sleeps on duty here. Not where the Warden can see." },
+                         "standard_dining_table":   { plausibility: 1, note: "The guards eat between rounds, keys on the table." } },
     "Yard":            { "apex_watchtower":         { plausibility: 2, note: "Every prison yard has a tower watching over it." },
+                         "standard_wardrobe":       { plausibility: -2, note: "A wardrobe out in the yard, in the rain?" },
                          "greater_statue":          { plausibility: 1, note: "A statue of some king who built the place, glaring down at the prisoners." } },
-    "West Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." } },
-    "East Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." } },
+    "West Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." },
+                         "standard_door":           { plausibility: 1, note: "One more iron-bound door along the block." } },
+    "East Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." },
+                         "standard_door":           { plausibility: 1, note: "One more iron-bound door along the block." } },
     "Warden's Office": { "greater_throne":          { plausibility: 1, note: "The Warden's chair is the grandest thing in the prison, by his own order." },
-                         "grand_personal_library":  { plausibility: 1, note: "Shelf after shelf of ledgers and sentences." } },
+                         "grand_personal_library":  { plausibility: 1, note: "Shelf after shelf of ledgers and sentences." },
+                         "standard_writing_desk":   { plausibility: 1, note: "Where the Warden signs the sentences." },
+                         "standard_bookshelf":      { plausibility: 1, note: "The prison's ledgers: every name, every crime." } },
     "Condemned Cell":  { "greater_bed":             { plausibility: 1, note: "A plank bed for a last night's sleep." } },
     "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." } },
-    "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." } },
+    "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." },
+                         "standard_grand_chair":    { plausibility: -1, note: "Whatever this debtor owned was sold long ago, the good chair too." } },
     "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },
   },
   // ── Ruined City Quarter · Apex mimics only, mass 30+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──

@@ -60,7 +60,7 @@ export default async function ({ gameData: m, load, storage, ok }) {
     ok(offered().join() === before.join(), 'a garbled setting just shows everything');
     storage.delete('locations.hidden');
     choose(mimic({ tier: 'Grand', mass: 60 }));
-    ok(!has('Wilderness territories unlock') && offered().includes('hidden_grove'), 'at Grand: the wilderness is open');
+    ok(!has('Wilderness territories unlock') && offered().includes('country_road'), 'at Grand: the wilderness is open');
 
     // ---------- the Tear in Time ----------
     choose(mimic({ tier: 'Apex', mass: 60, timeTearCounter: 49 }));
