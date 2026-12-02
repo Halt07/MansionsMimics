@@ -32,6 +32,8 @@ export interface ReportPartyMember {
   /** In costume, `name` is the costume (all anyone knew them by); the same as trueName for a real monster. */
   readonly costume?: string;
   readonly trueName?: string;
+  /** More than one of them (two Night Watchmen), if not just the name plus "s". */
+  readonly pluralName?: string;
 }
 
 export interface HuntReportInput {
@@ -589,9 +591,22 @@ function streetGossip(c: Ctx): HuntReport {
 
 const charred = (report: Omit<HuntReport, "charred">, aflame = false): HuntReport => ({ ...report, charred: true, ...(aflame ? { aflame } : {}) });
 
-/** "Two, the Barmaid and the Dockhand" (or just the count, past a regiment). */
+/**
+ * People named in a Gull report, the same ones together: "the Fishwife and two Harbor Fire
+ * Wardens" (the rescuers come in more than once), or past REGIMENT_SIZE, regiments.
+ */
+function namesTogether(people: readonly ReportPartyMember[]): string {
+  const groups = new Map<string, ReportPartyMember[]>();
+  people.forEach(p => groups.set(p.name, [...(groups.get(p.name) ?? []), p]));
+  const named = [...groups.values()].map(same => same.length === 1
+    ? the(same[0].name)
+    : `${lower(numberWord(same.length))} ${plural(same.length, same[0].name, same[0].pluralName)}`);
+  return regiments(people.length) ?? listOf(named);
+}
+
+/** "Three: the Fishwife and two Harbor Fire Wardens" (or just the count, past a regiment). */
 const countAndNames = (people: readonly ReportPartyMember[]) =>
-  people.length ? `${numberWord(people.length)}: ${namesOrRegiments(people.map(p => the(p.name)))}` : "None";
+  people.length ? `${numberWord(people.length)}: ${namesTogether(people)}` : "None";
 
 /** Found out in the fire: the Watch has its own ideas about how it started. */
 function gullFireReport(c: Ctx): HuntReport {
@@ -616,7 +631,7 @@ function gullFireReport(c: Ctx): HuntReport {
       { label: "Size", value: SIZE_BY_TIER[input.tier] },
       { label: "Lost to the fire", value: countAndNames(burned) },
       { label: "Not found at all", value: countAndNames(devoured) },
-      { label: "Got out", value: survivors.length ? namesOrRegiments(survivors.map(s => the(s.name))) : "Nobody" },
+      { label: "Got out", value: survivors.length ? namesTogether(survivors) : "Nobody" },
       { label: "Reward", value: `${REWARD_BY_TIER[input.tier].toLocaleString("en-US")} crowns, and a free drink once the Gull is rebuilt` },
     ],
     body: [
@@ -640,7 +655,7 @@ function gullLost(c: Ctx): HuntReport {
     title: "Lost in the Gull Fire",
     subtitle: `${numberWord(people.length)} went in. Nobody came out`,
     fields: [
-      { label: "Names", value: namesOrRegiments(people.map(p => the(p.name))) },
+      { label: "Names", value: namesTogether(people) },
       { label: "Found in the ashes", value: burned.length ? numberWord(burned.length) : "Nobody" },
       { label: "Never found", value: devoured.length ? numberWord(devoured.length) : "Nobody" },
     ],
@@ -750,7 +765,7 @@ function gullSalvage(c: Ctx): HuntReport {
       { label: "Claimed by", value: "Nobody. It was gone by morning" },
       { label: "Lost to the fire", value: countAndNames(burned) },
       // Burned up, the mimic left with people still inside: not all of them got out
-      { label: "Last seen alive", value: survivors.length ? namesOrRegiments(survivors.map(s => the(s.name))) : "Nobody" },
+      { label: "Last seen alive", value: survivors.length ? namesTogether(survivors) : "Nobody" },
     ],
     body: [
       `The Watch would like a word with whoever dragged a smoking ${form} down Tanner's Lane before dawn. Several witnesses insist nobody was dragging it.`,

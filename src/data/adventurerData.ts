@@ -135,6 +135,8 @@ export interface AdventurerTemplate {
    * Could be used in future locations as well
    */
   readonly rescuer?: boolean;
+  /** More than one of them, where that isn't just the name plus "s" (two Night Watchmen), for the reports. */
+  readonly pluralName?: string;
 }
 
 // ============================================================
@@ -228,7 +230,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["torn spellbook page", "a runed sleeve patch", "scrap of enchanted robe"],
   },
   {
-    name: "Hedge Witch", type: "Wizard", discipline: 2, baseSuspicion: 3, constitution: 3, interactionStyle: "spell",
+    name: "Hedge Witch", pluralName: "Hedge Witches", type: "Wizard", discipline: 2, baseSuspicion: 3, constitution: 3, interactionStyle: "spell",
     group: "common",
     quirks: ["Sniffs objects for magical residue", "Mutters to herself"],
     appliedQuirk: "{name} sniffs the {form} and mutters something under her breath.",
@@ -680,7 +682,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
 
   // ── The Mimic Nest (rare location) ──
   {
-    name: "Warehouse Watchman", type: "Warrior", discipline: 3, baseSuspicion: 2, constitution: 3, interactionStyle: "touch",
+    name: "Warehouse Watchman", pluralName: "Warehouse Watchmen", type: "Warrior", discipline: 3, baseSuspicion: 2, constitution: 3, interactionStyle: "touch",
     group: "common",
     locations: ["mimic_nest"],
     quirks: ["Walks the same round every hour, lantern held high", "Swears the crates were stacked differently yesterday", "Won't sit on anything in here anymore"],
@@ -740,7 +742,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
 
   // ── The Endless Library's own: the Warlock in his study (see Library), and two who live among the stacks ──
   {
-    name: "Warlock of the Stacks", type: "Wizard", discipline: 5, baseSuspicion: 4, constitution: 4, interactionStyle: "spell",
+    name: "Warlock of the Stacks", pluralName: "Warlocks of the Stacks", type: "Wizard", discipline: 5, baseSuspicion: 4, constitution: 4, interactionStyle: "spell",
     group: "common",
     locations: ["endless_library"],
     stationary: true,
@@ -883,7 +885,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a vial of something green", "a page of recipes", "a stained apron string"],
   },
   {
-    name: "Caged Harpy", type: "Beast", discipline: 4, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
+    name: "Caged Harpy", pluralName: "Caged Harpies", type: "Beast", discipline: 4, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
     group: "supernatural", minTier: "Grand",
     locations: ["prison_of_the_damned"],
     stationary: true,
@@ -1112,7 +1114,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a dented iron knuckle", "a tuft of coarse fur", "a broken cudgel"],
   },
   {
-    name: "Redcap Pit-Boss", type: "Fey", discipline: 4, baseSuspicion: 4, constitution: 3, interactionStyle: "sight",
+    name: "Redcap Pit-Boss", pluralName: "Redcap Pit-Bosses", type: "Fey", discipline: 4, baseSuspicion: 4, constitution: 3, interactionStyle: "sight",
     group: "carriedOff",
     locations: ["goblin_market"],
     quirks: ["Runs the fights in the Pit Ring", "Dips their cap in something red every night", "Bets on everything, even this"],
@@ -1366,7 +1368,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a toll ledger", "a coin purse", "a bitten penny"],
   },
   {
-    name: "Ferryman", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
+    name: "Ferryman", pluralName: "Ferrymen", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
     group: "commoners",
     locations: ["traveling_caravan"],
     stationary: true,
@@ -1566,7 +1568,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a chip of weathered stone", "a broken stone talon", "grit from a cracked wing"],
   },
   {
-    name: "Werewolf", type: "Beast", discipline: 5, baseSuspicion: 2, constitution: 6, interactionStyle: "touch",
+    name: "Werewolf", pluralName: "Werewolves", type: "Beast", discipline: 5, baseSuspicion: 2, constitution: 6, interactionStyle: "touch",
     minTier: "Greater",
     group: "supernatural",
     repelledBy: { materials: ["Silver"] },
@@ -1584,7 +1586,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
 
   // ── Giant-kin (Apex only, minMass gated) ──
   {
-    name: "Half-Giant Mercenary", type: "Warrior", discipline: 4, baseSuspicion: 1, constitution: 7, interactionStyle: "touch",
+    name: "Half-Giant Mercenary", pluralName: "Half-Giant Mercenaries", type: "Warrior", discipline: 4, baseSuspicion: 1, constitution: 7, interactionStyle: "touch",
     group: "giantKin",
     minTier: "Apex", minMass: 28, wholeMealMass: 36,
     quirks: ["Shoves furniture to test sturdiness", "Sits on things without asking", "Drawn to large, sturdy objects"],
@@ -1767,7 +1769,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a loose rib", "a finger bone", "a scrap of grave-dirt cloak"],
   },
   {
-    name: "Mummy", type: "Undead", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
+    name: "Mummy", pluralName: "Mummies", type: "Undead", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
     minTier: "Standard",
     group: "supernatural",
     repelledBy: { traits: ["Fresh"] },
@@ -1950,7 +1952,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
 
   // ── Port City of Lonmouth (Standard+; two places in each party are theirs) ──
   {
-    name: "Fishwife", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 3, interactionStyle: "sight",
+    name: "Fishwife", pluralName: "Fishwives", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 3, interactionStyle: "sight",
     group: "commoners", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Fragrant"] },
     quirks: ["Prices everything she lays eyes on", "Can smell a bad catch from across the market"],
@@ -1999,7 +2001,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a false-bottomed flask", "a length of tarred rope", "a note in a smuggler's cipher"],
   },
   {
-    name: "Sailor on Shore Leave", type: "Warrior", discipline: 2, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
+    name: "Sailor on Shore Leave", pluralName: "Sailors on Shore Leave", type: "Warrior", discipline: 2, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
     group: "common", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Fresh"] },
     quirks: ["Can't walk straight on dry land", "Sings louder after every tavern"],
@@ -2013,7 +2015,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
 
   // ── The Burning Gull (the Salted Gull on fire; with the four Lonmouth regulars above) ──
   {
-    name: "Landlord of the Gull", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    name: "Landlord of the Gull", pluralName: "Landlords of the Gull", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
     group: "commoners", locations: ["burning_gull"],
     repelledBy: { traits: ["Foul"] },
     quirks: ["Counts the takings twice a night", "Knows every stick of furniture in the place"],
@@ -2051,7 +2053,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // The Gull's rescuers: in from the street while it burns (never there at the start)
   {
     name: "Night Watchman", type: "Warrior", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
-    group: "common", locations: ["burning_gull"], rescuer: true,
+    group: "common", locations: ["burning_gull"], rescuer: true, pluralName: "Night Watchmen",
     repelledBy: { traits: ["Thieves' Mark"] },
     quirks: ["Blows his whistle at the fire, as if it might stop", "Takes names, even now"],
     appliedQuirk: "{name} holds up a lantern to the {form}, squinting through the smoke.",
@@ -2063,7 +2065,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Neighbor with a Bucket", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 3, interactionStyle: "touch",
-    group: "commoners", locations: ["burning_gull"], rescuer: true,
+    group: "commoners", locations: ["burning_gull"], rescuer: true, pluralName: "Neighbors with Buckets",
     repelledBy: { traits: ["Foul"] },
     quirks: ["Came out in a nightshirt", "Has been saying the Gull would burn for years"],
     appliedQuirk: "{name} sloshes half a bucket over the {form}, just in case.",
