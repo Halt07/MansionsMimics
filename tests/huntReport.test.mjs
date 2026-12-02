@@ -194,5 +194,15 @@ export default async function ({ gameData: m, ok, log }) {
   log(text(salvage));
   ok(salvage.title === 'Found in the Ashes' && salvage.charred && salvage.aflame && salvage.stamp === 'Unclaimed', 'burned up: a salvage notice, still alight');
   ok(m.buildHuntReport({ ...gull, ending: 'abandoned', party: gullParty }).charred, 'even the gossip smells of smoke');
+  const crowd = [member('Fishwife', { fled: true }), member('Harbor Fire Warden', { fled: true }), member('Harbor Fire Warden', { fled: true }),
+    member('Night Watchman', { fled: true, pluralName: 'Night Watchmen' }), member('Night Watchman', { fled: true, pluralName: 'Night Watchmen' }), member('Night Watchman', { isBurned: true, pluralName: 'Night Watchmen' })];
+  const crowdReport = m.buildHuntReport({ ...gull, ending: 'discovered', party: crowd });
+  ok(crowdReport.fields.find((f) => f.label === 'Got out').value === 'the Fishwife, two Harbor Fire Wardens and two Night Watchmen'
+    && crowdReport.fields.find((f) => f.label === 'Lost to the fire').value === 'One: the Night Watchman',
+    'the same rescuer more than once: "two Harbor Fire Wardens", "two Night Watchmen"');
+  // Anyone whose plural isn't just the name plus "s" says so (Fishwives, Watchmen, Sailors on Shore Leave…)
+  const needsOwn = (name) => /((?<!Sha)man|wife|wolf|[^aeiou]y|ss|sh|ch|x)$/.test(name) || / (of|on|with) /.test(name);
+  const missingPlural = m.ADVENTURER_TEMPLATES.filter((t) => !t.name.startsWith('The ') && needsOwn(t.name) && !t.pluralName).map((t) => t.name);
+  ok(missingPlural.length === 0, `every adventurer with an irregular plural has a pluralName${missingPlural.length ? ` (missing: ${missingPlural.join(', ')})` : ''}`);
 }
 
