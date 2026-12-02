@@ -12,7 +12,7 @@ import {
   type Hunt, type LogLine, type TurnResult,
   type Form, type GameEvent, type GameEventType, type HuntLocation, type RoomName,
   // DEV ONLY (achievement-preview branch): the dev buttons below
-  ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS,
+  ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS, CURIOSITY_COMPANIONS,
   TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, effectiveTier, TIER_ORDER, the, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, TIER_CONFIG, type Material, type HolidayId,
 } from "@/data/gameData";
 import { Button } from "@/components/ui/button";
@@ -557,7 +557,8 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
         hatboxToLegendReached: true, apexPeakReached: true, titanicFeastReached: true, downWithTheShipReached: true,
         conversions: Math.max(character.conversions, CULT_CONVERSIONS),
         mimicsConsumed: Math.max(character.mimicsConsumed, CANNIBAL_MIMICS),
-        adventurersEaten: ADVENTURER_TEMPLATES.map(t => t.name),                            // Connoisseur
+        // Connoisseur and Under Lock and Key; Curiosity Killed the Cat (the companions)
+        adventurersEaten: [...ADVENTURER_TEMPLATES.map(t => t.name), ...CURIOSITY_COMPANIONS],
         learnedMaterials: [...ALL_MATERIALS],                                                // Master of Disguise
         learnedTraits: [...LEARNABLE_TRAITS],
         formsUsed: [...new Set([
@@ -575,6 +576,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
         branchTier: "Primordial" as const, sovereignReached: true, timeCasterEaten: true, curatorEaten: true, championEaten: true,
         // The rare locations' own
         caravanArrived: true, soldToMerchant: true, soldToHaggler: true, warlockEaten: true,
+        playedWithFire: true, carriedFromFire: true,
       }
     : character;
   // If a new achievement is added and the preview above doesn't earn it, say so (Eternal can't be: see above)
