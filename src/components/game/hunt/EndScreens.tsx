@@ -89,32 +89,37 @@ export function EvolveScreen({ onChoose, onSkip }: { onChoose: (choice: UpgradeC
 }
 
 interface GameOverScreenProps {
-  reason: "discovered" | "abandoned";
+  reason: "discovered" | "abandoned" | "burnedUp";
   report: Report | null;
   onChooseForms: () => void;
   onHuntAgain: () => void;
 }
 
-/** Found out, or the party gave up and left. */
+/** Found out, the party gave up and left, or (the Burning Gull) burned past bearing. */
 export function GameOverScreen({ reason, report, onChooseForms, onHuntAgain }: GameOverScreenProps) {
   const left = reason === "abandoned";
+  const burnedUp = reason === "burnedUp";
   const ref = useScrollIntoViewOnce();
   return (
     <div ref={ref} className="scroll-mt-4 text-center py-12">
-      <div className="text-6xl mb-4">{left ? "🌫️" : "🔥"}</div>
+      <div className="text-6xl mb-4">{left ? "🌫️" : burnedUp ? "🪵" : "🔥"}</div>
       <h2 className={`font-cinzel text-3xl mb-2 ${left ? "text-muted-foreground" : "text-destructive"}`}>
-        {left ? "They Left" : "Discovered"}
+        {left ? "They Left" : burnedUp ? "Burned Up" : "Discovered"}
       </h2>
       <p className="flavor-text text-muted-foreground mb-2 italic max-w-sm mx-auto">
         {left
           ? "The adventurers found nothing of interest and moved on. Hunger remains."
-          : "Torches are lit. Steel is drawn. You scatter into the dark — this lair is burned."}
+          : burnedUp
+            ? "The fire ate more of you than you ate of anyone. You crawl out into the dark, charred and smoking."
+            : "Torches are lit. Steel is drawn. You scatter into the dark — this lair is burned."}
       </p>
       {report && <div className="my-6"><HuntReport report={report} /></div>}
       <p className="text-xs text-muted-foreground mb-6 max-w-xs mx-auto">
         {left
           ? "Find a new hunting ground. Better forms and higher stats will help you lure more resistant prey."
-          : `This hunting ground and the form you were caught in are burned for ${BURN_HUNTS} hunts: using either starts you under suspicion (+${BURN_SUSPICION} each). Consider a new form.`}
+          : burnedUp
+            ? "Nobody saw what you were, so nothing is burned. Next time, wear something that won't catch: iron, stone, glass or leather."
+            : `This hunting ground and the form you were caught in are burned for ${BURN_HUNTS} hunts: using either starts you under suspicion (+${BURN_SUSPICION} each). Consider a new form.`}
       </p>
       <div className="flex flex-col gap-2 items-center">
         <Button onClick={onChooseForms} className="bg-primary text-primary-foreground hover:bg-primary/80 w-48">

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { EyeOff } from "lucide-react";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import {
-  HOLIDAYS, LOCATIONS, TIER_ORDER, branchLocationOpen, formTier, getAdjacentRooms, getSeasonalForms, isLocationAvailable, locationBurn, openRooms, plural, seasonEnd, startView, today,
+  HOLIDAYS, LOCATIONS, TIER_ORDER, branchLocationOpen, effectiveTier, getAdjacentRooms, getSeasonalForms, isLocationAvailable, locationBurn, openRooms, plural, seasonEnd, startView, today,
   type BranchTier, type Holiday, type HuntLocation, type RoomName,
 } from "@/data/gameData";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { useHunt } from "./HuntContext";
 /** In-season seasonal forms the mimic isn't carrying yet, as "a Jack-o'-Lantern or a Haunted Tree" (null if none). */
 function seasonalHintFor(character: MimicCharacter): { holiday: Holiday; names: string } | null {
   const carried = new Set<string>(character.forms.map(f => f.formId));
-  const fresh = getSeasonalForms(formTier(character), today()).filter(f => !carried.has(f.id));
+  const fresh = getSeasonalForms(effectiveTier(character), today()).filter(f => !carried.has(f.id));
   const holiday = fresh[0]?.holiday;
   if (!holiday) return null;
   const names = fresh.map(f => `a ${f.name}`);
@@ -72,7 +72,7 @@ interface LocationSelectProps {
 export function LocationSelect({ onChoose, onChooseForms }: LocationSelectProps) {
   const { character } = useHunt();
   const locations = LOCATIONS.filter(loc =>
-    isLocationAvailable(loc, character.tier, character.mass, character.rareLocation) || branchLocationOpen(loc, character));
+    isLocationAvailable(loc, character.tier, character.mass, character.rareLocation, undefined, effectiveTier(character)) || branchLocationOpen(loc, character));
   const seasonalHint = seasonalHintFor(character);
   const sorted = [...locations].sort((a, b) =>
     Number(!!b.branch) - Number(!!a.branch) || Number(!!b.holiday) - Number(!!a.holiday) || Number(!!b.rare) - Number(!!a.rare));

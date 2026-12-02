@@ -1,5 +1,5 @@
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { ACHIEVEMENTS, achievementsShown, displayTier, lifetimeStats, nameFlavor, tierFlavor, TIER_CONFIG, ALL_FORMS, MATERIAL_RARITY, MATERIAL_COLORS, effectiveFormTier, formDescription, formTier } from "@/data/gameData";
+import { ACHIEVEMENTS, achievementsShown, displayTier, lifetimeStats, nameFlavor, tierFlavor, TIER_CONFIG, ALL_FORMS, MATERIAL_RARITY, MATERIAL_COLORS, effectiveFormTier, formDescription, effectiveTier } from "@/data/gameData";
 import HolidayBadge from "./HolidayBadge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,7 +89,7 @@ export default function CharacterSheet({ character, onClose }: CharacterSheetPro
                     <div className="flex items-center justify-between">
                       <span className="font-cinzel text-foreground">{form.name}</span>
                       <div className="flex gap-1">
-                        <Badge variant="outline" className="text-[10px] border-border text-muted-foreground">{effectiveFormTier(form, formTier(character))}</Badge>
+                        <Badge variant="outline" className="text-[10px] border-border text-muted-foreground">{effectiveFormTier(form, effectiveTier(character))}</Badge>
                         {i === (character.activeFormIndex ?? 0) && (
                           <Badge className="text-[10px] bg-primary/10 text-primary border-primary/20 border">Active</Badge>
                         )}

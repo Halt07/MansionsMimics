@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import {
-  ALL_FORMS, TIER_ORDER, formDescription, formTier, getValidForms, getSeasonalForms, getLockedVariants, canAddForm, formBurn, today,
+  ALL_FORMS, TIER_ORDER, formDescription, effectiveTier, getValidForms, getSeasonalForms, getLockedVariants, canAddForm, formBurn, today,
   MAX_FORMS, MAX_FORMS_ABOVE_TIER, type Form, type Tier,
 } from "@/data/gameData";
 import BurnBadge from "./BurnBadge";
@@ -16,7 +16,7 @@ interface FormSelectorProps {
 
 export default function FormSelector({ character, onConfirm, onSkip }: FormSelectorProps) {
   // Thimblewood shrinks the mimic: forms are chosen as if it were one tier smaller
-  const tier = formTier(character);
+  const tier = effectiveTier(character);
   const currentTierIdx = TIER_ORDER.indexOf(tier);
   // Ordinary forms from tier-1, current tier, and tier+1 (plus any variant forms the mimic has
   // unlocked), and seasonal forms in season; variants it hasn't unlocked yet are shown locked,

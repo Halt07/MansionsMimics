@@ -139,7 +139,7 @@ export default async function ({ gameData: m, ok }) {
   ok(m.TIME_FORMS.filter((id) => !m.SEASONAL_FORMS.some((f) => f.id === id)).length === 2, '…two of them year-round');
   const formsFor = (tier, knows) => m.getValidForms(tier, 40, { learnedMaterials: knows, learnedTraits: [] }).map((f) => f.name);
   ok(formsFor('Apex', ['Brass']).includes('Clocktower') && !formsFor('Apex', []).includes('Clocktower'), 'an Apex mimic can take the Clocktower once it knows Brass (or the Maker\'s Mark)');
-  ok(!formsFor('Apex', []).includes('Grandfather Clock') && formsFor(m.formTier({ tier: 'Apex', currentAppearance: { primaryMaterials: ['Thimblewood'] } }), []).includes('Grandfather Clock'),
+  ok(!formsFor('Apex', []).includes('Grandfather Clock') && formsFor(m.effectiveTier({ tier: 'Apex', currentAppearance: { primaryMaterials: ['Thimblewood'] } }), []).includes('Grandfather Clock'),
     '…and the Grandfather Clock only by shrinking with Thimblewood');
   const warm = m.wait(hunt({ party: [member('Warrior', { location: 'Kitchen', warmth: 1, warmthRoom: 'Kitchen' })] }), mimic(), opts());
   ok(!warm.hunt.party[0].isFrozen, 'nowhere else is cold');

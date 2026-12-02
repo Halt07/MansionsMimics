@@ -380,10 +380,10 @@ export function initiallySealed(location: Pick<HuntLocation, "dig" | "caravan">)
   return (location.dig?.stages.flat() ?? []) as RoomName[];
 }
 
-/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance; the prison: not a locked cell). */
+/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance; the prison: not a locked cell; the Burning Gull: not where the fire started). */
 export function openRooms(location: HuntLocation): RoomName[] {
   if (location.library) return [location.library.entrance as RoomName];
-  const sealed = [...initiallySealed(location), ...prisonCells(location)];
+  const sealed = [...initiallySealed(location), ...prisonCells(location), ...(location.fire ? [location.fire.start as RoomName] : [])];
   return location.rooms.filter(r => !sealed.includes(r));
 }
 
@@ -903,3 +903,151 @@ export function pickTransfer(
     ],
   };
 }
+
+// ============================================================
+// THE BURNING GULL
+// The Salted Gull on fire (see `fire` on the location). It starts in one room and spreads to a
+// room next to the flames every 2 or 3 turns, whichever way it likes. Everyone is too busy with
+// it to be lured: anyone in the mimic's room can be struck, and nobody watches. A Lure that works
+// gets the mimic carried out as a valuable (see Turn.blaze, and lure in ./turns). The burning
+// rooms are the fire's front until it has moved on past them; then they're gutted, and anything
+// left in them is gone (see guttedRooms).
+// ============================================================
+
+export const FIRE = {
+  /** Turns between one spread and the next (each time, one of these at random). */
+  spreadEvery: [2, 3],
+  /** The chance someone just runs for it from the start, instead of fighting the fire. */
+  runChance: 0.1,
+  /**
+   * The chance each turn that someone in a burning room, or next to one, is overcome by the smoke.
+   * The same for everyone: those fighting it are more exposed only by staying next to it, turn after turn.
+   */
+  faintChance: 0.15,
+  /** The chance each turn that someone running for it (or dragging someone) loses their way in the smoke and gets nowhere. */
+  stumbleChance: 0.5,
+  /** …or for a rescuer, who came in from the street and knows the way back out. */
+  rescuerStumbleChance: 0.25,
+  /** Rescuers from the street: the first on turn `first`, then one every `every` turns (at random), at most `max` in a hunt. */
+  rescuers: { first: 3, every: [3, 4], max: 5 },
+  /** The chance a rescuer heads straight for someone who has fainted (if anyone has), rather than joining the fight. */
+  beelineChance: 0.65,
+  /** Caught by the flames as their room catches fire (awake: they see it coming, and most get clear; fainted). */
+  catchChance: 0.15,
+  faintedCatchChance: 0.6,
+  /** Caught by the flames each turn they're still in a burning room after that (conscious, fainted). */
+  burnChance: 0.1,
+  faintedBurnChance: 0.3,
+  /** The chance someone running for it stops to drag a fainted companion in the same room. */
+  dragChance: 0.5,
+} as const;
+
+/** Materials that burn: wood, cloth, paper and down. A mimic wearing any of them is burned in a room on fire. */
+export const FLAMMABLE_MATERIALS: ReadonlySet<Material> = new Set<Material>([
+  "Oak", "Pine", "Walnut", "Birch", "Cotton", "Wool", "Burlap", "Linen", "Mahogany", "Silk", "Velvet", "Satin",
+  "Ebonwood", "Ironwood", "Bloodoak", "Feywood", "Shadowwood", "Spellweave Silk", "Gravecloth", "Thimblewood",
+  "Titan Oak", "Beanstalk Timber", "Cloud Fleece", "Golden Goose Down",
+]);
+
+/** The flammable materials the mimic is wearing (none: the fire can't hurt it). */
+export function flammableMaterials(appearance: { primaryMaterials?: readonly Material[]; secondaryMaterials?: readonly Material[] } | null | undefined): Material[] {
+  const worn = [...(appearance?.primaryMaterials ?? []), ...(appearance?.secondaryMaterials ?? [])];
+  return [...new Set(worn.filter(m => FLAMMABLE_MATERIALS.has(m)))];
+}
+
+/**
+ * The rooms the fire has gutted: it has moved on past them. Every room next to one is burning, and
+ * at least one of them caught after it did (`burning` is in the order the rooms caught). So a dead
+ * end, where the fire has nowhere further to go, burns on (and keeps whoever it caught) until the
+ * roof comes down.
+ */
+export function guttedRooms(location: HuntLocation, burning: readonly RoomName[]): RoomName[] {
+  return burning.filter((r, i) => {
+    const next = getAdjacentRooms(location, r);
+    return next.every(n => burning.includes(n)) && next.some(n => burning.indexOf(n) > i);
+  });
+}
+
+/** The rooms on fire that the fire hasn't moved past yet: where the flames are now (anyone caught there can still be eaten). */
+export function fireFront(location: HuntLocation, burning: readonly RoomName[]): RoomName[] {
+  const gutted = guttedRooms(location, burning);
+  return burning.filter(r => !gutted.includes(r));
+}
+
+/** The turn the fire next spreads, after spreading (or starting) on `turn`. */
+export function nextSpreadTurn(turn: number, random: () => number = Math.random): number {
+  const [low, high] = FIRE.spreadEvery;
+  return turn + low + Math.floor(random() * (high - low + 1));
+}
+
+/** Where the fire spreads next: any room not yet burning next to one that is (null once it's everywhere). */
+export function spreadTarget(location: HuntLocation, burning: readonly RoomName[], random: () => number = Math.random): RoomName | null {
+  const options = [...new Set(burning.flatMap(r => getAdjacentRooms(location, r)))].filter(r => !burning.includes(r));
+  return options.length > 0 ? options[Math.floor(random() * options.length)] : null;
+}
+
+/** The way out nearest a room (one of the location's exits). */
+export function nearestExit(location: HuntLocation, room: RoomName): RoomName | null {
+  const exits = (location.fire?.exits ?? []) as RoomName[];
+  if (exits.length === 0) return null;
+  return exits.reduce((best, e) => getRoomDistance(location, room, e) < getRoomDistance(location, room, best) ? e : best);
+}
+
+/** Everyone's first reaction to the fire: most grab a blanket or a bucket and go to fight it; a few just run. */
+export function reactToFire(party: readonly PartyMember[], random: () => number = Math.random): PartyMember[] {
+  return party.map(a => ({ ...a, fire: random() < FIRE.runChance ? "fleeing" as const : "fighting" as const }));
+}
+
+/** Whether a room is on fire, or next to one that is. */
+export function nearFire(location: HuntLocation, burning: readonly RoomName[], room: RoomName): boolean {
+  return burning.includes(room) || getAdjacentRooms(location, room).some(r => burning.includes(r));
+}
+
+/** How many rooms from `from` to the nearest way out without going through a burning room (Infinity if the fire has cut it off). */
+export function clearWayOut(location: HuntLocation, burning: readonly RoomName[], from: RoomName): number {
+  const exits = (location.fire?.exits ?? []) as readonly RoomName[];
+  if (burning.includes(from)) return Infinity;
+  const seen = new Set<RoomName>([from]);
+  let frontier: RoomName[] = [from];
+  for (let steps = 0; frontier.length > 0; steps++) {
+    if (frontier.some(r => exits.includes(r))) return steps;
+    frontier = frontier.flatMap(r => getAdjacentRooms(location, r)).filter(r => !burning.includes(r) && !seen.has(r) && seen.add(r));
+  }
+  return Infinity;
+}
+
+/**
+ * Where someone fighting the fire goes this turn: nowhere, from a room next to the flames; a room
+ * back, if the fire has reached theirs: one that still has a clear way out (the nearest one to it).
+ * Null if there's no such room: they'd only be trapped (a dead end, the bedrooms), so they run.
+ * And a room closer, if they aren't up against the fire yet.
+ */
+export function fighterStep(location: HuntLocation, burning: readonly RoomName[], room: RoomName): RoomName | null {
+  if (burning.includes(room)) {
+    const back = getAdjacentRooms(location, room).filter(r => clearWayOut(location, burning, r) < Infinity);
+    if (back.length === 0) return null;
+    return back.reduce((best, r) => clearWayOut(location, burning, r) < clearWayOut(location, burning, best) ? r : best);
+  }
+  if (nearFire(location, burning, room)) return room;
+  const nearest = burning.reduce((best, r) => getRoomDistance(location, room, r) < getRoomDistance(location, room, best) ? r : best);
+  const options = getAdjacentRooms(location, room);
+  return options.reduce((best, r) => getRoomDistance(location, r, nearest) < getRoomDistance(location, best, nearest) ? r : best, room);
+}
+
+/** The turn the next rescuer comes in from the street. */
+export function nextRescuerTurn(turn: number, random: () => number = Math.random): number {
+  const [low, high] = FIRE.rescuers.every;
+  return turn + low + Math.floor(random() * (high - low + 1));
+}
+
+/** A rescuer, come in from the street through `exit`: one of the Gull's rescuers, at random. */
+export function rescuerArrives(exit: RoomName, index: number, random: () => number = Math.random): PartyMember | null {
+  const pool = ADVENTURER_TEMPLATES.filter(t => t.rescuer);
+  if (pool.length === 0) return null;
+  return asMember(pool[Math.floor(random() * pool.length)], `rescuer_${index}`, exit);
+}
+
+/** What the fighters are beating at the flames with (for the log). */
+export const FIREFIGHTING_TOOLS = [
+  "wet blankets", "a soaked tablecloth", "buckets from the rain barrel", "sacks soaked in ale", "their coats", "a bucket of slops", "a mop and a lot of shouting",
+] as const;

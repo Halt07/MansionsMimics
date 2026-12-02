@@ -37,7 +37,7 @@ export default async function ({ gameData: m, ok, log }) {
   log(LOCATIONS.filter((l) => !MODS[l.id]).map((l) => l.name).join(', ') || 'all covered');
 
   // Thimblewood makes a Throne reachable in the Apex-only Abandoned Castle (an Apex mimic shrinks to Grand)
-  ok(m.getValidForms(m.formTier({ tier: 'Apex', currentAppearance: { primaryMaterials: ['Thimblewood'] } }), 35).some((f) => f.id === 'greater_throne'),
+  ok(m.getValidForms(m.effectiveTier({ tier: 'Apex', currentAppearance: { primaryMaterials: ['Thimblewood'] } }), 35).some((f) => f.id === 'greater_throne'),
     'a shrunk Apex mimic can wear a Throne, so the Abandoned Castle dungeon Throne modifier can apply');
 
   // Among hundreds of candles, a Candlestick hides well but draws no one in

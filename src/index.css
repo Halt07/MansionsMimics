@@ -337,6 +337,7 @@
      data-here         on your room
      data-in-range     on other rooms within lure range
      data-door-right / data-door-down  where a door leads to the next room
+     data-fire         "front" or "gutted" on a room on fire (the Burning Gull)
    ============================================================ */
 .room-map {
   --room-gap: 10px;
@@ -390,6 +391,71 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .room-cell[data-distracted] { animation: none; }
+}
+
+/* On fire (the Burning Gull). At the fire's front (data-fire="front") the room's edges glow and
+   flicker, and tongues of flame lick up from the bottom; once the fire has spread all round it
+   (data-fire="gutted") it's charred black, with embers pulsing. The flames are a layer of their
+   own (.room-fire, three <i> tongues) under the room's name and occupants. Your own room keeps
+   its ring as an outline. */
+.room-cell[data-fire] { border-color: hsl(22 95% 55% / 0.8); }
+.room-cell[data-fire] > :not(.room-fire) { position: relative; z-index: 1; }
+.room-cell[data-fire="front"] {
+  background: linear-gradient(to top, hsl(18 95% 45% / 0.28), hsl(35 95% 55% / 0.06) 65%, transparent);
+  animation: fire-glow 1.1s ease-in-out infinite alternate;
+}
+.room-cell[data-fire="gutted"] {
+  border-color: hsl(8 70% 30% / 0.9);
+  background:
+    radial-gradient(circle at 18% 78%, hsl(20 100% 55% / 0.55) 0 2px, transparent 3px),
+    radial-gradient(circle at 63% 86%, hsl(30 100% 55% / 0.5) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 84% 64%, hsl(12 100% 50% / 0.45) 0 2px, transparent 3px),
+    radial-gradient(circle at 40% 92%, hsl(35 100% 60% / 0.4) 0 1.5px, transparent 2.5px),
+    linear-gradient(to top, hsl(10 40% 8% / 0.95), hsl(20 15% 14% / 0.85));
+  animation: embers 2.4s ease-in-out infinite alternate;
+}
+.room-cell[data-fire="gutted"] .room-name { color: hsl(25 30% 60%); }
+.room-cell[data-here][data-fire] { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.room-fire {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.room-fire i {
+  position: absolute;
+  bottom: -30%;
+  width: 46%;
+  height: 85%;
+  border-radius: 50% 50% 35% 35% / 65% 65% 35% 35%;
+  background: radial-gradient(ellipse at 50% 90%, hsl(50 100% 70% / 0.9), hsl(28 100% 55% / 0.65) 35%, hsl(10 95% 45% / 0.25) 65%, transparent 75%);
+  filter: blur(3px);
+  transform-origin: 50% 100%;
+  mix-blend-mode: screen;
+  animation: flame-lick 0.9s ease-in-out infinite alternate;
+}
+.room-fire i:nth-child(1) { left: -8%; animation-duration: 0.8s; }
+.room-fire i:nth-child(2) { left: 28%; height: 100%; animation-duration: 1.1s; animation-delay: -0.4s; }
+.room-fire i:nth-child(3) { right: -8%; animation-duration: 0.95s; animation-delay: -0.7s; }
+.room-cell[data-fire="gutted"] .room-fire i { display: none; }
+@keyframes flame-lick {
+  0%   { transform: scale(1, 0.85) skewX(-4deg); opacity: 0.75; }
+  50%  { transform: scale(0.92, 1.08) skewX(3deg); opacity: 1; }
+  100% { transform: scale(1.05, 0.95) skewX(-2deg); opacity: 0.85; }
+}
+@keyframes fire-glow {
+  from { box-shadow: inset 0 0 10px hsl(25 100% 55% / 0.45), 0 0 6px hsl(20 100% 50% / 0.35); }
+  to   { box-shadow: inset 0 0 18px hsl(35 100% 60% / 0.6), 0 0 14px hsl(15 100% 50% / 0.55); }
+}
+@keyframes embers {
+  from { filter: brightness(0.85); }
+  to   { filter: brightness(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-cell[data-fire], .room-fire i { animation: none; }
+  .room-cell[data-fire="front"] { box-shadow: inset 0 0 14px hsl(30 100% 55% / 0.5); }
 }
 
 /* Doors: a short passage across the gap to the next room */
@@ -912,6 +978,103 @@
     radial-gradient(circle at 25% 80%, rgb(0 0 0 / 0.12), transparent 30%) 0 0 / 100% 100%,
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.28 0 0 0 0 0.22 0 0 0 0 0.12 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E") 0 0,
     linear-gradient(160deg, #cdb98a, #ab9566 55%, #8f7a50) 0 0 / 100% 100%;
+}
+
+/* ── The Burning Gull: pulled out of the fire ([data-charred]). The edges burned brown, then black,
+   in a ragged line; soot over everything (a layer of its own, so the paper underneath, the bar
+   tab's lines included, stays the same). Burned up ([data-aflame] on the wall) it's still alight:
+   flames lick up the bottom and sides, the edges glow like embers, and the wall flickers. ── */
+.report-paper[data-charred] {
+  box-shadow:
+    inset 0 0 0 1.5px rgb(18 9 3 / 0.92),
+    inset 0 0 8px 3px rgb(28 13 4 / 0.88),
+    inset 0 0 22px 8px rgb(95 45 12 / 0.6),
+    inset 0 0 46px 10px rgb(140 80 25 / 0.3);
+  /* Burned away unevenly: deeper bites than a tear, here and there */
+  clip-path: polygon(
+    0% 3%, 4% 0.5%, 9% 2.8%, 15% 0%, 22% 3.5%, 27% 1%, 35% 2.2%, 41% 0%, 48% 4%, 55% 1.2%, 62% 2.6%, 70% 0%, 76% 3.2%, 83% 0.6%, 90% 2.4%, 96% 0%, 100% 2%,
+    98.4% 8%, 100% 15%, 97.6% 22%, 99.4% 31%, 98% 40%, 100% 48%, 97.2% 57%, 99.5% 66%, 98.2% 75%, 100% 84%, 97.8% 92%, 100% 98%,
+    95% 100%, 88% 97.4%, 81% 99.6%, 73% 96.8%, 66% 99.2%, 58% 97%, 50% 100%, 43% 97.6%, 36% 99.4%, 28% 96.4%, 20% 99.8%, 13% 97.2%, 6% 99.5%, 0% 97%,
+    1.8% 90%, 0% 81%, 2.4% 72%, 0.4% 63%, 2% 54%, 0% 45%, 2.6% 36%, 0.6% 27%, 2.2% 18%, 0% 10%
+  );
+}
+/* The soot: smudges creeping in from the corners and a smear across, over the paper */
+.report-paper[data-charred]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background:
+    radial-gradient(ellipse 30% 22% at 0% 100%, rgb(20 12 6 / 0.7), transparent 80%),
+    radial-gradient(ellipse 26% 18% at 100% 0%, rgb(20 12 6 / 0.6), transparent 80%),
+    radial-gradient(ellipse 18% 14% at 96% 92%, rgb(20 12 6 / 0.5), transparent 80%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80' viewBox='0 0 300 80' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.12' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.06 0 0 0 0 0.03 -2.4 0 0 0 1.3'/%3E%3C/filter%3E%3CradialGradient id='g' cx='0.5' cy='0.5' r='0.5'%3E%3Cstop offset='0' stop-color='white'/%3E%3Cstop offset='0.4' stop-color='white' stop-opacity='0.75'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Crect width='300' height='80' fill='url(%23g)'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m)'%3E%3Crect x='-40' y='-40' width='380' height='160' filter='url(%23f)' transform='rotate(-12 150 40)'/%3E%3C/g%3E%3C/svg%3E") 40% 70% / 90% 26% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.07 0 0 0 0 0.04 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* The words sit over the soot (the nails and the stamp keep their own positions) */
+.report-paper[data-charred] > :not(.report-nail):not(.report-stamp) { position: relative; z-index: 1; }
+.report-paper[data-charred] > .report-nail,
+.report-paper[data-charred] > .report-stamp { z-index: 1; }
+
+/* Still burning: the edges glow like embers, and the wall flickers with the firelight */
+.report-wall[data-aflame] .report-paper[data-charred] {
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 140 40 / 0.85),
+    inset 0 0 6px 2px rgb(255 90 10 / 0.7),
+    inset 0 0 18px 6px rgb(40 15 4 / 0.9),
+    inset 0 0 46px 10px rgb(140 70 20 / 0.45);
+}
+.report-wall[data-aflame] {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 100%, hsl(25 100% 50% / 0.45), transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 46px, rgb(0 0 0 / 0.55) 46px 48px),
+    linear-gradient(180deg, #2a1a0e, #170c05);
+}
+.report-shadow { position: relative; }
+.report-blaze {
+  position: absolute;
+  inset: auto -4% -6% -4%;
+  height: 42%;
+  pointer-events: none;
+  z-index: 2;
+  mix-blend-mode: screen;
+}
+.report-blaze i {
+  position: absolute;
+  bottom: 0;
+  width: 18%;
+  height: 70%;
+  border-radius: 50% 50% 30% 30% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse at 50% 92%, hsl(52 100% 72% / 0.95), hsl(32 100% 55% / 0.75) 32%, hsl(12 95% 45% / 0.35) 62%, transparent 74%);
+  filter: blur(4px);
+  transform-origin: 50% 100%;
+  animation: report-flame 1s ease-in-out infinite alternate;
+}
+/* Along the bottom edge, then a few climbing each side */
+.report-blaze i:nth-child(1) { left: -2%;  height: 95%;  animation-duration: 0.9s; }
+.report-blaze i:nth-child(2) { left: 14%;  height: 55%;  animation-duration: 1.2s; animation-delay: -0.3s; }
+.report-blaze i:nth-child(3) { left: 30%;  height: 75%;  animation-duration: 0.8s; animation-delay: -0.6s; }
+.report-blaze i:nth-child(4) { left: 47%;  height: 50%;  animation-duration: 1.1s; animation-delay: -0.2s; }
+.report-blaze i:nth-child(5) { left: 63%;  height: 80%;  animation-duration: 0.95s; animation-delay: -0.5s; }
+.report-blaze i:nth-child(6) { left: 80%;  height: 60%;  animation-duration: 1.25s; animation-delay: -0.8s; }
+.report-blaze i:nth-child(7) { right: -3%; height: 100%; animation-duration: 0.85s; animation-delay: -0.4s; }
+.report-blaze i:nth-child(8) { left: -5%;  bottom: 60%; width: 10%; height: 90%; animation-duration: 1.05s; animation-delay: -0.7s; }
+.report-blaze i:nth-child(9) { right: -5%; bottom: 50%; width: 10%; height: 110%; animation-duration: 0.9s; animation-delay: -0.1s; }
+@keyframes report-flame {
+  0%   { transform: scale(1, 0.82) skewX(-5deg); opacity: 0.7; }
+  50%  { transform: scale(0.9, 1.1) skewX(4deg); opacity: 1; }
+  100% { transform: scale(1.06, 0.94) skewX(-2deg); opacity: 0.85; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .report-wall[data-aflame] { animation: report-firelight 1.4s ease-in-out infinite alternate; }
+}
+@keyframes report-firelight {
+  from { filter: brightness(0.95); }
+  to   { filter: brightness(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-blaze i { animation: none; }
 }
 
 /* ── The Long After: a museum placard. A cream card in a thin brass frame, hung straight under a

@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import {
-  activeAdventurers, effectiveStats, getActiveForm, lureRange, skyward,
+  activeAdventurers, effectiveStats, getActiveForm, huntAilment, lureRange, skyward,
   type EffectiveStats, type Form, type Hunt, type HuntLocation, type PartyMember, type RivalMimic, type RoomName,
   type Minion, type Sickness, type SmallCreature,
 } from "@/data/gameData";
@@ -58,6 +58,9 @@ export interface HuntState {
   marketVisitors: readonly { name: string; arrive: number; leave: number }[];
   /** Everyone in your room is watching fireworks right now. */
   skyward: boolean;
+  /** The Burning Gull: the rooms on fire, and how many times the mimic has been burned. */
+  burning: readonly RoomName[];
+  burns: number;
 }
 
 /**
@@ -71,7 +74,7 @@ export function huntState(
   const activeForm = getActiveForm(character);
   const sickness = hunt?.sickness ?? null;
   return {
-    character, activeForm, stats: effectiveStats(character, sickness, activeForm), sickness,
+    character, activeForm, stats: effectiveStats(character, hunt ? huntAilment(hunt) : null, activeForm), sickness,
     suspicion: hunt?.suspicion ?? 0, lureRange: lureRange(character),
     location: hunt?.location ?? location, mimicRoom: hunt?.mimicRoom ?? null, party: hunt?.party ?? [],
     activeAdventurers: hunt ? activeAdventurers(hunt) : [], creatures: hunt?.creatures ?? [], rivals: hunt?.rivals ?? [],
@@ -79,6 +82,7 @@ export function huntState(
     huntTurn: hunt?.turn ?? 0, fireworksRoom: hunt?.fireworksRoom ?? null, starFragment: hunt?.starFragment ?? null, eruptionTurn: hunt?.eruptionTurn ?? null, sealedRooms: hunt?.sealedRooms ?? [], wavesArrived: hunt?.wavesArrived ?? 0, breached: hunt?.breached ?? [], minions: hunt?.minions ?? [],
     marketVisitors: hunt?.marketVisitors ?? [],
     skyward: !!hunt && skyward(hunt),
+    burning: hunt?.burning ?? [], burns: hunt?.burns ?? 0,
   };
 }
 

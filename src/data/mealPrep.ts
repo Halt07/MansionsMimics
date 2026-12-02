@@ -12,9 +12,10 @@ import {
   BURN_SUSPICION, advanceRareLocation, formBurn, locationBurn, shuffle, tickBurns, type RareLocationState,
 } from "./core";
 import {
-  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, placeInPrison, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
+  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, placeInPrison, reactToFire, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
 } from "./events";
 import { STAT_CAP, getActiveForm, isMagicUser, withCount, withFormUsed } from "./stats";
+import { effectiveTier } from "./forms";
 import { withDiscovered } from "./codex";
 
 // ============================================================
@@ -79,6 +80,8 @@ export function isTemplateEligible(
   if (template.minTier && TIER_ORDER.indexOf(template.minTier) > tierIdx) return false;
   if (template.minMass && (mimicMass ?? 0) < template.minMass) return false;
   if (template.locations && !template.locations.includes(location.id)) return false;
+  // The Burning Gull's rescuers only come in from the street once it's burning (see Turn.blaze)
+  if (template.rescuer) return false;
   if (location.exclusiveRoster && !template.locations?.includes(location.id)) return false;
   // The Old Academy: magic users from anywhere (unless they belong somewhere else), and its own
   if (location.magicUsersOnly && !template.locations?.includes(location.id) && !isMagicUser(template)) return false;
@@ -319,8 +322,10 @@ export function startHunt(
   const placed = location.procession ? placeProcession(dressed, location, room, random) : dressed;
   // The Endless Library: the Warlock in his study, nobody else in it
   // The Prison of the Damned: each prisoner in a cell, each guard on its round
+  // The Burning Gull: everyone fights the fire or runs for it
   const party = location.library ? placeInLibrary(placed, location, random)
-    : location.prison ? placeInPrison(placed, location, random) : placed;
+    : location.prison ? placeInPrison(placed, location, random)
+    : location.fire ? reactToFire(placed, random) : placed;
   const creatures = spawnSmallCreatures(location, random);
   const eruptionTurn = rollEruption(location, random);
   const marketVisitors = rollMarketVisitors(location, random);
@@ -335,7 +340,7 @@ export function startHunt(
   // Rare locations: visiting closes the open one, hunting elsewhere uses up one of its hunts,
   // and if none was open there's a chance one opens for the next hunts
   const rare: { state: RareLocationState | null; opened: HuntLocation | null } =
-    advanceRareLocation(character.rareLocation, location.id, character.tier, character.mass, random);
+    advanceRareLocation(character.rareLocation, location.id, character.tier, character.mass, random, effectiveTier(character));
   const changes: Partial<MimicCharacter> = {
     rareLocation: rare.state,
     ...tickBurns(character),                                           // burns count down a hunt

@@ -361,6 +361,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     warlockEaten: !!hunt.warlockEaten,
     locationId: hunt.location.id,
     erupted: !!hunt.erupted,
+    fire: hunt.fireEnd,
   }) : null;
 
   // Screen effects for the latest turn (the CSS lives under HUNT EFFECTS in index.css):

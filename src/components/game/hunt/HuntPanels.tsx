@@ -1,5 +1,5 @@
 import {
-  ALL_FORMS, STAR_FRAGMENT, creatureEmoji, effectiveFormTier, formBurn, formDescription, formTier, remainsMealAp, uneatenRemains,
+  ALL_FORMS, STAR_FRAGMENT, creatureEmoji, effectiveFormTier, formBurn, formDescription, effectiveTier, remainsMealAp, uneatenRemains,
   type PartyMember, type RoomName, type SmallCreature,
 } from "@/data/gameData";
 import { useHunt } from "./HuntContext";
@@ -31,7 +31,7 @@ export function FormSwitcher({ onChange }: { onChange: (formIndex: number) => vo
             <div className="flex items-center justify-between">
               <span className="font-cinzel">{form.name}</span>
               <div className="flex gap-1">
-                <span className="text-[10px] border border-border rounded px-1">{effectiveFormTier(form, formTier(character))}</span>
+                <span className="text-[10px] border border-border rounded px-1">{effectiveFormTier(form, effectiveTier(character))}</span>
                 {isActive && <span className="text-[10px] text-primary">Active</span>}
               </div>
             </div>

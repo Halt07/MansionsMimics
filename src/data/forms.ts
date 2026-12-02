@@ -24,10 +24,12 @@ export function isFormMassGated(form: Form): boolean {
 }
 
 /**
- * The tier a mimic's forms are judged against. Thimblewood shrinks it one tier (never below
- * Minor): every form-range and form-penalty rule then treats the mimic as that smaller size.
+ * The tier a mimic counts as, for its size: its own, unless something changes that. Thimblewood
+ * shrinks it one tier (never below Minor). Every form-range and form-penalty rule treats the
+ * mimic as this size, and so does a location's maxTier (an Apex mimic in Thimblewood fits where
+ * a Grand one does). Anything else that changes a mimic's size belongs here.
  */
-export function formTier(character: { tier: Tier; currentAppearance?: AppearanceLike }): Tier {
+export function effectiveTier(character: { tier: Tier; currentAppearance?: AppearanceLike }): Tier {
   const idx = TIER_ORDER.indexOf(character.tier);
   return hasMagic(character.currentAppearance, "Thimblewood") ? TIER_ORDER[Math.max(0, idx - 1)] : character.tier;
 }

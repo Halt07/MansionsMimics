@@ -119,6 +119,10 @@ export const MimicCharacterFieldsSchema = z.strictObject({
   soldToMerchant: z.boolean().default(false),
   /** True once this mimic has been bought at the Feywild Market by the Hobgoblin Haggler, and carried off to the Goblin Market (Hot Goods). */
   soldToHaggler: z.boolean().default(false),
+  /** True once this mimic has been burned 3 or more times at the Burning Gull and survived the hunt (Playing with Fire). */
+  playedWithFire: z.boolean().default(false),
+  /** True once this mimic has been carried out of the Burning Gull's fire by someone it lured (Burning Ambition). */
+  carriedFromFire: z.boolean().default(false),
   /** True once this mimic has ridden the Traveling Caravan all the way to its destination (Along for the Ride). */
   caravanArrived: z.boolean().default(false),
   /** True once this mimic has swallowed the Ship's Captain (and the strongbox) whole. */

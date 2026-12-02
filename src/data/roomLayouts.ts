@@ -61,6 +61,12 @@ const ROOM_LAYOUTS: { readonly [L in LocationId]: Readonly<Record<RoomOf<L>, Cel
   // Two cell blocks either side of the yard, a cell above and below each (the guardroom between
   // the top two, the warden's office between the bottom two: neither opens onto a cell). The
   // galleries joining those two to both blocks show as stairs: the guards' rounds run round them
+  // The tavern: the bedrooms upstairs, the taproom in the middle, the two ways out along the bottom
+  burning_gull: {
+    "Guest Rooms": [0, 0], "Upper Landing": [1, 0], "Landlord's Rooms": [2, 0],
+    "Kitchen": [0, 1], "Taproom": [1, 1], "Snug": [2, 1],
+    "Cellar": [0, 2], "Street Door": [1, 2], "Stable Yard": [2, 2],
+  },
   prison_of_the_damned: {
     "Condemned Cell": [0, 0], "Guardroom": [1, 0], "Debtors' Cell": [2, 0],
     "West Block": [0, 1], "Yard": [1, 1], "East Block": [2, 1],

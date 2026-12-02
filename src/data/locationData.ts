@@ -155,9 +155,20 @@ interface LocationDef {
    * A rare location opened by a lead, never by the random draw: something that happens in a hunt at
    * `from` opens it in the rare slot (replacing whatever rare location was open), for the usual
    * RARE_LOCATION_HUNTS. `line` is told when it opens; `codex` says how, once it's been visited.
-   * The Prison of the Damned: being found out at the Border Guardhouse (see Turn.discovered).
+   * `on` is what does it there: being found out (the Prison of the Damned, from the Border
+   * Guardhouse: see Turn.discovered), or a Strike that misses in `room` (the Burning Gull, from The
+   * Salted Gull at Lonmouth: see Turn.missedStrike).
    */
-  readonly lead?: { readonly from: string; readonly line: string; readonly codex: string };
+  readonly lead?: {
+    readonly from: string; readonly on: "foundOut" | "missedStrike"; readonly room?: string;
+    readonly line: string; readonly codex: string;
+  };
+  /**
+   * The Burning Gull: the place is on fire. It starts in `start` and spreads to a room next to the
+   * flames every 2 or 3 turns (see FIRE in ./events); people get out through the `exits`. See
+   * Turn.blaze for what the fire does each turn.
+   */
+  readonly fire?: { readonly start: string; readonly exits: readonly string[] };
   /**
    * The Prison of the Damned: its cells are locked, and each guard carries the key to one (`keys`:
    * cell → the guard's name). Eat the guard and its cell is open to the mimic for the rest of the
@@ -961,7 +972,7 @@ const LOCATION_DATA = [
     imageHint: "a grim mountain prison at night, torchlit cell blocks around a stone yard, iron-barred doors",
     rare: true,
     lead: {
-      from: "border_guardhouse",
+      from: "border_guardhouse", on: "foundOut",
       line: "⛓️ As you flee, a guard shouts after you: \"There's a cell in the Prison of the Damned with your name on it!\" Now you know where it is.",
       codex: "Be found out at the Border Guardhouse. The guards will tell you where they'd have put you",
     },
@@ -986,6 +997,41 @@ const LOCATION_DATA = [
       { id: "yard_crow", name: "Yard Crow", ap: 1, discipline: 2, description: "Waits on the wall for the prisoners' scraps.", rooms: ["Yard", "Guardroom"] },
       { id: "jail_cat", name: "Jail Cat", ap: 2, discipline: 2, description: "The guards' cat. Paid in rats.", max: 1 },
     ],
+  },
+  {
+    // Opened only by a lead: a Strike missed in The Salted Gull at Lonmouth knocks a lantern over
+    id: "burning_gull", name: "The Burning Gull", minTier: "Standard", maxTier: "Grand",
+    description: "The Salted Gull, Lonmouth's smoky harbor tavern, the night a lantern went over in a struggle by the bar. The fire is still spreading, and nobody is paying attention to the furniture.",
+    flavorText: "Smoke rolls along the ceiling. Someone is shouting for buckets. Nobody notices one more thing standing in the haze.",
+    rooms: ["Guest Rooms", "Upper Landing", "Landlord's Rooms", "Kitchen", "Taproom", "Snug", "Cellar", "Street Door", "Stable Yard"],
+    roomGraph: {
+      "Guest Rooms":      ["Upper Landing"],
+      "Upper Landing":    ["Guest Rooms", "Landlord's Rooms", "Taproom"],
+      "Landlord's Rooms": ["Upper Landing"],
+      "Kitchen":          ["Taproom", "Cellar"],
+      "Taproom":          ["Upper Landing", "Kitchen", "Snug", "Street Door"],
+      "Snug":             ["Taproom", "Stable Yard"],
+      "Cellar":           ["Kitchen"],
+      "Street Door":      ["Taproom", "Stable Yard"],
+      "Stable Yard":      ["Snug", "Street Door"],
+    },
+    partySize: [5, 6], suspicionGrowthRate: 1,
+    advantageTags: ["Dining", "Storage", "Coastal"],
+    imageHint: "a harbor tavern on fire at night, smoke pouring from the windows, people with buckets in the street",
+    locationCreatures: [
+      { id: "bilge_rat", name: "Bilge Rat", ap: 1, discipline: 1, description: "Fleeing the smoke, like everyone else.", rooms: ["Cellar", "Kitchen", "Stable Yard"] },
+      { id: "harbor_cat", name: "Harbor Cat", ap: 2, discipline: 2, description: "The Gull's own mouser, outraged by the whole business." },
+      { id: "harbor_gull", name: "Harbor Gull", ap: 1, discipline: 2, description: "Came in for the dropped suppers.", rooms: ["Street Door", "Stable Yard", "Taproom"] },
+    ],
+    rare: true,
+    exclusiveRoster: true,
+    alwaysIncludes: ["Landlord of the Gull"],
+    lead: {
+      from: "lonmouth", on: "missedStrike", room: "The Salted Gull",
+      line: "🏮 Your lunge goes wide and catches a lantern on the bar. It shatters; burning oil runs across the boards. Behind you, someone screams \"Fire!\" By the time anyone thinks to look for you, the Salted Gull is burning.",
+      codex: "Miss a Strike in The Salted Gull, at the Port City of Lonmouth. A lantern goes over in the struggle",
+    },
+    fire: { start: "Taproom", exits: ["Street Door", "Stable Yard"] },
   },
   // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
   {
@@ -1679,6 +1725,35 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
     "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." },
                          "standard_grand_chair":    { plausibility: -1, note: "Whatever this debtor owned was sold long ago, the good chair too." } },
     "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },
+  },
+  // ── The Burning Gull · rare, Standard–Grand (or Apex in Thimblewood), opened by a lead from Lonmouth · wearable forms: Lesser–Apex (Minor with Thimblewood) ──
+  burning_gull: {
+    "Taproom":          { "lesser_barrel":           { plausibility: 1, note: "Ale barrels behind the bar, rolled out of the smoke." },
+                          "standard_dining_table":   { plausibility: 1, note: "A table, still laid with half-eaten suppers." },
+                          "lesser_chair":            { plausibility: 1, note: "Chairs kicked over in the rush for the door." },
+                          "grand_chandelier":        { plausibility: -1, note: "The Gull never had anything this fine. Everyone knows it." } },
+    "Kitchen":          { "minor_teapot":            { plausibility: 1, note: "The cook's kettle, abandoned on the hob." },
+                          "standard_dining_table":   { plausibility: 1, note: "The kitchen's chopping table." },
+                          "lesser_barrel":           { plausibility: 1, note: "The flour barrel." } },
+    "Cellar":           { "lesser_barrel":           { plausibility: 1, note: "One more barrel in the cellar." },
+                          "lesser_rum_cask":         { plausibility: 1, note: "Smuggled rum, never declared." },
+                          "lesser_crate":            { plausibility: 1, note: "Crates of empties, waiting to go back." },
+                          "standard_wardrobe":       { plausibility: -1, note: "A wardrobe, down in the cellar?" } },
+    "Snug":             { "lesser_chair":            { plausibility: 1, note: "The regulars' chairs, worn to their shapes." },
+                          "standard_grand_chair":    { plausibility: 1, note: "The landlord's own chair by the fire. Nobody else sits in it." },
+                          "minor_goblet":            { plausibility: 1, note: "A tankard, left half full." } },
+    "Upper Landing":    { "greater_grandfather_clock": { plausibility: 1, note: "The clock on the landing, still ticking through the smoke." },
+                          "lesser_painting":         { plausibility: 1, note: "A painting of a ship, crooked on the wall." } },
+    "Guest Rooms":      { "greater_bed":             { plausibility: 1, note: "Beds for the night, the sheets thrown back." },
+                          "standard_wardrobe":       { plausibility: 1, note: "A lodger's wardrobe." },
+                          "lesser_chest":            { plausibility: 1, note: "A sailor's sea chest, left behind." } },
+    "Landlord's Rooms": { "standard_writing_desk":   { plausibility: 1, note: "Where the landlord does the accounts." },
+                          "grand_vault":             { plausibility: 1, allure: 1, note: "The strongbox with the takings. Someone will want to save that." },
+                          "greater_bed":             { plausibility: 1, note: "The landlord's own bed." } },
+    "Street Door":      { "standard_door":           { plausibility: 1, note: "The tavern's front door, wedged open." },
+                          "lesser_barrel":           { plausibility: 1, note: "The rain barrel by the door. Everyone's after it for water." } },
+    "Stable Yard":      { "grand_carriage":          { plausibility: 1, note: "A guest's carriage, horses already gone." },
+                          "lesser_crate":            { plausibility: 1, note: "Crates stacked by the stable." } },
   },
   // ── Ruined City Quarter · Apex mimics only, mass 30+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   ruined_city: {

@@ -129,6 +129,12 @@ export interface AdventurerTemplate {
    * location, and Turn.prisonRounds). Unlike a stationary adventurer, it notices everything.
    */
   readonly patrols?: boolean;
+  /**
+   * The Burning Gull: comes in from the street every few turns while the fire burns (see
+   * Turn.blaze), never part of the party at the start (see isTemplateEligible).
+   * Could be used in future locations as well
+   */
+  readonly rescuer?: boolean;
 }
 
 // ============================================================
@@ -1945,7 +1951,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── Port City of Lonmouth (Standard+; two places in each party are theirs) ──
   {
     name: "Fishwife", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 3, interactionStyle: "sight",
-    group: "commoners", locations: ["lonmouth"],
+    group: "commoners", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Fragrant"] },
     quirks: ["Prices everything she lays eyes on", "Can smell a bad catch from across the market"],
     appliedQuirk: "{name} sizes up the {form} as if deciding what it would fetch at market.",
@@ -1957,7 +1963,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Dockhand", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 4, interactionStyle: "touch",
-    group: "commoners", locations: ["lonmouth"],
+    group: "commoners", locations: ["lonmouth", "burning_gull"],
     quirks: ["Lifts anything to see how heavy it is", "Whistles shanties at work"],
     appliedQuirk: "{name} grabs the {form} by a corner and tries to heave it onto a cart.",
     alluringQualities: { materials: ["Oak", "Iron", "Burlap"], traits: ["Reinforced", "Iron-Banded", "Briny"], tags: ["Storage", "Structural"] },
@@ -1982,7 +1988,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   {
     // The Harbormaster's opposite: drawn to the Thieves' Mark, put off by the Guild Mark
     name: "Smuggler", type: "Rogue", discipline: 3, baseSuspicion: 3, constitution: 3, interactionStyle: "touch",
-    group: "common", locations: ["lonmouth"],
+    group: "common", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Guild Mark"] },
     quirks: ["Knocks on things to find the hollow ones", "Keeps one eye on the harbormaster"],
     appliedQuirk: "{name} raps on the {form}, listening for a false bottom.",
@@ -1994,7 +2000,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Sailor on Shore Leave", type: "Warrior", discipline: 2, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
-    group: "common", locations: ["lonmouth"],
+    group: "common", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Fresh"] },
     quirks: ["Can't walk straight on dry land", "Sings louder after every tavern"],
     appliedQuirk: "{name} stumbles into the {form} and apologizes to it.",
@@ -2003,6 +2009,81 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     lootMaterials: ["Linen", "Brass"],
     lootTraits: ["Tally Marks"],
     partialLoot: ["a knot of old rigging", "a sailor's earring", "a battered tin cup"],
+  },
+
+  // ── The Burning Gull (the Salted Gull on fire; with the four Lonmouth regulars above) ──
+  {
+    name: "Landlord of the Gull", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    group: "commoners", locations: ["burning_gull"],
+    repelledBy: { traits: ["Foul"] },
+    quirks: ["Counts the takings twice a night", "Knows every stick of furniture in the place"],
+    appliedQuirk: "{name} squints at the {form}, trying to remember buying it.",
+    alluringQualities: { materials: ["Oak", "Brass", "Iron"], traits: ["Locked", "Iron-Banded", "Smoky"], tags: ["Valuable", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 1, magical: 0, social: 2, spatial: 3, environmental: 1, acoustic: 1, presence: 1 },
+    lootMaterials: ["Brass", "Oak"],
+    lootTraits: ["Tally Marks"],
+    partialLoot: ["a ring of cellar keys", "a scorched apron", "the night's tally, half burned"],
+  },
+  {
+    name: "Barmaid", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 3, interactionStyle: "sight",
+    group: "commoners", locations: ["burning_gull"],
+    repelledBy: { traits: ["Dusty"] },
+    quirks: ["Carries six tankards without spilling one", "Has heard every sailor's story twice"],
+    appliedQuirk: "{name} wipes a smear of soot off the {form} out of pure habit.",
+    alluringQualities: { materials: ["Pine", "Brass", "Linen"], traits: ["Polished", "Smooth", "Fresh"], tags: ["Dining", "Entertainment"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 0, magical: 0, social: 3, spatial: 2, environmental: 1, acoustic: 2, presence: 2 },
+    lootMaterials: ["Linen", "Pine"],
+    lootTraits: ["Fresh"],
+    partialLoot: ["a damp bar cloth", "a fistful of tips", "a singed hair ribbon"],
+  },
+  {
+    name: "Tavern Cook", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 4, interactionStyle: "touch",
+    group: "commoners", locations: ["burning_gull"],
+    repelledBy: { traits: ["Musty"] },
+    quirks: ["Blames the fire on the new kitchen boy", "Won't leave without the good pan"],
+    appliedQuirk: "{name} raps the {form} with a ladle, as if testing a loaf.",
+    alluringQualities: { materials: ["Iron", "Oak", "Cowhide"], traits: ["Smoky", "Fragrant", "Worn"], tags: ["Dining", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 1, weight: 2, text: 0, magical: 0, social: 1, spatial: 1, environmental: 3, acoustic: 1, presence: 1 },
+    lootMaterials: ["Iron", "Cowhide"],
+    lootTraits: ["Smoky"],
+    partialLoot: ["a blackened ladle", "a string of onions", "a burned oven mitt"],
+  },
+  // The Gull's rescuers: in from the street while it burns (never there at the start)
+  {
+    name: "Night Watchman", type: "Warrior", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    group: "common", locations: ["burning_gull"], rescuer: true,
+    repelledBy: { traits: ["Thieves' Mark"] },
+    quirks: ["Blows his whistle at the fire, as if it might stop", "Takes names, even now"],
+    appliedQuirk: "{name} holds up a lantern to the {form}, squinting through the smoke.",
+    alluringQualities: { materials: ["Iron", "Brass", "Oak"], traits: ["Heraldic Crest", "Reinforced", "Locked"], tags: ["Valuable", "Structural"] },
+    perceptionAffinity: { material: 1, structure: 2, weight: 1, text: 1, magical: 0, social: 2, spatial: 2, environmental: 2, acoustic: 2, presence: 2 },
+    lootMaterials: ["Brass", "Iron"],
+    lootTraits: ["Heraldic Crest"],
+    partialLoot: ["a watchman's whistle", "a dented lantern", "a smoke-blackened badge"],
+  },
+  {
+    name: "Neighbor with a Bucket", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 3, interactionStyle: "touch",
+    group: "commoners", locations: ["burning_gull"], rescuer: true,
+    repelledBy: { traits: ["Foul"] },
+    quirks: ["Came out in a nightshirt", "Has been saying the Gull would burn for years"],
+    appliedQuirk: "{name} sloshes half a bucket over the {form}, just in case.",
+    alluringQualities: { materials: ["Pine", "Wool", "Iron"], traits: ["Worn", "Rustic", "Smoky"], tags: ["Dining", "Storage"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 2, text: 0, magical: 0, social: 2, spatial: 1, environmental: 2, acoustic: 1, presence: 1 },
+    lootMaterials: ["Wool", "Pine"],
+    lootTraits: ["Smoky"],
+    partialLoot: ["a dripping bucket", "a soggy nightcap", "a wet sack"],
+  },
+  {
+    name: "Harbor Fire Warden", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 5, interactionStyle: "touch",
+    group: "commoners", locations: ["burning_gull"], rescuer: true,
+    repelledBy: { traits: ["Fragrant"] },
+    quirks: ["Has pulled sailors out of burning ships", "Counts heads, every time"],
+    appliedQuirk: "{name} slaps the {form} with a wet sack, checking it isn't smouldering.",
+    alluringQualities: { materials: ["Cowhide", "Iron", "Burlap"], traits: ["Iron-Banded", "Briny", "Smoky"], tags: ["Storage", "Coastal"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 2, text: 0, magical: 0, social: 1, spatial: 2, environmental: 3, acoustic: 1, presence: 1 },
+    lootMaterials: ["Cowhide", "Burlap"],
+    lootTraits: ["Briny"],
+    partialLoot: ["a fire hook", "a scorched leather hood", "a coil of wet rope"],
   },
 
   // ── The Old Academy (Greater+; everyone else there is a magic user) ──
@@ -2421,6 +2502,15 @@ export type PartyMember = Omit<AdventurerTemplate, "type" | "group"> & {
   trueName?: string;
   /** A prison guard (see `patrols`): the stop on its round it's heading for next (an index into its route). */
   patrolStep?: number;
+  /**
+   * The Burning Gull: what they're doing about the fire. Fighting it (from a room next to the
+   * flames, falling back a room each time the fire reaches theirs), running for a way out,
+   * overcome by the smoke (they can't move unless someone drags them, and the flames take them
+   * more easily), or come in from the street to find someone who has fainted.
+   */
+  fire?: "fighting" | "fleeing" | "fainted" | "rescuing";
+  /** The Burning Gull: the fainted companion they're dragging toward the door (their id). */
+  dragging?: string;
 };
 
 /**

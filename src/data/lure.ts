@@ -11,7 +11,7 @@ import {
   getRoomContextMod, getRoomDistance, hasMagic, rollDice, shuffle, wornMagic, type AppearanceLike,
 } from "./core";
 import { quirkLine } from "./easterEggs";
-import { effectiveFormTier, formTier, getFormTierPenalties } from "./forms";
+import { effectiveFormTier, effectiveTier, getFormTierPenalties } from "./forms";
 import { FORM_ROOM_TYPE, ROOM_FORM_IDS, type HuntLocation, type RoomContextMod, type RoomName } from "./locationData";
 import { formFamily, type Form } from "./mimicData";
 import { isPerceptionSense, type Material, type Tier, type Trait, type UtilityTag } from "./vocabulary";
@@ -221,7 +221,7 @@ export function resolveLure(party: readonly PartyMember[], ctx: LureContext, ran
   const arrivals: PartyMember[] = [];
   let suspicion = 0;
   const next = party.map(adv => {
-    if (!stillInHunt(adv) || adv.isAttracted) return adv;
+    if (!stillInHunt(adv) || adv.isAttracted || adv.fire === "fainted") return adv;
     if (getRoomDistance(ctx.location, ctx.mimicRoom, adv.location) > ctx.range) return adv;
     // Stuck in the tar, or never leaving their room (the Moat Serpents): however tempted, they can't come
     if ((adv.tarStuck !== undefined || adv.stationary) && adv.location !== ctx.mimicRoom) return adv;
@@ -280,7 +280,7 @@ export function resolveStealth(arrivals: readonly PartyMember[], ctx: StealthCon
   const roomMod = getRoomContextMod(ctx.form.id, ctx.location.id, ctx.mimicRoom);
   // Nobody came in: nothing to check, and nobody to notice a second Library
   if (arrivals.length === 0) return { roomMod, checks: [], duplicateRoom: null, suspicion: 0 };
-  const ownTier = formTier(ctx.mimic);
+  const ownTier = effectiveTier(ctx.mimic);
   const checks = arrivals.map(member => ({
     member,
     quirk: quirkLine(member, ctx.form.name, random),

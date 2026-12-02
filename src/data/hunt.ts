@@ -10,21 +10,23 @@ import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { LOCATIONS, type HuntLocation, type RoomName } from "./locationData";
 import { getBehaviorReactions, type BehaviorContext, type BehaviorTrigger } from "./behaviors";
-import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, meetsLocationRequirements } from "./core";
+import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, getRoomDistance, meetsLocationRequirements } from "./core";
 import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
   RIVAL_STATS, chillParty, distractedRooms, fireworksDue, fireworksRummage, isNestCleared, sinkingWarning,
-  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, prisonCells, pickTransfer, prisonView, transferDue, unlockedCells, walkRounds, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
+  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, FIRE, FIREFIGHTING_TOOLS, fighterStep, flammableMaterials, guttedRooms, nearFire, nearestExit, nextRescuerTurn, nextSpreadTurn, rescuerArrives, spreadTarget, prisonCells, pickTransfer, prisonView, transferDue, unlockedCells, walkRounds, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
 } from "./events";
 import { DUPLICATE_ROOM_SUSPICION, resolveStealth } from "./lure";
 import { notices } from "./movement";
 import type { SmallCreature } from "./mealPrep";
 import { TIER_CONFIG, type Sickness } from "./mimicData";
-import { effectiveStats, getActiveForm, withBiggestMeal } from "./stats";
+import { PLAYING_WITH_FIRE_BURNS, effectiveStats, getActiveForm, withBiggestMeal } from "./stats";
+import { effectiveTier } from "./forms";
+import { stepToward } from "./movement";
 import type { GameEventType } from "./vocabulary";
 import type { HuntEnding } from "./huntReportData";
-import { the } from "./text";
+import { plural, the } from "./text";
 
 /** A hunt with this many actions and no meal ends: the party gets bored and leaves. */
 export const ACTION_LIMIT = 50;
@@ -85,6 +87,17 @@ export interface Hunt {
   library?: { pattern: number; stage: number; shiftAt: number };
   /** The Endless Library: the Warlock has been eaten, which ends the hunt. */
   warlockEaten?: boolean;
+  /** The Burning Gull: the rooms on fire, in the order they caught (see fireFront, guttedRooms). */
+  burning?: RoomName[];
+  /** The Burning Gull: the turn the fire next spreads. */
+  spreadAt?: number;
+  /** The Burning Gull: the turn the next rescuer comes in from the street, and how many have come so far. */
+  rescuersAt?: number;
+  rescuersCome?: number;
+  /** The Burning Gull: how many times the mimic has been burned (each costs 1 Patience this hunt, like a sickness). */
+  burns?: number;
+  /** The Burning Gull: how it ended, once it has: carried out by a rescuer (and eaten), or the place burned down. */
+  fireEnd?: "carriedOut" | "burnedDown";
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -159,6 +172,16 @@ export function huntCleared(hunt: Pick<Hunt, "location" | "party" | "rivals"> & 
   return hunt.location.rivalNest
     ? isNestCleared(hunt.rivals)
     : activeAdventurers(hunt).length === 0 && uneatenRemains(hunt.party).length === 0;
+}
+
+/**
+ * What's afflicting the mimic this hunt, as a sickness: its sickness, if any, plus a point of
+ * Patience for every burn (the Burning Gull). Null if nothing is.
+ */
+export function huntAilment(hunt: Pick<Hunt, "sickness" | "burns">): Pick<Sickness, "penalties"> | null {
+  if (!hunt.burns) return hunt.sickness;
+  const penalties = hunt.sickness?.penalties ?? {};
+  return { penalties: { ...penalties, patience: (penalties.patience ?? 0) + hunt.burns } };
 }
 
 /** The Founders' Fair: everyone in the mimic's room is watching the fireworks right now. */
@@ -238,7 +261,7 @@ export class Turn {
 
   /** Stats after mass, sickness and form-tier penalties (see effectiveStats). */
   get stats() {
-    return effectiveStats(this.character, this.hunt.sickness, this.form);
+    return effectiveStats(this.character, huntAilment(this.hunt), this.form);
   }
 
   get active() {
@@ -282,15 +305,23 @@ export class Turn {
     this.update(burnAfterDiscovery(this.character, location.id, form?.id ?? null));
     this.alert(`${the(location.name, true)} is burned${form ? `, and the survivors will describe your ${form.name} shape to anyone who listens` : ""}. For the next ${BURN_HUNTS} hunts, returning here${form ? " or wearing that form" : ""} means starting under suspicion.`);
     this.set({ ending: "discovered" });
-    this.followLead(location.id);
+    this.followLead("foundOut");
+  }
+
+  /** A Strike just missed: somewhere, that's a lead (The Salted Gull's lantern). */
+  missedStrike() {
+    this.followLead("missedStrike");
   }
 
   /**
-   * A lead (see `lead` on the location): what just happened here opens a rare location in the rare
-   * slot, in place of whatever was open there, for the usual RARE_LOCATION_HUNTS.
+   * A lead (see `lead` on the location): what just happened here (`on`, in the mimic's room) opens
+   * a rare location in the rare slot, in place of whatever was open there, for the usual RARE_LOCATION_HUNTS.
    */
-  private followLead(from: string) {
-    const led = LOCATIONS.find(l => l.lead?.from === from && meetsLocationRequirements(l, this.character.tier, this.character.mass));
+  private followLead(on: "foundOut" | "missedStrike") {
+    const { location, mimicRoom } = this.hunt;
+    const c = this.character;
+    const led = LOCATIONS.find(l => l.lead?.from === location.id && l.lead.on === on && (!l.lead.room || l.lead.room === mimicRoom)
+      && meetsLocationRequirements(l, c.tier, c.mass, effectiveTier(c)));
     if (!led?.lead) return;
     const was = this.character.rareLocation;
     const replaced = was && was.id !== led.id ? LOCATIONS.find(l => l.id === was.id) : undefined;
@@ -304,6 +335,11 @@ export class Turn {
     if (this.hunt.recorded) return;
     this.set({ recorded: true });
     const c = this.character;
+    // The Burning Gull: burned again and again, and still here (however the hunt ended, if not found out)
+    if (outcome === "survived" && this.hunt.location.fire && (this.hunt.burns ?? 0) >= PLAYING_WITH_FIRE_BURNS && !c.playedWithFire) {
+      this.update({ playedWithFire: true });
+      this.evolve(`🧯 Playing with Fire! Burned ${this.hunt.burns} times, and you walked out of the Gull anyway.`);
+    }
     this.update(outcome === "survived"
       ? { huntsSurvived: c.huntsSurvived + 1, closestCall: Math.max(c.closestCall, this.hunt.peakSuspicion, this.hunt.suspicion) }
       : { huntsFailed: c.huntsFailed + 1 });
@@ -428,6 +464,7 @@ export class Turn {
     if (location.market && !this.over) this.market();
     if (location.library && !this.over) this.libraryShifts();
     if (location.prison && !this.over) this.prisonRounds();
+    if (location.fire && !this.over) this.blaze();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -616,8 +653,8 @@ export class Turn {
       location: caravanView(this.wholeLocation, []),
     });
     this.info(`🐴 ${stop.leave}`);
-    if (boarded.length) this.info(`${boarded.map(a => a.name).join(", ")} ${boarded.length === 1 ? "climbs" : "climb"} back aboard.`);
-    if (stayed.length) this.info(`${stayed.join(", ")} ${stayed.length === 1 ? "stays" : "stay"} behind.`);
+    if (boarded.length) this.info(`${boarded.map(a => a.name).join(", ")} ${plural(boarded.length, "climbs", "climb")} back aboard.`);
+    if (stayed.length) this.info(`${stayed.join(", ")} ${plural(stayed.length, "stays", "stay")} behind.`);
     // Climbing aboard your wagon, they get a look at you
     this.stealth(boarded.filter(a => a.location === mimicRoom && notices(a)));
   }
@@ -791,8 +828,8 @@ export class Turn {
       creatures: this.hunt.creatures.filter(c => c.isConsumed || !blast.includes(c.location)),
     });
     this.alert(`🌋 The mountain erupts! Fire pours down the ${zone.crater} and spills into the ${zone.edge.join(" and ")}.`);
-    if (killed.length) this.alert(`${killed.join(", ")} ${killed.length === 1 ? "is" : "are"} swallowed by the fire. Nothing is left.`);
-    if (roasted.length) this.alert(`${roasted.join(", ")} ${roasted.length === 1 ? "falls" : "fall"} in the ash, roasted where they stood. A meal, for anyone who wants one.`);
+    if (killed.length) this.alert(`${killed.join(", ")} ${plural(killed.length, "is", "are")} swallowed by the fire. Nothing is left.`);
+    if (roasted.length) this.alert(`${roasted.join(", ")} ${plural(roasted.length, "falls", "fall")} in the ash, roasted where they stood. A meal, for anyone who wants one.`);
     if (!blast.includes(mimicRoom)) return;
     if (this.form?.id === ERUPTION_PROOF_FORM) {
       this.info(`The fire pours over you, and you pour it right back. You are the mountain, after all.`);
@@ -801,6 +838,257 @@ export class Turn {
     const toll = eruptionToll(this.character, this.random);
     this.update(toll.changes);
     this.alert(`🔥 The eruption catches you too. ${toll.line}`);
+  }
+
+  // The Burning Gull, each turn: everyone does what they're doing about the fire (fighting it,
+  // running for a way out, dragging someone, lying in the smoke); the fire spreads when it's due;
+  // the flames and the smoke take whoever they take; the gutted rooms leave nothing behind; and
+  // the mimic burns, if it's in the fire wearing something that burns. Once every room is
+  // burning, the roof comes down and the hunt is over.
+  private blaze() {
+    const whole = this.wholeLocation;
+    if (!whole.fire) return;
+    const { turn, mimicRoom } = this.hunt;
+    let burning = this.hunt.burning ?? [whole.fire.start as RoomName];
+    const party = new Map(this.hunt.party.map(a => [a.id, a]));
+    const patch = (id: string, change: Partial<PartyMember>) => party.set(id, { ...party.get(id)!, ...change });
+    const arrived: string[] = [];
+
+    // Rescuers come in from the street every few turns, through a way out the fire hasn't reached
+    const come = this.hunt.rescuersCome ?? 0;
+    if (turn >= (this.hunt.rescuersAt ?? Infinity) && come < FIRE.rescuers.max) {
+      const ways = (whole.fire.exits as readonly RoomName[]).filter(e => !burning.includes(e));
+      const rescuer = ways.length ? rescuerArrives(this.pick(ways), come, this.random) : null;
+      if (rescuer) {
+        const anyoneDown = [...party.values()].some(a => stillInHunt(a) && a.fire === "fainted");
+        const beeline = anyoneDown && this.random() < FIRE.beelineChance;
+        party.set(rescuer.id, { ...rescuer, fire: beeline ? "rescuing" : "fighting" });
+        this.update({ adventurersMet: withDiscovered(this.character.adventurersMet, [rescuer]) });
+        this.alert(beeline
+          ? `🪣 A ${rescuer.name} rushes in through the ${rescuer.location}, shouting: "Is anyone still in there?"`
+          : `🪣 A ${rescuer.name} comes running in through the ${rescuer.location} with a bucket, to fight the fire.`);
+        if (rescuer.location === mimicRoom) arrived.push(rescuer.id);
+      }
+      this.set({ rescuersCome: come + 1, rescuersAt: nextRescuerTurn(turn, this.random) });
+    }
+
+    // Everyone does what they're doing
+    const draggedBy = () => new Set([...party.values()].map(x => x.dragging).filter(Boolean));
+    const fighting = new Map<RoomName, string[]>();
+    const moveTo = (id: string, to: RoomName) => {
+      patch(id, { location: to, isAttracted: false });
+      if (to === mimicRoom) arrived.push(id);
+    };
+    for (const id of [...party.keys()]) {
+      const a = party.get(id)!;
+      if (!stillInHunt(a) || !a.fire || a.fire === "fainted") continue;
+
+      // A rescuer fighting the fire drops everything when someone goes down (that's what they came for)
+      if (a.rescuer && a.fire === "fighting") {
+        const taken = draggedBy();
+        const down = [...party.values()].find(x => stillInHunt(x) && x.fire === "fainted" && !taken.has(x.id));
+        if (down) {
+          this.info(`${a.name} drops the bucket: someone's down in the ${down.location}!`);
+          patch(id, { fire: "rescuing" });
+        }
+      }
+      // Fighting beside someone who has fainted: maybe they stop to drag them out
+      if (party.get(id)!.fire === "fighting") {
+        const taken = draggedBy();
+        const lying = [...party.values()].find(x => stillInHunt(x) && x.fire === "fainted" && x.location === a.location && !taken.has(x.id));
+        if (lying && this.random() < FIRE.dragChance) {
+          this.info(`${a.name} drops the bucket, grabs ${lying.name} under the arms and starts dragging them toward the door.`);
+          patch(id, { fire: "fleeing", dragging: lying.id });
+        }
+      }
+      // Fighting: from a room next to the flames; a room back each time they reach it
+      if (party.get(id)!.fire === "fighting") {
+        const to = fighterStep(whole, burning, a.location);
+        if (to === a.location) {
+          fighting.set(a.location, [...(fighting.get(a.location) ?? []), a.name]);
+          continue;
+        }
+        if (to) {
+          moveTo(id, to);
+          this.info(burning.includes(a.location)
+            ? `${a.name} falls back from the ${a.location} into the ${to}, still beating at the flames.`
+            : `${a.name} hurries into the ${to} with a bucket, toward the fire.`);
+          continue;
+        }
+        this.info(`${a.name} is cut off in the ${a.location}, with fire on every side. They drop the bucket and run.`);
+        patch(id, { fire: "fleeing" });
+      }
+
+      // Come in from the street: straight for whoever has fainted (or, with nobody to save, into the fight)
+      const now = party.get(id)!;
+      if (now.fire === "rescuing") {
+        const taken = draggedBy();
+        const down = [...party.values()].filter(x => stillInHunt(x) && x.fire === "fainted" && !taken.has(x.id));
+        if (down.length === 0) {
+          this.info(`${now.name} finds nobody left to carry out, and grabs a bucket instead.`);
+          patch(id, { fire: "fighting" });
+          continue;
+        }
+        const nearest = down.reduce((best, x) => getRoomDistance(whole, now.location, x.location) < getRoomDistance(whole, now.location, best.location) ? x : best);
+        if (nearest.location === now.location) {
+          this.info(`${now.name} finds ${nearest.name} senseless on the floor of the ${now.location}, and hauls them up.`);
+          patch(id, { fire: "fleeing", dragging: nearest.id });
+          continue;
+        }
+        const to = stepToward(whole, now.location, nearest.location);
+        moveTo(id, to);
+        this.info(`${now.name} pushes into the smoke of the ${to}, calling for ${nearest.name}.`);
+        continue;
+      }
+
+      // Running for it, maybe dragging someone
+      const runner = party.get(id)!;
+      let dragged = runner.dragging ? party.get(runner.dragging) : undefined;
+      if (dragged && (!stillInHunt(dragged) || dragged.location !== runner.location)) dragged = undefined;
+      if (!dragged) {
+        const taken = draggedBy();
+        const lying = [...party.values()].find(x => stillInHunt(x) && x.fire === "fainted" && x.location === runner.location && !taken.has(x.id));
+        if (lying && this.random() < FIRE.dragChance) {
+          dragged = lying;
+          this.info(`${runner.name} hauls ${lying.name} up by the arms and starts dragging them toward the door.`);
+        }
+      }
+      patch(id, { dragging: dragged?.id });
+      // At a way out: out into the street, with whoever they're dragging
+      if ((whole.fire.exits as readonly string[]).includes(runner.location)) {
+        if (dragged) patch(dragged.id, { isAlive: false, isAttracted: false, fled: true });
+        // A rescuer who brought someone out goes straight back in for the next
+        if (runner.rescuer && dragged) {
+          patch(id, { fire: "rescuing", dragging: undefined });
+          this.escape(`${runner.name} drags ${dragged.name} out through the ${runner.location} into the night air, then turns and goes straight back in.`);
+          continue;
+        }
+        patch(id, { isAlive: false, isAttracted: false, fled: true, dragging: undefined });
+        this.escape(dragged
+          ? `${runner.name} drags ${dragged.name} out through the ${runner.location}, coughing, into the night air.`
+          : `${runner.name} bolts out through the ${runner.location} and doesn't look back.`);
+        continue;
+      }
+      // The smoke: half the time they get nowhere (a rescuer, who came in that way, less often)
+      if (this.random() < (runner.rescuer ? FIRE.rescuerStumbleChance : FIRE.stumbleChance)) {
+        this.info(dragged
+          ? `${runner.name} struggles to drag ${dragged.name} through the smoke of the ${runner.location}, and gets nowhere.`
+          : `${runner.name} stumbles through the smoke of the ${runner.location}, groping for the door.`);
+        continue;
+      }
+      const exit = nearestExit(whole, runner.location);
+      const to = exit ? stepToward(whole, runner.location, exit) : runner.location;
+      if (to === runner.location) continue;
+      moveTo(id, to);
+      if (dragged) patch(dragged.id, { location: to, isAttracted: false });
+      this.info(dragged ? `${runner.name} drags ${dragged.name} from the ${runner.location} to the ${to}.` : `${runner.name} runs from the ${runner.location} to the ${to}.`);
+    }
+    for (const [room, names] of fighting) {
+      const tool = this.pick(FIREFIGHTING_TOOLS);
+      this.info(`🪣 ${names.join(" and ")} ${plural(names.length, "beats", "beat")} at the flames from the ${room} with ${tool}.`);
+    }
+
+    // The fire spreads, when it's due
+    const caught: string[] = []; 
+    let justCaught: RoomName | null = null;
+    if (turn >= (this.hunt.spreadAt ?? Infinity)) {
+      const room = spreadTarget(whole, burning, this.random);
+      if (room) {
+        burning = [...burning, room];
+        justCaught = room;
+        this.alert(room === mimicRoom ? `🔥 The fire spreads into the ${room}, all around you!` : `🔥 The fire spreads into the ${room}!`);
+        for (const a of [...party.values()].filter(x => stillInHunt(x) && x.location === room)) {
+          const chance = a.fire === "fainted" ? FIRE.faintedCatchChance : FIRE.catchChance;
+          if (this.random() < chance) {
+            patch(a.id, { isAlive: false, isAttracted: false, isRoasted: true, dragging: undefined });
+            caught.push(a.name);
+          }
+        }
+        if (caught.length) this.alert(`${caught.join(", ")} ${plural(caught.length, "is", "are")} caught as the flames roll in. Charred, where they fell: a meal, while the fire's still here.`);
+        const lost = this.hunt.creatures.filter(c => !c.isConsumed && c.location === room);
+        if (lost.length) this.set({ creatures: this.hunt.creatures.filter(c => !lost.includes(c)) });
+      }
+      this.set({ spreadAt: nextSpreadTurn(turn, this.random) });
+    }
+
+    // The flames and the smoke (those fighting it are next to it turn after turn, so it gets to them in the end)
+    const burned: string[] = [];
+    for (const a of [...party.values()]) {
+      if (!stillInHunt(a) || !a.fire) continue;
+      // Whoever was in the room the fire just reached has already had their chance of being caught
+      if (a.location !== justCaught && burning.includes(a.location) && this.random() < (a.fire === "fainted" ? FIRE.faintedBurnChance : FIRE.burnChance)) {
+        patch(a.id, { isAlive: false, isAttracted: false, isRoasted: true, dragging: undefined });
+        burned.push(a.name);
+      } else if (a.fire !== "fainted" && nearFire(whole, burning, a.location) && this.random() < FIRE.faintChance) {
+        patch(a.id, { fire: "fainted", dragging: undefined, isAttracted: false });
+        this.alert(a.fire === "fighting"
+          ? `${a.name}, too long at the flames, chokes on the smoke and crumples to the floor of the ${a.location}.`
+          : `${a.name} chokes on the smoke and crumples to the floor of the ${a.location}.`);
+      }
+    }
+    if (burned.length) this.alert(`The flames take ${burned.join(", ")}. Charred, where they fell: a meal, while the fire's still here.`);
+
+    // The fire has moved on from the gutted rooms: nothing left there is anything but ash
+    const gutted = guttedRooms(whole, burning);
+    const ash = [...party.values()].filter(a => gutted.includes(a.location) && !a.isConsumed && (stillInHunt(a) || (a.isRoasted && !a.isBurned)));
+    ash.forEach(a => patch(a.id, { isAlive: false, isAttracted: false, isRoasted: false, isBurned: true, dragging: undefined }));
+    if (ash.length) this.alert(`The fire closes over ${ash.map(a => a.name).join(", ")}. Nothing is left but ash.`);
+    // Everyone, the rescuers just come in included (in the order they joined)
+    this.set({ party: [...party.values()], burning });
+
+    // The mimic, in the fire
+    if (burning.includes(mimicRoom)) {
+      const flammable = flammableMaterials(this.character.currentAppearance);
+      if (flammable.length > 0) {
+        const burns = (this.hunt.burns ?? 0) + 1;
+        this.set({ burns });
+        const left = this.patienceLeft();
+        this.alert(`🔥 The flames catch your ${flammable.join(" and ")}. It burns! (−1 Patience for the rest of the hunt; ${burns} ${plural(burns, "burn")} so far)`
+          + (left === 1 ? " One more, and it'll be too much." : ""));
+        if (left <= 0) return this.burnedUp();
+      } else if (!this.before.burning?.includes(mimicRoom) || this.before.mimicRoom !== mimicRoom) {
+        this.info(`The flames wash over you. Nothing you're made of will burn.`);
+      }
+    }
+
+    // Whoever ran into the mimic's room gets a look at it, smoke or no smoke
+    this.stealth(this.hunt.party.filter(a => arrived.includes(a.id) && notices(a) && a.location === mimicRoom));
+    if (this.over) return;
+    if (burning.length >= whole.rooms.length) this.burnedDown();
+  }
+
+  /**
+   * Patience the mimic has left, before the usual floor of 1: its own, less its sickness and burns
+   * and any form-tier penalty. At 0 or below, the Burning Gull's flames have burned it up.
+   */
+  private patienceLeft(): number {
+    const { penalties } = effectiveStats(this.character, huntAilment(this.hunt), this.form);
+    return this.character.patience - penalties.sickness.patience - penalties.formTier.patience;
+  }
+
+  /**
+   * The Burning Gull: burned until there's no Patience left. The hunt is lost (failed), but nobody
+   * saw what the mimic was, so nothing is burned: not the place, not the form.
+   */
+  private burnedUp() {
+    this.alert(`🔥 The fire has eaten too much of you. Charred and smoking, you drag what's left of yourself out into the dark.`);
+    this.system(`Too badly burned to go on. The hunt is lost, but nobody saw what you were.`);
+    this.set({ ending: "burnedUp" });
+    this.record("failed");
+  }
+
+  /** The Burning Gull: every room is burning, and the roof comes down. Whoever's still inside is lost; the mimic slips out. */
+  private burnedDown() {
+    const burning = this.hunt.burning ?? [];
+    const lost = this.hunt.party.filter(a => (stillInHunt(a) && burning.includes(a.location)) || (a.isRoasted && !a.isConsumed));
+    this.set({
+      fireEnd: "burnedDown",
+      party: this.hunt.party.map(a => lost.includes(a) ? { ...a, isAlive: false, isAttracted: false, isRoasted: false, isBurned: true }
+        : stillInHunt(a) ? { ...a, isAlive: false, isAttracted: false, fled: true } : a),
+    });
+    this.alert(`🔥 With a roar, the roof of ${the(this.hunt.location.name)} comes down.${lost.length ? ` ${lost.map(a => a.name).join(", ")} ${plural(lost.length, "is", "are")} lost in it.` : ""}`);
+    this.system(`You slip out through the smoke while the whole street watches the fire. The hunt is over.`);
+    this.record("survived");
   }
 
   // The Founders' Fair: a volley over a random room every few turns, distracting it and the rooms

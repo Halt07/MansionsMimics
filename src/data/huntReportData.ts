@@ -9,7 +9,8 @@
 import type { Tier } from "./vocabulary";
 import { plural, the } from "./text";
 
-export type HuntEnding = "discovered" | "abandoned" | "cleared";
+/** How a hunt ended: found out, the party left, everyone dealt with, or (the Burning Gull) burned past bearing. */
+export type HuntEnding = "discovered" | "abandoned" | "cleared" | "burnedUp";
 
 /** Just the parts of a party member the report reads. */
 export interface ReportPartyMember {
@@ -66,6 +67,8 @@ export interface HuntReportInput {
   readonly locationId?: string;
   /** The volcano erupted this hunt (the Tear in Time): the tablet comes out scorched. */
   readonly erupted?: boolean;
+  /** The Burning Gull: how it ended (see Hunt.fireEnd): carried out of the fire, or the roof came down. */
+  readonly fire?: "carriedOut" | "burnedDown";
 }
 
 export type HuntReportKind = "incident" | "missing" | "verse" | "gossip";
@@ -95,6 +98,10 @@ export interface HuntReport {
   readonly material?: "paper" | "stone" | "placard";
   /** Smeared with soot (the volcano erupted). */
   readonly scorched?: boolean;
+  /** Pulled out of a fire (the Burning Gull): sooty, the edges burned brown and black. */
+  readonly charred?: boolean;
+  /** Still burning (burned up at the Gull): flames flicker round its edges. */
+  readonly aflame?: boolean;
 }
 
 // ---------- helpers ----------
@@ -187,9 +194,10 @@ export function buildHuntReport(input: HuntReportInput): HuntReport {
   // Costumes that weren't (Spell or Sweet Street): a real werewolf among the party
   const realMonsters = people.filter(a => !!a.costume && a.costume === a.trueName);
 
-  const ctx = { input, rand, pick, people, devoured, vanished, frozen, converted, lost, survivors, witness, form, place, tavern, room, meal, mealWasPerson, mealBitten, realMonsters };
+  const ctx = { input, rand, pick, people, devoured, vanished, frozen, converted, burned: erupted, lost, survivors, witness, form, place, tavern, room, meal, mealWasPerson, mealBitten, realMonsters };
 
   const tell = (input.locationId && LOCATION_REPORTS[input.locationId]) || GUILD_REPORTS;
+  if (input.ending === "burnedUp" && tell.burnedUp) return tell.burnedUp(ctx);
   if (input.ending === "discovered") return tell.incident(ctx);
   if (input.ending === "abandoned") return tell.gossip(ctx);
   return survivors.length > 0 ? tell.verse(ctx) : tell.missing(ctx);
@@ -201,6 +209,8 @@ interface ReportTeller {
   missing: (c: Ctx) => HuntReport;
   verse: (c: Ctx) => HuntReport;
   gossip: (c: Ctx) => HuntReport;
+  /** Burned up (the Burning Gull): the only place that can happen tells it its own way. */
+  burnedUp?: (c: Ctx) => HuntReport;
 }
 
 type Ctx = {
@@ -213,6 +223,8 @@ type Ctx = {
   /** Froze to death and were left uneaten. */
   frozen: readonly ReportPartyMember[];
   converted: readonly ReportPartyMember[];
+  /** Lost to fire (an eruption, the Burning Gull) or the tar, and not eaten. */
+  burned: readonly ReportPartyMember[];
   /** Everyone who didn't come back: devoured, vanished or frozen. */
   lost: number;
   survivors: readonly ReportPartyMember[];
@@ -570,6 +582,188 @@ function streetGossip(c: Ctx): HuntReport {
   };
 }
 
+// ---------- the Burning Gull: Lonmouth tells it, and every page of it smells of smoke ----------
+// The Harbor Watch's fire report, the Fire Warden's list of the lost, a song on the docks (to the
+// tune of the old one about the lantern and the cow), talk at the Fish Market, and a salvage notice
+// for the thing that crawled out of the ashes. All of it charred; the salvage notice still burning.
+
+const charred = (report: Omit<HuntReport, "charred">, aflame = false): HuntReport => ({ ...report, charred: true, ...(aflame ? { aflame } : {}) });
+
+/** "Two, the Barmaid and the Dockhand" (or just the count, past a regiment). */
+const countAndNames = (people: readonly ReportPartyMember[]) =>
+  people.length ? `${numberWord(people.length)}: ${namesOrRegiments(people.map(p => the(p.name)))}` : "None";
+
+/** Found out in the fire: the Watch has its own ideas about how it started. */
+function gullFireReport(c: Ctx): HuntReport {
+  const { input, pick, form, witness, burned, devoured, survivors, room, meal, mealWasPerson } = c;
+  const quotes = [
+    `It was the only thing in the taproom that wasn't on fire.`,
+    `I went back in to save it. It had other ideas.`,
+    `Lanterns don't jump off bars on their own. Something knocked it.`,
+    `I've drunk at the Gull twenty years. It never had a ${form}.`,
+    `The smoke parted, and the ${form} was looking at me.`,
+    ...(meal && mealWasPerson ? [`${the(meal, true)} was beating at the flames right next to it. Then they weren't.`] : []),
+  ];
+  return charred({
+    kind: "incident",
+    postedAt: "Nailed, a little scorched, to the door of the Harbor Watch house",
+    heading: "Lonmouth Harbor Watch · Fire Report",
+    title: pick(["The Gull Fire Was No Accident", "Something in the Smoke", "Arson at the Salted Gull"]),
+    subtitle: "Cause of the fire: a lantern. Cause of everything else: a mimic",
+    fields: [
+      { label: "Where", value: `The Salted Gull${room ? `, the ${room}` : ""}` },
+      { label: "Seen as", value: input.formName ? `A ${form}. It was not on the Landlord's inventory` : "Unknown. It changed" },
+      { label: "Size", value: SIZE_BY_TIER[input.tier] },
+      { label: "Lost to the fire", value: countAndNames(burned) },
+      { label: "Not found at all", value: countAndNames(devoured) },
+      { label: "Got out", value: survivors.length ? namesOrRegiments(survivors.map(s => the(s.name))) : "Nobody" },
+      { label: "Reward", value: `${REWARD_BY_TIER[input.tier].toLocaleString("en-US")} crowns, and a free drink once the Gull is rebuilt` },
+    ],
+    body: [
+      `The Watch reminds Lonmouth that in a fire you carry out people first and furniture second. Anything valuable-looking standing where it shouldn't is to be left to burn.`,
+      ...(input.fire === "carriedOut" ? [`Whoever carried a ${form} out of the Gull that night is asked to come forward. If they can.`] : []),
+    ],
+    quote: witness ? { text: pick(quotes), by: the(witness) } : undefined,
+    signoff: "By order of the Captain of the Watch",
+    stamp: "Let it burn",
+    seal: "⚓",
+  });
+}
+
+/** Cleared, nobody got out: the Fire Warden's list of the lost. */
+function gullLost(c: Ctx): HuntReport {
+  const { input, pick, people, burned, devoured, form, room } = c;
+  return charred({
+    kind: "missing",
+    postedAt: "Pinned to the board outside the Harbor Fire Warden's",
+    heading: "Office of the Harbor Fire Warden",
+    title: "Lost in the Gull Fire",
+    subtitle: `${numberWord(people.length)} went in. Nobody came out`,
+    fields: [
+      { label: "Names", value: namesOrRegiments(people.map(p => the(p.name))) },
+      { label: "Found in the ashes", value: burned.length ? numberWord(burned.length) : "Nobody" },
+      { label: "Never found", value: devoured.length ? numberWord(devoured.length) : "Nobody" },
+    ],
+    body: [
+      `The Warden's men raked the ashes of the Salted Gull for three days. They found the bar, the brass taps, ${burned.length ? `and what the fire left of ${lower(numberWord(burned.length))} souls` : "and nobody"}. ${devoured.length ? `Of the other ${lower(numberWord(devoured.length))}, not so much as a buckle.` : ""}`.trim(),
+      ...(input.fire === "carriedOut" ? [`One thing was carried out of the fire that night: a ${form}, by the look of it. Whoever carried it has not been seen since either.`] : []),
+      ...(input.fire === "burnedDown" ? [`The roof came down a little before dawn${room ? `, last over the ${room}` : ""}.`] : []),
+      pick([
+        `Lonmouth is asked to check its lanterns before bed. And its furniture.`,
+        `A collection is being taken for the Landlord's widow, or the Landlord, if anyone finds him.`,
+        `The Warden reminds the town that buckets are kept by the Fish Market for a reason.`,
+      ]),
+    ],
+    signoff: "Filed by the Harbor Fire Warden",
+    stamp: "Lost to the fire",
+  });
+}
+
+/** Cleared, and someone got out: they sing about it on the docks (to an old tune about a lantern). */
+function gullSong(c: Ctx): HuntReport {
+  const { input, pick, form, burned, devoured, survivors, meal, mealWasPerson } = c;
+  const stanzas = [
+    `Late last night, when Lonmouth was abed,
+a lantern tumbled over, at the Gull they said;
+and when the oil went running, the ${form} winked and said,
+“There'll be a hot time at the tavern tonight!”`,
+    `They came with pails and blankets, they came with buckets too,
+they beat it from the doorways till the smoke came pouring through;
+${plural(survivors.length, `and ${the(survivors[0].name)} came stumbling out`, `and ${lower(numberWord(survivors.length))} came stumbling out`)},
+but not the whole crew.`,
+  ];
+  if (burned.length) {
+    stanzas.push(`${numberWord(burned.length)} went down in the smoke, and the smoke would not let go;
+the fire took them where they lay, all charred and laid out low.`);
+  }
+  if (devoured.length) {
+    stanzas.push(meal && mealWasPerson
+      ? `And some say it was the fire, and some say it was not,
+for ${the(meal)} was nowhere in the ashes when they raked the spot.`
+      : `And some say it was the fire, and some say it was not,
+for ${lower(numberWord(devoured.length))} were never found at all when they raked the spot.`);
+  }
+  if (input.fire === "carriedOut") {
+    stanzas.push(`Someone hauled a ${form} out, a treasure from the blaze;
+they set it down to catch their breath, and they've been gone for days.`);
+  } else if (input.fire === "burnedDown") {
+    stanzas.push(`The roof came down at midnight with a roar the whole town heard,
+and something crawled out of the ashes without a single word.`);
+  }
+  stanzas.push(pick([
+    `So when you drink in Lonmouth, mind the lantern on the bar,
+and mind the ${form} in the corner, and the corner where you are;
+and if it winks, don't stop to look, just run with all your might:
+there'll be a hot time at the tavern tonight!`,
+    `So fill the pails at the Fish Market, and keep them by the door,
+and count the chairs and count the ${form}s, and count them all once more;
+for if there's one more than there was, then put out every light:
+there'll be a hot time at the tavern tonight!`,
+  ]));
+  return charred({
+    kind: "verse",
+    postedAt: "Sung on the Lonmouth docks, to an old tune, louder every round",
+    heading: survivors.length < c.people.length ? "A Harbor Lament" : "A Harbor Song",
+    title: "A Hot Time at the Gull",
+    fields: [],
+    body: stanzas,
+    signoff: "The dockhands swear every word is true. The Landlord would rather they didn't sing it.",
+  });
+}
+
+/** Abandoned: they got bored of the fire (somehow), and the Fish Market had a lot to say. */
+function gullGossip(c: Ctx): HuntReport {
+  const { input, pick, form, witness } = c;
+  const who = witness ? the(witness) : "one of them";
+  return charred({
+    kind: "gossip",
+    postedAt: "Overheard at the Fish Market",
+    heading: "Fish Market Talk",
+    title: "The Night the Gull Burned",
+    fields: [],
+    body: [
+      pick([
+        `“Burned half the night, the Gull did. Half the town stood about with buckets and the other half stood about watching them.”`,
+        `“They gave up on it in the end. Let it burn. Rebuilding's cheaper than fighting, the Landlord says.”`,
+      ]),
+      input.peakSuspicion >= 6
+        ? `“${who.charAt(0).toUpperCase() + who.slice(1)} won't drink there when it's rebuilt. Says there was a ${form} in the smoke that never caught.”`
+        : `“Shame about the old ${form} in there. Or was there a ${form}? Nobody can agree.”`,
+      `“Mind, the herring's smoked lovely this week.”`,
+    ],
+    signoff: "Told over the herring, with the smell of smoke still on everything",
+  });
+}
+
+/** Burned up: the thing that crawled out of the ashes, as the Watch found it (or didn't). */
+function gullSalvage(c: Ctx): HuntReport {
+  const { pick, form, room, survivors, burned } = c;
+  return charred({
+    kind: "incident",
+    postedAt: "Chalked on a board in front of what's left of the Salted Gull",
+    heading: "Salvage, by Order of the Harbor Watch",
+    title: "Found in the Ashes",
+    subtitle: c.input.formName ? `One ${form}, badly charred` : "One piece of furniture, badly charred",
+    fields: [
+      { label: "Found in", value: room ? `The ${room}` : "The ashes" },
+      { label: "Condition", value: "Burned black. Smoking. Still warm, two days on" },
+      { label: "Claimed by", value: "Nobody. It was gone by morning" },
+      { label: "Lost to the fire", value: countAndNames(burned) },
+      { label: "Got out", value: survivors.length ? namesOrRegiments(survivors.map(s => the(s.name))) : "Nobody" },
+    ],
+    body: [
+      `The Watch would like a word with whoever dragged a smoking ${form} down Tanner's Lane before dawn. Several witnesses insist nobody was dragging it.`,
+      pick([
+        `Anything else salvaged from the Gull is to be brought to the Watch house, and set down gently, and watched.`,
+        `There was a trail of soot from the Gull to the water. It went in. It did not come out.`,
+      ]),
+    ],
+    signoff: "By order of the Captain of the Watch",
+    stamp: "Unclaimed",
+    seal: "⚓",
+  }, true);
+}
+
 /** Locations that tell their own story. Any not listed get the Guild's. */
 // ---------- the Tear in Time: carved in stone, in the words of people who only just got words ----------
 // Short words, blunt sayings. Before paper, so it's a stone tablet (and sooty if the mountain blew).
@@ -878,4 +1072,5 @@ const LOCATION_REPORTS: Partial<Record<string, ReportTeller>> = {
   tear_in_time: { incident: tearWarning, missing: tearMissing, verse: tearChant, gossip: tearTalk },
   the_long_after: { incident: placardFound, missing: placardJournal, verse: placardRemembered, gossip: placardUnremarkable },
   hollow_court: { incident: crusadeVictorious, missing: crusadeLost, verse: crusadeLament, gossip: crusadeWithdrawn },
+  burning_gull: { incident: gullFireReport, missing: gullLost, verse: gullSong, gossip: gullGossip, burnedUp: gullSalvage },
 };

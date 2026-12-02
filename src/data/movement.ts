@@ -30,7 +30,7 @@ export function isStationary(adventurer: Pick<PartyMember, "behavior" | "tarStuc
  * stone watch is different: it always counts.
  */
 export function notices(member: PartyMember): boolean {
-  return stillInHunt(member) && !member.stationary;
+  return stillInHunt(member) && !member.stationary && member.fire !== "fainted";
 }
 
 /**
@@ -91,6 +91,8 @@ function destination(
   adv: PartyMember, location: HuntLocation, star: RoomName | null, random: () => number,
 ): RoomName | null {
   if (!stillInHunt(adv) || isStationary(adv)) return null;
+  // In the Burning Gull nobody wanders: the fire decides where they go (see Turn.blaze)
+  if (location.fire) return null;
   if (star) return adv.location === star ? null : stepToward(location, adv.location, star);
   if (location.procession) return nextHouse(location, adv.location, random);
   if (random() < STAY_CHANCE) return null;

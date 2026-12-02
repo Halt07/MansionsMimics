@@ -63,9 +63,12 @@ export function escapeRoom(
 
 /** `fear`: Discipline the adventurer loses to the mimic (see innateFear). */
 export function adhesionCheck(adhesion: number, form: Form, adventurer: PartyMember, random: () => number = Math.random, fear = 0): CheckResult {
-  // Stuck in the tar: nowhere to go
+  // Stuck in the tar, or senseless in the smoke: nowhere to go
   if (adventurer.tarStuck !== undefined) {
     return { success: true, mimicRoll: 0, advRoll: 0, suspicionChange: 0, detectedFlaws: [], narrative: `The ${form.name} closes on ${adventurer.name}, held fast in the tar. There's nowhere to go.` };
+  }
+  if (adventurer.fire === "fainted") {
+    return { success: true, mimicRoll: 0, advRoll: 0, suspicionChange: 0, detectedFlaws: [], narrative: `The ${form.name} closes over ${adventurer.name}, senseless in the smoke. They never wake.` };
   }
   const mimicRoll = rollDice(adhesion, random);
   const advRoll = rollDice(Math.max(1, strikeResistDice(adventurer) - fear), random);
@@ -117,7 +120,7 @@ export function strikeDice(adhesion: number, appearance: Partial<Appearance> | n
  * an unshakeable adventurer (the Siege Champion) in the mimic's room, who can never be lured.
  */
 export function strikeCandidates(
-  party: readonly PartyMember[], mimicRoom: RoomName | null, skyward: boolean, location?: Pick<HuntLocation, "market">,
+  party: readonly PartyMember[], mimicRoom: RoomName | null, skyward: boolean, location?: Pick<HuntLocation, "market" | "fire">,
 ): PartyMember[] {
   // At the Feywild Market only the tiny folk are prey: the rest are buyers (see isBuyer)
   return party.filter(a => stillInHunt(a) && !(location?.market && !a.tiny) &&
