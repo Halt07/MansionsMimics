@@ -13,7 +13,7 @@ import {
   type Form, type GameEvent, type GameEventType, type HuntLocation, type RoomName,
   // DEV ONLY (achievement-preview branch): the dev buttons below
   ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS,
-  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, TIER_CONFIG, type Material, type HolidayId,
+  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, effectiveTier, TIER_ORDER, the, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, TIER_CONFIG, type Material, type HolidayId,
 } from "@/data/gameData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -58,6 +58,9 @@ const rollDicePreview = (adhesion: number): DicePreview => ({
   mimic: rollDiceVerbose(adhesion),
   target: rollDiceVerbose(5),
 });
+
+/** DEV ONLY: how the dev buttons at the top of the hunting-ground screen look (as wide as their labels, side by side). */
+const DEV_BUTTON = "h-8 text-[10px] border-dashed border-amber-400/40 text-amber-400/80";
 
 /** DEV ONLY: the debug date (localStorage "mm.debugDate", month-day) that today() pretends it is. */
 const DEBUG_DATE_KEY = "mm.debugDate";
@@ -498,24 +501,54 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     persist(updates);
   };
 
-  // Open or close the Endless Library for this mimic (saved), to try it without waiting for it to
-  // turn up. Opening it replaces whatever rare location was open, for the usual RARE_LOCATION_HUNTS.
-  // A mimic below Greater is made Greater (with at least Greater's smallest mass) so it can go in.
+  // Open or close a rare location for this mimic (saved), to try it without waiting for it to turn
+  // up (or, for the Burning Gull, for its lead). Opening it replaces whatever rare location was
+  // open, for the usual RARE_LOCATION_HUNTS. A mimic too small for it is made its smallest tier
+  // (with at least that tier's smallest mass); one too big (an Apex mimic at the Gull) can't go
+  // unless Thimblewood makes it small enough, so the button says so instead.
   const LIBRARY = LOCATIONS.find(l => l.id === "endless_library")!;
-  const devToggleLibrary = () => {
+  const GULL = LOCATIONS.find(l => l.id === "burning_gull")!;
+  const devRareFit = (loc: HuntLocation): "fits" | "tooSmall" | "tooBig" => {
+    if (!character) return "fits";
+    if (meetsLocationRequirements(loc, character.tier, character.mass, effectiveTier(character))) return "fits";
+    return TIER_ORDER.indexOf(character.tier) < TIER_ORDER.indexOf(loc.minTier) || character.mass < (loc.minMass ?? 0) ? "tooSmall" : "tooBig";
+  };
+  const devToggleRare = (loc: HuntLocation) => {
     if (!character) return;
-    if (character.rareLocation?.id === LIBRARY.id) {
+    if (character.rareLocation?.id === loc.id) {
       setCharacter(prev => prev ? { ...prev, rareLocation: null } : prev);
       persist({ rareLocation: null });
       return;
     }
-    const grow = !meetsLocationRequirements(LIBRARY, character.tier, character.mass);
+    const fit = devRareFit(loc);
+    if (fit === "tooBig") return;
     const updates: Partial<MimicCharacter> = {
-      rareLocation: { id: LIBRARY.id, huntsLeft: RARE_LOCATION_HUNTS },
-      ...(grow ? { tier: LIBRARY.minTier, mass: Math.max(character.mass, TIER_CONFIG[LIBRARY.minTier].massRange[0]) } : {}),
+      rareLocation: { id: loc.id, huntsLeft: RARE_LOCATION_HUNTS },
+      ...(fit === "tooSmall" ? { tier: loc.minTier, mass: Math.max(character.mass, TIER_CONFIG[loc.minTier].massRange[0], loc.minMass ?? 0) } : {}),
     };
     setCharacter(prev => prev ? { ...prev, ...updates } : prev);
     persist(updates);
+  };
+  /** The dev button for opening or closing a rare location (see devToggleRare). */
+  const devRareButton = (loc: HuntLocation) => {
+    const open = character?.rareLocation?.id === loc.id;
+    const fit = devRareFit(loc);
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className={DEV_BUTTON}
+        onClick={() => devToggleRare(loc)}
+        disabled={!open && fit === "tooBig"}
+        title={!open && fit === "tooBig" ? `${loc.name} runs to ${loc.maxTier} at most: wear Thimblewood to fit` : undefined}
+      >
+        🛠 Dev: {open
+          ? `close ${the(loc.name)} (saved)`
+          : fit === "fits" ? `open ${the(loc.name)} (saved)`
+          : fit === "tooSmall" ? `open ${the(loc.name)}: ${loc.minTier}, ${Math.max(TIER_CONFIG[loc.minTier].massRange[0], loc.minMass ?? 0)}+ mass (saved)`
+          : `${the(loc.name, true)}: too big (${loc.maxTier} at most, or Thimblewood)`}
+      </Button>
+    );
   };
 
   const displayCharacter = character && previewAchievements
@@ -725,93 +758,55 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
 
         {/* Center: Main action area */}
         <div className="lg:col-span-2 space-y-4">
-          {/* DEV ONLY (achievement-preview branch): pretend it's a holiday, to try seasonal forms and
-              locations out of season. Sets localStorage "mm.debugDate" (see today()) and reloads. */}
+          {/* DEV ONLY (achievement-preview branch): the dev controls, side by side (each only as wide
+              as its label), wrapping onto more rows as needed */}
           {import.meta.env.DEV && phase === "setup" && !roomSelecting && (
-            <label className="flex items-center gap-2 text-[10px] px-3 py-1.5 rounded border border-dashed border-amber-400/40 text-amber-400/80">
-              🛠 Dev: pretend it's
-              <select
-                value={readDebugDate()}
-                onChange={(e) => {
-                  try {
-                    if (e.target.value) localStorage.setItem(DEBUG_DATE_KEY, e.target.value);
-                    else localStorage.removeItem(DEBUG_DATE_KEY);
-                  } catch { /* storage unavailable */ }
-                  window.location.reload();
-                }}
-                className="bg-transparent border border-amber-400/30 rounded px-1 py-0.5 text-amber-400"
-              >
-                <option value="">today (real date)</option>
-                {(Object.keys(HOLIDAYS) as HolidayId[]).map(h => {
-                  const { start, name, icon } = HOLIDAYS[h];
-                  const value = `${start[0]}-${start[1]}`;
-                  return <option key={h} value={value}>{icon} {name} ({value})</option>;
-                })}
-              </select>
-            </label>
-          )}
-          {/* DEV ONLY (achievement-preview branch): open or close the Tear in Time for this mimic, to
-              check its card. Saved, like the Thimblewood button. */}
-          {import.meta.env.DEV && phase === "setup" && !roomSelecting && (() => {
-            const open = tearInTimeOpen(character) || character.branchTier === "Primordial";
-            return (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
-                onClick={devToggleTear}
-              >
-                🛠 Dev: {open
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Pretend it's a holiday, to try seasonal forms and locations out of season. Sets
+                  localStorage "mm.debugDate" (see today()) and reloads. */}
+              <label className="flex items-center gap-2 text-[10px] h-8 px-3 rounded-md border border-dashed border-amber-400/40 text-amber-400/80">
+                🛠 Dev: pretend it's
+                <select
+                  value={readDebugDate()}
+                  onChange={(e) => {
+                    try {
+                      if (e.target.value) localStorage.setItem(DEBUG_DATE_KEY, e.target.value);
+                      else localStorage.removeItem(DEBUG_DATE_KEY);
+                    } catch { /* storage unavailable */ }
+                    window.location.reload();
+                  }}
+                  className="bg-transparent border border-amber-400/30 rounded px-1 py-0.5 text-amber-400"
+                >
+                  <option value="">today (real date)</option>
+                  {(Object.keys(HOLIDAYS) as HolidayId[]).map(h => {
+                    const { start, name, icon } = HOLIDAYS[h];
+                    const value = `${start[0]}-${start[1]}`;
+                    return <option key={h} value={value}>{icon} {name} ({value})</option>;
+                  })}
+                </select>
+              </label>
+              {/* Open or close the Tear in Time for this mimic, to check its card. Saved, like the Thimblewood button. */}
+              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleTear}>
+                🛠 Dev: {tearInTimeOpen(character) || character.branchTier === "Primordial"
                   ? "take away the Tear in Time (saved)"
                   : `give the Tear in Time: Apex, ${TIME_TEAR_MASS}+ mass, ${TIME_TEAR_MAGIC_USERS} magic users (saved)`}
               </Button>
-            );
-          })()}
-          {/* DEV ONLY (achievement-preview branch): open or close the Endless Library for this mimic.
-              Saved, like the buttons above. It's Greater to Apex, so a smaller mimic is made Greater. */}
-          {import.meta.env.DEV && phase === "setup" && !roomSelecting && (() => {
-            const open = character.rareLocation?.id === LIBRARY.id;
-            const fits = meetsLocationRequirements(LIBRARY, character.tier, character.mass);
-            return (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
-                onClick={devToggleLibrary}
-              >
-                🛠 Dev: {open
-                  ? "close the Endless Library (saved)"
-                  : fits ? "open the Endless Library (saved)" : `open the Endless Library: ${LIBRARY.minTier}, ${TIER_CONFIG[LIBRARY.minTier].massRange[0]}+ mass (saved)`}
+              {/* Open or close the Endless Library and the Burning Gull for this mimic (see devToggleRare) */}
+              {devRareButton(LIBRARY)}
+              {devRareButton(GULL)}
+              {/* Make this mimic Eternal or not, to check the Long After and its card. Saved. */}
+              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleEternal}>
+                🛠 Dev: {character.branchTier === "Eternal"
+                  ? "take away Eternal (saved)"
+                  : `give Eternal: Apex, ${ETERNAL_DECAY_FREE_DAYS} days without decay (saved)`}
               </Button>
-            );
-          })()}
-          {/* DEV ONLY (achievement-preview branch): make this mimic Eternal or not, to check the Long
-              After and its card. Saved, like the Tear button above. */}
-          {import.meta.env.DEV && phase === "setup" && !roomSelecting && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
-              onClick={devToggleEternal}
-            >
-              🛠 Dev: {character.branchTier === "Eternal"
-                ? "take away Eternal (saved)"
-                : `give Eternal: Apex, ${ETERNAL_DECAY_FREE_DAYS} days without decay (saved)`}
-            </Button>
-          )}
-          {/* DEV ONLY (achievement-preview branch): make this mimic Sovereign or not, to check the
-              Hollow Court and its card. Saved, like the buttons above. */}
-          {import.meta.env.DEV && phase === "setup" && !roomSelecting && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
-              onClick={devToggleSovereign}
-            >
-              🛠 Dev: {character.branchTier === "Sovereign"
-                ? "take away Sovereign (saved)"
-                : `give Sovereign: Apex, ${SOVEREIGN_MASS} mass (saved)`}
-            </Button>
+              {/* Make this mimic Sovereign or not, to check the Hollow Court and its card. Saved. */}
+              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleSovereign}>
+                🛠 Dev: {character.branchTier === "Sovereign"
+                  ? "take away Sovereign (saved)"
+                  : `give Sovereign: Apex, ${SOVEREIGN_MASS} mass (saved)`}
+              </Button>
+            </div>
           )}
           {phase === "setup" && !roomSelecting && (
             <LocationSelect onChoose={chooseLocation} onChooseForms={() => startFormSelection("setup")} />
