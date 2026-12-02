@@ -749,7 +749,8 @@ function gullSalvage(c: Ctx): HuntReport {
       { label: "Condition", value: "Burned black. Smoking. Still warm, two days on" },
       { label: "Claimed by", value: "Nobody. It was gone by morning" },
       { label: "Lost to the fire", value: countAndNames(burned) },
-      { label: "Got out", value: survivors.length ? namesOrRegiments(survivors.map(s => the(s.name))) : "Nobody" },
+      // Burned up, the mimic left with people still inside: not all of them got out
+      { label: "Last seen alive", value: survivors.length ? namesOrRegiments(survivors.map(s => the(s.name))) : "Nobody" },
     ],
     body: [
       `The Watch would like a word with whoever dragged a smoking ${form} down Tanner's Lane before dawn. Several witnesses insist nobody was dragging it.`,

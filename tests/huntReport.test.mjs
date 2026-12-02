@@ -183,7 +183,7 @@ export default async function ({ gameData: m, ok, log }) {
     '…telling apart the burned, the never found, and who got out');
   const song = m.buildHuntReport({ ...gull, ending: 'cleared', party: gullParty, fire: 'burnedDown', biggestMeal: { name: 'Barmaid', ap: 4 } });
   log(text(song));
-  ok(song.kind === 'verse' && song.title === 'A Hot Time at the Gull' && song.charred && song.body[0].includes('winked and said') && song.body.some((b) => b.includes('hot time at the Gull tonight')),
+  ok(song.kind === 'verse' && song.title === 'A Hot Time at the Gull' && song.charred && song.body[0].includes('winked and said') && song.body.some((b) => b.includes('hot time at the tavern tonight')),
     'cleared with survivors: a song on the docks, to the old tune about the lantern');
   ok(song.body.some((b) => b.includes('the Barmaid was nowhere in the ashes')) && song.body.some((b) => b.includes('roof came down at midnight')), '…with the fire\'s toll and how it ended');
   const carried = m.buildHuntReport({ ...gull, ending: 'cleared', party: gullParty, fire: 'carriedOut' });

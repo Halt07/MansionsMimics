@@ -985,18 +985,18 @@
    tab's lines included, stays the same). Burned up ([data-aflame] on the wall) it's still alight:
    flames lick up the bottom and sides, the edges glow like embers, and the wall flickers. ── */
 .report-paper[data-charred] {
-  box-shadow:
-    inset 0 0 0 1.5px rgb(18 9 3 / 0.92),
-    inset 0 0 8px 3px rgb(28 13 4 / 0.88),
-    inset 0 0 22px 8px rgb(95 45 12 / 0.6),
-    inset 0 0 46px 10px rgb(140 80 25 / 0.3);
-  /* Burned away unevenly: deeper bites than a tear, here and there */
-  clip-path: polygon(
-    0% 3%, 4% 0.5%, 9% 2.8%, 15% 0%, 22% 3.5%, 27% 1%, 35% 2.2%, 41% 0%, 48% 4%, 55% 1.2%, 62% 2.6%, 70% 0%, 76% 3.2%, 83% 0.6%, 90% 2.4%, 96% 0%, 100% 2%,
-    98.4% 8%, 100% 15%, 97.6% 22%, 99.4% 31%, 98% 40%, 100% 48%, 97.2% 57%, 99.5% 66%, 98.2% 75%, 100% 84%, 97.8% 92%, 100% 98%,
-    95% 100%, 88% 97.4%, 81% 99.6%, 73% 96.8%, 66% 99.2%, 58% 97%, 50% 100%, 43% 97.6%, 36% 99.4%, 28% 96.4%, 20% 99.8%, 13% 97.2%, 6% 99.5%, 0% 97%,
-    1.8% 90%, 0% 81%, 2.4% 72%, 0.4% 63%, 2% 54%, 0% 45%, 2.6% 36%, 0.6% 27%, 2.2% 18%, 0% 10%
-  );
+  /* Room for the burned band, so it never eats the words */
+  padding: 2.4rem 2.4rem 2rem;
+  box-shadow: inset 0 0 0 1px rgb(18 9 3 / 0.9), inset 0 0 30px rgb(110 55 15 / 0.35);
+}
+/* The burn: a ragged band, black at the very edge, then dark brown, then a scorched glow, eating in
+   from the torn edge (drawn over the paper, under the words; stretched to the page) */
+.report-paper[data-charred]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='b' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.045' numOctaves='3' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='16'/%3E%3CfeGaussianBlur stdDeviation='0.8'/%3E%3C/filter%3E%3Cfilter id='s' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.03' numOctaves='3' seed='8'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='24'/%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill-rule='evenodd' d='M-20-20H220V320H-20Z M22 20H178V280H22Z' fill='rgb%28120,58,14%29' fill-opacity='0.55' filter='url%28%23s%29'/%3E%3Cpath fill-rule='evenodd' d='M-20-20H220V320H-20Z M9 8H191V292H9Z' fill='rgb%2852,24,6%29' fill-opacity='0.85' filter='url%28%23b%29'/%3E%3Cpath fill-rule='evenodd' d='M-20-20H220V320H-20Z M4 3H196V297H4Z' fill='rgb%2814,8,3%29' filter='url%28%23b%29'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 /* The soot: smudges creeping in from the corners and a smear across, over the paper */
 .report-paper[data-charred]::after {
@@ -1009,7 +1009,7 @@
     radial-gradient(ellipse 30% 22% at 0% 100%, rgb(20 12 6 / 0.7), transparent 80%),
     radial-gradient(ellipse 26% 18% at 100% 0%, rgb(20 12 6 / 0.6), transparent 80%),
     radial-gradient(ellipse 18% 14% at 96% 92%, rgb(20 12 6 / 0.5), transparent 80%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80' viewBox='0 0 300 80' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.12' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.06 0 0 0 0 0.03 -2.4 0 0 0 1.3'/%3E%3C/filter%3E%3CradialGradient id='g' cx='0.5' cy='0.5' r='0.5'%3E%3Cstop offset='0' stop-color='white'/%3E%3Cstop offset='0.4' stop-color='white' stop-opacity='0.75'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Crect width='300' height='80' fill='url(%23g)'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m)'%3E%3Crect x='-40' y='-40' width='380' height='160' filter='url(%23f)' transform='rotate(-12 150 40)'/%3E%3C/g%3E%3C/svg%3E") 40% 70% / 90% 26% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80' viewBox='0 0 300 80' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.12' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.06 0 0 0 0 0.03 -2.4 0 0 0 0.9'/%3E%3C/filter%3E%3CradialGradient id='g' cx='0.5' cy='0.5' r='0.5'%3E%3Cstop offset='0' stop-color='white'/%3E%3Cstop offset='0.4' stop-color='white' stop-opacity='0.75'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Crect width='300' height='80' fill='url(%23g)'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m)'%3E%3Crect x='-40' y='-40' width='380' height='160' filter='url(%23f)' transform='rotate(-12 150 40)'/%3E%3C/g%3E%3C/svg%3E") 40% 72% / 80% 18% no-repeat,
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.07 0 0 0 0 0.04 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 /* The words sit over the soot (the nails and the stamp keep their own positions) */
@@ -1019,6 +1019,8 @@
 
 /* Still burning: the edges glow like embers, and the wall flickers with the firelight */
 .report-wall[data-aflame] .report-paper[data-charred] {
+  /* Room for the burned band, so it never eats the words */
+  padding: 2.4rem 2.4rem 2rem;
   box-shadow:
     inset 0 0 0 1.5px rgb(255 140 40 / 0.85),
     inset 0 0 6px 2px rgb(255 90 10 / 0.7),
@@ -1032,6 +1034,8 @@
     linear-gradient(180deg, #2a1a0e, #170c05);
 }
 .report-shadow { position: relative; }
+/* The caption sits clear of the flames */
+.report-wall[data-aflame] .report-caption { margin-top: 2.6rem; }
 .report-blaze {
   position: absolute;
   inset: auto -4% -6% -4%;
