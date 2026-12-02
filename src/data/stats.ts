@@ -318,11 +318,18 @@ export const CULT_CONVERSIONS = 3;
 export const CANNIBAL_MIMICS = 10;
 /** Playing with Fire: burned this many times in one hunt at the Burning Gull, and survived it. */
 export const PLAYING_WITH_FIRE_BURNS = 3;
+/**
+ * Under Lock and Key: the Prison of the Damned's prisoners (everyone there who never leaves a
+ * cell). Only 3 or 4 of them are locked up there in any one hunt, so it takes several visits.
+ */
+export const PRISONERS: readonly string[] = ADVENTURER_TEMPLATES
+  .filter(t => t.stationary && t.locations?.includes("prison_of_the_damned"))
+  .map(t => t.name);
 
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey";
 
 type AchievementProgress = Pick<MimicCharacter,
   "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" |
@@ -423,6 +430,13 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `Of everything in the Gull, ${n} was the one thing somebody ran back in for. They never ran anywhere again.`,
     isEarned: (c) => c.carriedFromFire,
     bannerLocation: "burning_gull",
+  },
+  {
+    id: "underLockAndKey", name: "Under Lock and Key", icon: "🔐",
+    description: `At the Prison of the Damned, eat every one of its ${PRISONERS.length} prisoners at least once. Only a few are locked up there at a time.`,
+    flavor: (n) => `Every cell in the Prison of the Damned has held something the realm couldn't kill. ${n} has eaten them all.`,
+    isEarned: (c) => PRISONERS.every(name => c.adventurersEaten.includes(name)),
+    bannerLocation: "prison_of_the_damned",
   },
   {
     id: "forbiddenKnowledge", name: "Forbidden Knowledge", icon: "📖",

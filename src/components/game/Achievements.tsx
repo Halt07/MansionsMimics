@@ -13,6 +13,7 @@ export const ACHIEVEMENT_STYLES: Record<AchievementId, { text: string; box: stri
   alongForTheRide:   { text: "text-amber-200",  box: "bg-amber-200/10 border-amber-200/40" },
   playingWithFire:   { text: "text-red-300",    box: "bg-red-400/10 border-red-400/40" },
   burningAmbition:   { text: "text-amber-300",  box: "bg-amber-400/10 border-amber-400/40" },
+  underLockAndKey:   { text: "text-slate-300",  box: "bg-slate-400/10 border-slate-400/40" },
   cultOfPersonality: { text: "text-yellow-200", box: "bg-yellow-200/10 border-yellow-200/40" },
   cannibal:          { text: "text-rose-400",   box: "bg-rose-500/10 border-rose-500/40" },
   connoisseur:       { text: "text-emerald-400", box: "bg-emerald-500/10 border-emerald-500/40" },

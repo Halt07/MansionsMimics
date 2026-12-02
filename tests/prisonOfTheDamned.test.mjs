@@ -48,8 +48,49 @@ export default async function ({ gameData: m, ok }) {
   const guards = roster.filter((t) => t.patrols).map((t) => t.name).sort();
   const prisoners = roster.filter((t) => t.stationary);
   ok(guards.join() === GUARDS.join() && prison.alwaysIncludes.slice().sort().join() === GUARDS.join(), 'four guards, all in every party');
-  ok(prisoners.length === 5 && roster.length === 9 && roster.every((t) => m.isTemplateEligible(t, prison, 'Apex', 40) && !m.isTemplateEligible(t, guardhouse, 'Apex', 40)),
-    'five prisoners to draw from; none of them found anywhere else');
+  ok(prisoners.length === 9 && roster.length === 13 && roster.every((t) => m.isTemplateEligible(t, prison, 'Apex', 40) && !m.isTemplateEligible(t, guardhouse, 'Apex', 40)),
+    'nine prisoners to draw from; none of them found anywhere else');
+  ok(m.PRISONERS.slice().sort().join() === prisoners.map((t) => t.name).sort().join(), 'Under Lock and Key asks for every one of them');
+  // Only 3 or 4 locked up at a time, a different few each hunt, but over enough hunts, all of them
+  const seen = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    let n = seed; const random = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+    const locked = m.beginHunt(mimic(), prison, 'Yard', { ...still, random }).hunt.party.filter((a) => a.stationary);
+    ok(locked.length >= 3 && locked.length <= 4, 'three or four prisoners a hunt, one to a cell');
+    locked.forEach((a) => seen.add(a.name));
+    if (seen.size === prisoners.length && seed > 10) break;
+  }
+  ok(seen.size === prisoners.length, 'every prisoner turns up sooner or later');
+
+  // ---------- Under Lock and Key ----------
+  const lockAndKey = m.ACHIEVEMENTS.find((a) => a.id === 'underLockAndKey');
+  ok(lockAndKey?.name === 'Under Lock and Key' && lockAndKey.bannerLocation === 'prison_of_the_damned' && lockAndKey.description.includes('9 prisoners'),
+    'Under Lock and Key: an achievement for the prison');
+  ok(lockAndKey.isEarned(mimic({ adventurersEaten: [...m.PRISONERS, 'Jailer'] })), 'earned once every prisoner has been eaten, over any number of hunts…');
+  ok(!lockAndKey.isEarned(mimic({ adventurersEaten: [...m.PRISONERS.slice(1), ...GUARDS] })), '…not with one still missing, guards or no guards');
+
+  // ---------- the reports ----------
+  const reportOf = (ending, party, over = {}) => m.buildHuntReport({
+    ending, seed: 7, locationName: prison.name, locationId: prison.id, lastRoom: 'Yard', formName: 'Watchtower', tier: 'Apex', mimicName: 'Testy',
+    bounty: false, peakSuspicion: 3, biggestMeal: { name: 'Jailer', ap: 4 }, party, mimicsDevoured: 0, sank: false, ...over,
+  });
+  const guard = (name, over = {}) => ({ name, isConsumed: false, patrolStep: 0, ...over });
+  const inmate = (name, over = {}) => ({ name, isConsumed: false, ...over });
+  const found = reportOf('discovered', [guard('Jailer', { isConsumed: true }), guard('Turnkey'), inmate('Chained Ogre', { isConsumed: true }), inmate('Master Forger')]);
+  ok(found.title && found.heading.includes("Warden's Ledger") && found.stamp === 'A cell awaits' && found.seal === '🔒',
+    "found out: the Warden's ledger has a cell made ready");
+  ok(found.fields.find((f) => f.label === 'Keys lost').value === "The Jailer's. Guard and key both gone" && found.fields.find((f) => f.label === 'Prisoners unaccounted for').value === 'the Chained Ogre',
+    'it lists the keys lost (the guards eaten) apart from the prisoners eaten');
+  const empty = reportOf('cleared', [guard('Jailer', { isConsumed: true }), guard('Prison Warden', { isConsumed: true }), inmate('Heretic Prophet', { isConsumed: true }), inmate('Bound Sorcerer', { isConsumed: true })]);
+  ok(empty.kind === 'missing' && empty.title === 'Escaped from the Prison of the Damned' && empty.stamp === 'At large' &&
+    empty.fields.find((f) => f.label === 'At large').value === 'the Heretic Prophet and the Bound Sorcerer' && empty.fields.find((f) => f.label === 'Also missing').value.includes('Presumed in league'),
+    'nobody left: the Crown takes them all, guards included, to have escaped');
+  const pipes = reportOf('cleared', [guard('Jailer', { isConsumed: true }), inmate('Manacled Troll', { fled: true }), inmate('Mad Poisoner', { isConsumed: true })]);
+  ok(pipes.kind === 'verse' && pipes.title === 'The Keys Went Quiet' && pipes.body.some((b) => b.includes('The Jailer went by')) && pipes.body.some((b) => b.includes('the Mad Poisoner is gone') || b.includes('The Mad Poisoner is gone')),
+    'someone left: the prisoners tap a song out on the pipes');
+  const bored = reportOf('abandoned', [guard('Jailer'), inmate('Disgraced Knight')]);
+  ok(bored.kind === 'gossip' && bored.postedAt.includes('Border Guardhouse'), 'given up: talk at the Border Guardhouse, where the lead came from');
+  ok([found, empty, pipes, bored].every((r) => !JSON.stringify(r).includes('undefined')), 'no gaps in any of them');
   ok(Object.keys(prison.prison.keys).sort().join() === CELLS.join() && Object.values(prison.prison.keys).sort().join() === GUARDS.join(), 'one key to each cell, one on each guard');
 
   // ---------- the start ----------

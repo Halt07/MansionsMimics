@@ -38,15 +38,32 @@ export function discoveryLevel(discoveries: Discoveries, name: string): Discover
 }
 
 /**
- * Adds template names to a discovery list, ignoring companions and anything that isn't a
- * template. Someone in costume counts under the costume, which isn't a template: pass
- * `unmask(member)` to record who they really are.
+ * Every companion there is, by name: an adventurer's own pet or familiar ("Wild Ranger's Bear"),
+ * as createCompanion names it.
  */
-export function withDiscovered(list: readonly string[], members: readonly Pick<PartyMember, "name" | "isCompanion" | "costume">[]): string[] {
+export const COMPANION_NAMES: ReadonlySet<string> = new Set(
+  ADVENTURER_TEMPLATES.flatMap(t => (t.companion?.options ?? []).map(o => t.name + o.nameSuffix)));
+
+/**
+ * Adds template names to a discovery list, ignoring companions (unless `companions`) and anything
+ * that isn't a template. Each name goes in once. Someone in costume counts under the costume,
+ * which isn't a template: pass `unmask(member)` to record who they really are.
+ */
+export function withDiscovered(
+  list: readonly string[], members: readonly Pick<PartyMember, "name" | "isCompanion" | "costume">[], companions = false,
+): string[] {
   const templateNames = new Set(ADVENTURER_TEMPLATES.map(t => t.name));
   // Someone still in costume tells you nothing (a "Werewolf" costume isn't necessarily a Werewolf)
-  const added = members.filter(m => !m.isCompanion && !m.costume && templateNames.has(m.name)).map(m => m.name);
+  const added = members.filter(m => !m.costume && (m.isCompanion ? companions && COMPANION_NAMES.has(m.name) : templateNames.has(m.name))).map(m => m.name);
   return [...new Set([...list, ...added])];
+}
+
+/**
+ * Adds who was eaten to adventurersEaten: adventurers and companions alike, each once, by who they
+ * really are (pass `unmask(member)` for someone in costume).
+ */
+export function withEaten(list: readonly string[], members: readonly Pick<PartyMember, "name" | "isCompanion" | "costume">[]): string[] {
+  return withDiscovered(list, members, true);
 }
 
 // ============================================================

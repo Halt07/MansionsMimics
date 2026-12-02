@@ -34,6 +34,8 @@ export interface ReportPartyMember {
   readonly trueName?: string;
   /** More than one of them (two Night Watchmen), if not just the name plus "s". */
   readonly pluralName?: string;
+  /** Set on a prison guard (the stop on its round it was heading for): how the prison's reports tell guards from prisoners. */
+  readonly patrolStep?: number;
 }
 
 export interface HuntReportInput {
@@ -780,6 +782,157 @@ function gullSalvage(c: Ctx): HuntReport {
   }, true);
 }
 
+// ---------- the Prison of the Damned: the realm keeps its records, and its records don't add up ----------
+// The Warden's ledger when the mimic is found out (a cell is made ready for it), the Crown's wanted
+// poster when nobody's left (everyone, guards and all, is taken to have escaped), a song tapped
+// out on the pipes between the cells, and talk at the Border Guardhouse, where the lead came from.
+
+/** The guards (they walk the rounds) and the prisoners (everyone else). */
+const prisonSides = (people: readonly ReportPartyMember[]) => ({
+  guards: people.filter(p => p.patrolStep !== undefined),
+  prisoners: people.filter(p => p.patrolStep === undefined),
+});
+const theNames = (people: readonly ReportPartyMember[]) => namesOrRegiments(people.map(p => the(p.name)));
+/** "the Jailer's and the Turnkey's" (whose keys are gone). */
+const whoseKeys = (guards: readonly ReportPartyMember[]) => listOf(guards.map(g => `${the(g.name)}'s`));
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Found out: the Warden writes it into the ledger, and has a cell made ready. */
+function prisonLedger(c: Ctx): HuntReport {
+  const { input, pick, form, witness, devoured, room, meal, mealWasPerson } = c;
+  const eaten = prisonSides(devoured);
+  const witnessIsGuard = !!witness && c.people.some(p => p.name === witness && p.patrolStep !== undefined);
+  const quotes = witnessIsGuard ? [
+    `I walk that block every round. I know every stone of it. That ${form} was never on my list.`,
+    `It was in the ${room ?? "yard"} one round and not the next. Furniture doesn't get transferred.`,
+    `I heard the keys clink. Nobody was carrying them.`,
+    ...(meal && mealWasPerson ? [`${the(meal, true)} went to look at it. I've written them down as missing. I don't know what else to write.`] : []),
+  ] : [
+    `Eleven years in this cell. I know every crack in the wall. The ${form} wasn't here yesterday.`,
+    `I told the guards. They said it's always been there. It hasn't.`,
+    `It ate the one with the key. Then it looked at me.`,
+    ...(meal && mealWasPerson ? [`${the(meal, true)} isn't in their cell. Nobody let them out.`] : []),
+  ];
+  return {
+    kind: "incident",
+    postedAt: "Copied out of the Warden's ledger and nailed up in the Guardroom",
+    heading: "The Prison of the Damned · The Warden's Ledger",
+    title: pick(["One New Inmate, Expected", "A Cell Made Ready", "Not on the Inventory"]),
+    subtitle: "Entered under Crimes: devouring the realm's prisoners before the realm could",
+    fields: [
+      { label: "Where", value: room ? `The ${room}` : "Somewhere inside the walls" },
+      { label: "Seen as", value: input.formName ? `A ${form}. The Warden has no record of one` : "Unknown. It changed" },
+      { label: "Size", value: SIZE_BY_TIER[input.tier] },
+      { label: "Keys lost", value: eaten.guards.length ? `${capitalize(whoseKeys(eaten.guards))}. ${plural(eaten.guards.length, "Guard and key both gone", "Guards and keys all gone")}` : "None. The doors held" },
+      { label: "Prisoners unaccounted for", value: eaten.prisoners.length ? theNames(eaten.prisoners) : "None" },
+      { label: "Reward", value: `${REWARD_BY_TIER[input.tier].toLocaleString("en-US")} crowns, and the use of the Beast Pit` },
+    ],
+    body: [
+      `Guards are to count the furniture on every round, as well as the prisoners. Anything that wasn't there on the last round is to be reported, and not touched.`,
+      pick([
+        `A cell has been made ready in the Oubliette. The lock has been changed.`,
+        `The Warden reminds the guards that a key is to be kept on the belt, not on the person: a person can be eaten.`,
+      ]),
+    ],
+    quote: witness ? { text: pick(quotes), by: the(witness) } : undefined,
+    signoff: "Entered in the Warden's own hand",
+    stamp: "A cell awaits",
+    seal: "🔒",
+  };
+}
+
+/** Cleared, nobody left: the relief found every cell open, so the realm thinks everyone escaped. */
+function prisonBreak(c: Ctx): HuntReport {
+  const { input, pick, people, form } = c;
+  const { guards, prisoners } = prisonSides(people);
+  return {
+    kind: "missing",
+    postedAt: "Posted at every crossroads from the mountains to the sea",
+    heading: "By Order of the Crown",
+    title: "Escaped from the Prison of the Damned",
+    subtitle: "Every cell found open, and not one lock forced",
+    fields: [
+      { label: "At large", value: prisoners.length ? theNames(prisoners) : "Nobody, by the ledger" },
+      { label: "Also missing", value: guards.length ? `${theNames(guards)}. Presumed in league with them` : "Nobody" },
+      { label: "Keys", value: "Gone, every one" },
+      { label: "Reward", value: `${(REWARD_BY_TIER[input.tier] * 2).toLocaleString("en-US")} crowns a head, alive. Dead will do` },
+    ],
+    body: [
+      `When the relief came up the mountain road, the gate was shut and every cell inside was open. Nobody in the yard, nobody in the blocks: only a ${form}${c.room ? ` in the ${c.room}` : ""}, which the relief have kept, for want of anything else to show the Crown.`,
+      pick([
+        `The realm is warned: these are the criminals and monsters it could not kill. Bar your doors. Count your furniture.`,
+        `Anyone who sees them is to send for the Crown's men at once, and on no account to try the keys.`,
+        `Nobody saw them leave. The Crown would very much like to know how.`,
+      ]),
+    ],
+    signoff: "By order of the Crown",
+    stamp: "At large",
+    seal: "👑",
+  };
+}
+
+/** Cleared, someone still there: the prisoners tap a song out on the pipes, cell to cell. */
+function prisonPipes(c: Ctx): HuntReport {
+  const { pick, form, devoured, survivors, people } = c;
+  const eaten = prisonSides(devoured);
+  const allGuards = eaten.guards.length > 1 && eaten.guards.length === prisonSides(people).guards.length;
+  const stanzas = [
+    `Tap it on the pipes, boys, tap it on the bars,
+the keys have all gone quiet and the lanterns burn like stars;
+there's nobody on the round tonight, there's nobody at the gate,
+just a ${form} in the yard, boys, and it's learned how to wait.`,
+  ];
+  if (eaten.guards.length) {
+    stanzas.push(`${plural(eaten.guards.length, `${the(eaten.guards[0].name, true)} went by`, allGuards ? `All ${lower(numberWord(eaten.guards.length))} of the guards went by` : `${numberWord(eaten.guards.length)} of the guards went by`)} and never came back round,
+the keys went clink inside it and they never made a sound.`);
+  }
+  if (eaten.prisoners.length) {
+    stanzas.push(`${plural(eaten.prisoners.length, `${the(eaten.prisoners[0].name, true)} is gone`, `${numberWord(eaten.prisoners.length)} of us are gone`)}, and nobody turned the lock;
+the door is standing open and there's nothing in the block.`);
+  }
+  stanzas.push(pick([
+    `So tap it on the pipes, boys, and tap it soft and slow,
+for ${plural(survivors.length, "one of us is", `${lower(numberWord(survivors.length))} of us are`)} still in here, and the ${form} doesn't know.`,
+    `So tap it on the pipes, boys, and pray the doors stay shut:
+a lock will keep a ${form} out, and the keys are in its gut.`,
+  ]));
+  return {
+    kind: "verse",
+    postedAt: "Tapped out on the pipes between the cells, one knock to a word",
+    heading: "A Prison Song",
+    title: "The Keys Went Quiet",
+    fields: [],
+    body: stanzas,
+    signoff: "Every prisoner knows it. No guard has ever heard it.",
+  };
+}
+
+/** Abandoned: the guards gave up looking, and the Border Guardhouse heard all about it. */
+function prisonGossip(c: Ctx): HuntReport {
+  const { input, pick, form, witness } = c;
+  const who = witness ? the(witness) : "one of the guards";
+  return {
+    kind: "gossip",
+    postedAt: "Overheard at the Border Guardhouse",
+    heading: "Guardhouse Talk",
+    title: "A Quiet Night at the Prison",
+    fields: [],
+    body: [
+      pick([
+        `“Quiet up at the prison, they say. Too quiet. The Warden had them count the cells twice, and then the chairs.”`,
+        `“They searched the whole place top to bottom. Found nothing but rats, and a great deal of furniture.”`,
+      ]),
+      input.peakSuspicion >= 6
+        ? `“${who.charAt(0).toUpperCase() + who.slice(1)} swears there's a ${form} up there that moves between rounds. They've asked for a transfer.”`
+        : `“Somebody's moved a ${form} into the blocks. Nobody will say who. Nobody will sit on it either.”`,
+      !c.lost ? `“Every prisoner present at roll call. The Warden checked twice.”`
+        : c.devoured.some(p => p.name === "Prison Warden") ? `“Came up a few short at roll call, mind. The Warden among them. They've written him down as an escape. Easier that way.”`
+        : `“Came up a few short at roll call, mind. The Warden wrote it down as an escape. Easier that way.”`,
+    ],
+    signoff: "Told over a game of dice, between shifts",
+  };
+}
+
 /** Locations that tell their own story. Any not listed get the Guild's. */
 // ---------- the Tear in Time: carved in stone, in the words of people who only just got words ----------
 // Short words, blunt sayings. Before paper, so it's a stone tablet (and sooty if the mountain blew).
@@ -1088,5 +1241,6 @@ const LOCATION_REPORTS: Partial<Record<string, ReportTeller>> = {
   tear_in_time: { incident: tearWarning, missing: tearMissing, verse: tearChant, gossip: tearTalk },
   the_long_after: { incident: placardFound, missing: placardJournal, verse: placardRemembered, gossip: placardUnremarkable },
   hollow_court: { incident: crusadeVictorious, missing: crusadeLost, verse: crusadeLament, gossip: crusadeWithdrawn },
+  prison_of_the_damned: { incident: prisonLedger, missing: prisonBreak, verse: prisonPipes, gossip: prisonGossip },
   burning_gull: { incident: gullFireReport, missing: gullLost, verse: gullSong, gossip: gullGossip, burnedUp: gullSalvage },
 };
