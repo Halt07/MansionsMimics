@@ -36,7 +36,8 @@ export default async function ({ gameData: m, ok }) {
   ok(problems.length === 0, `floor plans are consistent${problems.length ? ` — ${problems.join('; ')}` : ''}`);
   // Only rooms in a loop of odd length can't all be placed side by side on a grid
   const stairLocations = [...new Set(withStairs)].sort().join(', ');
-  ok(stairLocations === 'endless_library, noble_estate, wizard_tower', `stairs only where a grid can't fit the rooms, or a secret stair is the point (${stairLocations})`);
+  // (the prison: the Yard and the galleries make triangles, e.g. Yard–Guardroom–West Block)
+  ok(stairLocations === 'endless_library, noble_estate, prison_of_the_damned, wizard_tower', `stairs only where a grid can't fit the rooms, or a secret stair is the point (${stairLocations})`);
 
   // Every adventurer and companion type gets its own marker colour on the map (index.css)
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');

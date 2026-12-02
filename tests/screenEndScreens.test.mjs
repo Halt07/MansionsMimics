@@ -124,4 +124,14 @@ export default async function ({ gameData: m, load, ok }) {
   ok(document.activeElement === card('+1 Patience'), 'Tab moves to the next choice');
   await user.keyboard(' ');
   ok(picks.onChoose.calls.length === 1 && picks.onChoose.calls[0][0] === 'patience', '…and Space chooses it');
+  // ---------- burned up at the Gull ----------
+  const ashes = m.buildHuntReport({
+    ending: 'burnedUp', party: [{ name: 'Barmaid', fled: true }], seed: 7, locationName: 'The Burning Gull', locationId: 'burning_gull', lastRoom: 'Snug',
+    formName: 'Dining Table', tier: 'Standard', mimicName: 'Testy', bounty: false, peakSuspicion: 2, biggestMeal: null, mimicsDevoured: 0, sank: false,
+  });
+  const { container: burnt } = s.show(Routed, { reason: 'burnedUp', report: ashes, onChooseForms: spy(), onHuntAgain: spy() });
+  ok(has('Burned Up') && has('Nobody saw what you were, so nothing is burned'), 'burned up: its own screen, and nothing is burned');
+  ok(burnt.querySelector('.report-wall[data-aflame] .report-paper[data-charred]') && burnt.querySelectorAll('.report-blaze i').length === 9,
+    '…and the salvage notice is charred, with flames round its edges');
 }
+

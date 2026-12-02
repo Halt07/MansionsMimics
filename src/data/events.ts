@@ -380,11 +380,16 @@ export function initiallySealed(location: Pick<HuntLocation, "dig" | "caravan">)
   return (location.dig?.stages.flat() ?? []) as RoomName[];
 }
 
-/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance). */
+/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance; the prison: not a locked cell; the Burning Gull: not where the fire started). */
 export function openRooms(location: HuntLocation): RoomName[] {
   if (location.library) return [location.library.entrance as RoomName];
-  const sealed = initiallySealed(location);
+  const sealed = [...initiallySealed(location), ...prisonCells(location), ...(location.fire ? [location.fire.start as RoomName] : [])];
   return location.rooms.filter(r => !sealed.includes(r));
+}
+
+/** The location as a hunt there begins: its sealed rooms shut, or the prison's cells all locked. */
+export function startView(location: HuntLocation): HuntLocation {
+  return location.prison ? prisonView(location, []) : sealedView(location, initiallySealed(location));
 }
 
 /** The location as the hunt sees it with these rooms sealed: without them, or any way into them. */
@@ -758,3 +763,291 @@ export function placeInLibrary(party: readonly PartyMember[], location: HuntLoca
     return { ...a, location: elsewhere[Math.floor(random() * elsewhere.length)] };
   });
 }
+
+// ============================================================
+// THE PRISON OF THE DAMNED: LOCKED CELLS
+// Every cell is locked, and each guard carries the key to one (see `prison` on the location). Eat
+// the guard and the key is yours: that cell is open to the mimic for the rest of the hunt. Until
+// then the cell isn't joined to anything: the hunt's location is a view of the prison with only
+// the unlocked cells' doors (see prisonView), so moving, luring and relocating all leave the
+// locked ones alone. The prisoners never leave their cells (they're stationary); the guards walk
+// set rounds round the galleries (waiting a turn or two at each stop), and now and then move a prisoner between two cells they still
+// hold the keys to.
+// ============================================================
+/** The prison's cells. */
+export function prisonCells(location: Pick<HuntLocation, "prison">): RoomName[] {
+  return Object.keys(location.prison?.keys ?? {}) as RoomName[];
+}
+
+/** The cells whose key the mimic has: their guard has been eaten. */
+export function unlockedCells(location: Pick<HuntLocation, "prison">, party: readonly PartyMember[]): RoomName[] {
+  const keys = location.prison?.keys ?? {};
+  return prisonCells(location).filter(cell => party.some(a => a.name === keys[cell] && a.isConsumed));
+}
+
+/** The cells still locked: their guard hasn't been eaten. */
+export function lockedCells(location: Pick<HuntLocation, "prison">, party: readonly PartyMember[]): RoomName[] {
+  const open = unlockedCells(location, party);
+  return prisonCells(location).filter(c => !open.includes(c));
+}
+
+/** The prison as the hunt sees it: the locked cells cut off from everything (still there, with their prisoners). */
+export function prisonView(whole: HuntLocation, party: readonly PartyMember[]): HuntLocation {
+  if (!whole.prison) return whole;
+  const locked = lockedCells(whole, party);
+  const roomGraph = Object.fromEntries(Object.entries(whole.roomGraph).map(([r, next]) => [r,
+    locked.includes(r as RoomName) ? [] : (next ?? []).filter(n => !locked.includes(n)),
+  ])) as HuntLocation["roomGraph"];
+  return { ...whole, roomGraph };
+}
+
+/**
+ * Everyone where they belong when the hunt begins: each prisoner in a cell of its own, each guard
+ * somewhere on its round (heading for the next stop), anyone else outside the cells.
+ */
+export function placeInPrison(party: readonly PartyMember[], location: HuntLocation, random: () => number = Math.random): PartyMember[] {
+  const prison = location.prison;
+  if (!prison) return [...party];
+  const cells = shuffle(prisonCells(location), random);
+  const outside = location.rooms.filter(r => !cells.includes(r));
+  let next = 0;
+  // The guards start spread out: each at a stop of its round no other guard is standing at, if it can
+  const taken = new Set<string>();
+  return party.map(a => {
+    const patrol = prison.patrols.find(p => p.name === a.name);
+    if (patrol) {
+      const stops = patrol.route.map((_, i) => i);
+      const free = stops.filter(i => !taken.has(patrol.route[i]));
+      const pool = free.length > 0 ? free : stops;
+      const at = pool[Math.floor(random() * pool.length)];
+      taken.add(patrol.route[at]);
+      return { ...a, location: patrol.route[at] as RoomName, patrolStep: (at + 1) % patrol.route.length };
+    }
+    if (a.stationary) return { ...a, location: cells[next++ % cells.length] };
+    return { ...a, location: outside[Math.floor(random() * outside.length)] };
+  });
+}
+
+/** One guard's move this turn: a room closer to the next stop on its round (and on to the stop after, once there). */
+export interface PatrolStep {
+  member: PartyMember;
+  from: RoomName;
+  to: RoomName;
+}
+
+/** A guard takes a step of its round this turn: every `every` turns, staggered by its `offset`. */
+export function onTheMove(patrol: { every: number; offset: number }, turn: number): boolean {
+  return (turn + patrol.offset) % Math.max(1, patrol.every) === 0;
+}
+
+/**
+ * The guards walk their rounds: each still in the hunt and due to move this turn (see onTheMove;
+ * with no turn given, all of them) takes one step toward its next stop (on the whole prison: they
+ * have keys). One drawn off its round (lured) heads back to it; one lured this turn (`justLured`)
+ * stays put.
+ */
+export function walkRounds(
+  party: readonly PartyMember[], whole: HuntLocation, turn?: number, justLured: ReadonlySet<string> = new Set(),
+): { party: PartyMember[]; steps: PatrolStep[] } {
+  const patrols = whole.prison?.patrols ?? [];
+  const steps: PatrolStep[] = [];
+  const moved = party.map(a => {
+    const patrol = patrols.find(p => p.name === a.name);
+    if (!patrol || !stillInHunt(a)) return a;
+    // It waits at each stop of its round until it's due to move on; between stops (or lured off its
+    // round) it keeps walking
+    if (turn !== undefined && patrol.route.includes(a.location) && !onTheMove(patrol, turn)) return a;
+    // Lured to the mimic: it stays the turn it came (so there's a chance to strike), then treats the
+    // mimic's room like a stop, heading back to its round the next time it's due to move
+    if (a.isAttracted && (justLured.has(a.id) || (turn !== undefined && !onTheMove(patrol, turn)))) return a;
+    const len = patrol.route.length;
+    let step = (a.patrolStep ?? 0) % len;
+    // Already standing at its next stop (a round of one room, or lured there): aim for the one after
+    if (patrol.route[step] === a.location && len > 1) step = (step + 1) % len;
+    const target = patrol.route[step] as RoomName;
+    const options = getAdjacentRooms(whole, a.location);
+    const to = a.location === target || options.length === 0 ? a.location
+      : options.reduce((best, r) => getRoomDistance(whole, r, target) < getRoomDistance(whole, best, target) ? r : best);
+    const patrolStep = to === target ? (step + 1) % len : step;
+    const next = { ...a, location: to, isAttracted: false, patrolStep };
+    if (to !== a.location) steps.push({ member: next, from: a.location, to });
+    return next;
+  });
+  return { party: moved, steps };
+}
+
+/** The prison moves a prisoner this turn: every `transferEvery` turns. */
+export function transferDue(location: Pick<HuntLocation, "prison">, turn: number): boolean {
+  return !!location.prison && turn > 0 && turn % location.prison.transferEvery === 0;
+}
+
+/**
+ * The guards move a prisoner to another cell: only between cells whose keys they still hold (both
+ * locked), and if the other cell has a prisoner in it, the two swap. Null if there's nothing to do.
+ */
+export function pickTransfer(
+  location: HuntLocation, party: readonly PartyMember[], random: () => number = Math.random,
+): { moves: { member: PartyMember; from: RoomName; to: RoomName }[] } | null {
+  const locked = lockedCells(location, party);
+  if (locked.length < 2) return null;
+  const inCells = party.filter(a => stillInHunt(a) && a.stationary && locked.includes(a.location));
+  if (inCells.length === 0) return null;
+  const prisoner = inCells[Math.floor(random() * inCells.length)];
+  const others = locked.filter(c => c !== prisoner.location);
+  const to = others[Math.floor(random() * others.length)];
+  const there = inCells.find(a => a.location === to);
+  return {
+    moves: [
+      { member: prisoner, from: prisoner.location, to },
+      ...(there ? [{ member: there, from: to, to: prisoner.location }] : []),
+    ],
+  };
+}
+
+// ============================================================
+// THE BURNING GULL
+// The Salted Gull on fire (see `fire` on the location). It starts in one room and spreads to a
+// room next to the flames every 2 or 3 turns, whichever way it likes. Everyone is too busy with
+// it to be lured: anyone in the mimic's room can be struck, and nobody watches. A Lure that works
+// gets the mimic carried out as a valuable (see Turn.blaze, and lure in ./turns). The burning
+// rooms are the fire's front until it has moved on past them; then they're gutted, and anything
+// left in them is gone (see guttedRooms).
+// ============================================================
+
+export const FIRE = {
+  /** Turns between one spread and the next (each time, one of these at random). */
+  spreadEvery: [2, 3],
+  /** The chance someone just runs for it from the start, instead of fighting the fire. */
+  runChance: 0.1,
+  /**
+   * The chance each turn that someone in a burning room, or next to one, is overcome by the smoke.
+   * The same for everyone: those fighting it are more exposed only by staying next to it, turn after turn.
+   */
+  faintChance: 0.15,
+  /** The chance each turn that someone running for it (or dragging someone) loses their way in the smoke and gets nowhere. */
+  stumbleChance: 0.5,
+  /** …or for a rescuer, who came in from the street and knows the way back out. */
+  rescuerStumbleChance: 0.25,
+  /** Rescuers from the street: the first on turn `first`, then one every `every` turns (at random), at most `max` in a hunt. */
+  rescuers: { first: 3, every: [3, 4], max: 5 },
+  /** The chance a rescuer heads straight for someone who has fainted (if anyone has), rather than joining the fight. */
+  beelineChance: 0.65,
+  /** Caught by the flames as their room catches fire (awake: they see it coming, and most get clear; fainted). */
+  catchChance: 0.15,
+  faintedCatchChance: 0.6,
+  /** Caught by the flames each turn they're still in a burning room after that (conscious, fainted). */
+  burnChance: 0.1,
+  faintedBurnChance: 0.3,
+  /** The chance someone running for it stops to drag a fainted companion in the same room. */
+  dragChance: 0.5,
+} as const;
+
+/** Materials that burn: wood, cloth, paper and down. A mimic wearing any of them is burned in a room on fire. */
+export const FLAMMABLE_MATERIALS: ReadonlySet<Material> = new Set<Material>([
+  "Oak", "Pine", "Walnut", "Birch", "Cotton", "Wool", "Burlap", "Linen", "Mahogany", "Silk", "Velvet", "Satin",
+  "Ebonwood", "Ironwood", "Bloodoak", "Feywood", "Shadowwood", "Spellweave Silk", "Gravecloth", "Thimblewood",
+  "Titan Oak", "Beanstalk Timber", "Cloud Fleece", "Golden Goose Down",
+]);
+
+/** The flammable materials the mimic is wearing (none: the fire can't hurt it). */
+export function flammableMaterials(appearance: { primaryMaterials?: readonly Material[]; secondaryMaterials?: readonly Material[] } | null | undefined): Material[] {
+  const worn = [...(appearance?.primaryMaterials ?? []), ...(appearance?.secondaryMaterials ?? [])];
+  return [...new Set(worn.filter(m => FLAMMABLE_MATERIALS.has(m)))];
+}
+
+/**
+ * The rooms the fire has gutted: it has moved on past them. Every room next to one is burning, and
+ * at least one of them caught after it did (`burning` is in the order the rooms caught). So a dead
+ * end, where the fire has nowhere further to go, burns on (and keeps whoever it caught) until the
+ * roof comes down.
+ */
+export function guttedRooms(location: HuntLocation, burning: readonly RoomName[]): RoomName[] {
+  return burning.filter((r, i) => {
+    const next = getAdjacentRooms(location, r);
+    return next.every(n => burning.includes(n)) && next.some(n => burning.indexOf(n) > i);
+  });
+}
+
+/** The rooms on fire that the fire hasn't moved past yet: where the flames are now (anyone caught there can still be eaten). */
+export function fireFront(location: HuntLocation, burning: readonly RoomName[]): RoomName[] {
+  const gutted = guttedRooms(location, burning);
+  return burning.filter(r => !gutted.includes(r));
+}
+
+/** The turn the fire next spreads, after spreading (or starting) on `turn`. */
+export function nextSpreadTurn(turn: number, random: () => number = Math.random): number {
+  const [low, high] = FIRE.spreadEvery;
+  return turn + low + Math.floor(random() * (high - low + 1));
+}
+
+/** Where the fire spreads next: any room not yet burning next to one that is (null once it's everywhere). */
+export function spreadTarget(location: HuntLocation, burning: readonly RoomName[], random: () => number = Math.random): RoomName | null {
+  const options = [...new Set(burning.flatMap(r => getAdjacentRooms(location, r)))].filter(r => !burning.includes(r));
+  return options.length > 0 ? options[Math.floor(random() * options.length)] : null;
+}
+
+/** The way out nearest a room (one of the location's exits). */
+export function nearestExit(location: HuntLocation, room: RoomName): RoomName | null {
+  const exits = (location.fire?.exits ?? []) as RoomName[];
+  if (exits.length === 0) return null;
+  return exits.reduce((best, e) => getRoomDistance(location, room, e) < getRoomDistance(location, room, best) ? e : best);
+}
+
+/** Everyone's first reaction to the fire: most grab a blanket or a bucket and go to fight it; a few just run. */
+export function reactToFire(party: readonly PartyMember[], random: () => number = Math.random): PartyMember[] {
+  return party.map(a => ({ ...a, fire: random() < FIRE.runChance ? "fleeing" as const : "fighting" as const }));
+}
+
+/** Whether a room is on fire, or next to one that is. */
+export function nearFire(location: HuntLocation, burning: readonly RoomName[], room: RoomName): boolean {
+  return burning.includes(room) || getAdjacentRooms(location, room).some(r => burning.includes(r));
+}
+
+/** How many rooms from `from` to the nearest way out without going through a burning room (Infinity if the fire has cut it off). */
+export function clearWayOut(location: HuntLocation, burning: readonly RoomName[], from: RoomName): number {
+  const exits = (location.fire?.exits ?? []) as readonly RoomName[];
+  if (burning.includes(from)) return Infinity;
+  const seen = new Set<RoomName>([from]);
+  let frontier: RoomName[] = [from];
+  for (let steps = 0; frontier.length > 0; steps++) {
+    if (frontier.some(r => exits.includes(r))) return steps;
+    frontier = frontier.flatMap(r => getAdjacentRooms(location, r)).filter(r => !burning.includes(r) && !seen.has(r) && seen.add(r));
+  }
+  return Infinity;
+}
+
+/**
+ * Where someone fighting the fire goes this turn: nowhere, from a room next to the flames; a room
+ * back, if the fire has reached theirs: one that still has a clear way out (the nearest one to it).
+ * Null if there's no such room: they'd only be trapped (a dead end, the bedrooms), so they run.
+ * And a room closer, if they aren't up against the fire yet.
+ */
+export function fighterStep(location: HuntLocation, burning: readonly RoomName[], room: RoomName): RoomName | null {
+  if (burning.includes(room)) {
+    const back = getAdjacentRooms(location, room).filter(r => clearWayOut(location, burning, r) < Infinity);
+    if (back.length === 0) return null;
+    return back.reduce((best, r) => clearWayOut(location, burning, r) < clearWayOut(location, burning, best) ? r : best);
+  }
+  if (nearFire(location, burning, room)) return room;
+  const nearest = burning.reduce((best, r) => getRoomDistance(location, room, r) < getRoomDistance(location, room, best) ? r : best);
+  const options = getAdjacentRooms(location, room);
+  return options.reduce((best, r) => getRoomDistance(location, r, nearest) < getRoomDistance(location, best, nearest) ? r : best, room);
+}
+
+/** The turn the next rescuer comes in from the street. */
+export function nextRescuerTurn(turn: number, random: () => number = Math.random): number {
+  const [low, high] = FIRE.rescuers.every;
+  return turn + low + Math.floor(random() * (high - low + 1));
+}
+
+/** A rescuer, come in from the street through `exit`: one of the Gull's rescuers, at random. */
+export function rescuerArrives(exit: RoomName, index: number, random: () => number = Math.random): PartyMember | null {
+  const pool = ADVENTURER_TEMPLATES.filter(t => t.rescuer);
+  if (pool.length === 0) return null;
+  return asMember(pool[Math.floor(random() * pool.length)], `rescuer_${index}`, exit);
+}
+
+/** What the fighters are beating at the flames with (for the log). */
+export const FIREFIGHTING_TOOLS = [
+  "wet blankets", "a soaked tablecloth", "buckets from the rain barrel", "sacks soaked in ale", "their coats", "a bucket of slops", "a mop and a lot of shouting",
+] as const;

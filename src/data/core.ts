@@ -213,10 +213,14 @@ export interface RareLocationState {
   huntsLeft: number;
 }
 
-/** Whether the mimic's tier and mass meet a location's requirements (ignores rarity). */
-export function meetsLocationRequirements(location: HuntLocation, tier: Tier, mass: number): boolean {
+/**
+ * Whether the mimic's tier and mass meet a location's requirements (ignores rarity). `sizeTier` is
+ * the tier it counts as for its size (see effectiveTier): a place's maxTier goes by that, so a
+ * mimic shrunk by Thimblewood still fits where the next tier down does. Its minTier goes by the real tier.
+ */
+export function meetsLocationRequirements(location: HuntLocation, tier: Tier, mass: number, sizeTier: Tier = tier): boolean {
   if (TIER_ORDER.indexOf(tier) < TIER_ORDER.indexOf(location.minTier)) return false;
-  if (location.maxTier && TIER_ORDER.indexOf(tier) > TIER_ORDER.indexOf(location.maxTier)) return false;
+  if (location.maxTier && TIER_ORDER.indexOf(sizeTier) > TIER_ORDER.indexOf(location.maxTier)) return false;
   if (location.minMass && mass < location.minMass) return false;
   return true;
 }
@@ -224,7 +228,7 @@ export function meetsLocationRequirements(location: HuntLocation, tier: Tier, ma
 /** Whether a location appears on the hunting-ground screen right now. Seasonal ones are open to every tier, in season. */
 export function isLocationAvailable(
   location: HuntLocation, tier: Tier, mass: number, rareLocation: RareLocationState | null | undefined,
-  date: Date = today(),
+  date: Date = today(), sizeTier: Tier = tier,
 ): boolean {
   if (location.holiday) return isInSeason(location.holiday, date);
   // A branch tier's own ground opens by the mimic's progress, not its size (see branchLocationOpen)
@@ -232,7 +236,7 @@ export function isLocationAvailable(
   // Only reachable by being bought at the Feywild Market and carried off there
   if (location.carriedFrom) return false;
   if (location.rare && rareLocation?.id !== location.id) return false;
-  return meetsLocationRequirements(location, tier, mass);
+  return meetsLocationRequirements(location, tier, mass, sizeTier);
 }
 
 /**
@@ -242,7 +246,7 @@ export function isLocationAvailable(
  */
 export function advanceRareLocation(
   current: RareLocationState | null | undefined, huntedAt: LocationId, tier: Tier, mass: number,
-  random: () => number = Math.random,
+  random: () => number = Math.random, sizeTier: Tier = tier,
 ): { state: RareLocationState | null; opened: HuntLocation | null } {
   if (current) {
     const huntsLeft = current.huntsLeft - 1;
@@ -250,7 +254,8 @@ export function advanceRareLocation(
     return { state, opened: null };
   }
   if (random() >= RARE_LOCATION_CHANCE) return { state: null, opened: null };
-  const candidates = LOCATIONS.filter(l => l.rare && meetsLocationRequirements(l, tier, mass));
+  // A location opened by a lead (see `lead`) never comes up at random
+  const candidates = LOCATIONS.filter(l => l.rare && !l.lead && meetsLocationRequirements(l, tier, mass, sizeTier));
   if (candidates.length === 0) return { state: null, opened: null };
   const opened = candidates[Math.floor(random() * candidates.length)];
   return { state: { id: opened.id, huntsLeft: RARE_LOCATION_HUNTS }, opened };

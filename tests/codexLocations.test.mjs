@@ -18,14 +18,14 @@ export default async function ({ gameData: m, ok }) {
   const know = (id, ...cs) => m.locationKnowledge(byId(id), cs);
 
   ok(know('manor') === 'known', 'with no mimics at all, the common grounds are still known');
-  ok(know('hidden_grove') === 'unknown', 'with no mimics, advanced grounds are ???');
-  ok(know('hidden_grove', mimic('Minor', 3)) === 'unknown', 'too small for an advanced ground: ???');
-  ok(know('hidden_grove', mimic('Grand', 20)) === 'known', 'big enough for it: known, but unmapped');
+  ok(know('country_road') === 'unknown', 'with no mimics, advanced grounds are ???');
+  ok(know('country_road', mimic('Minor', 3)) === 'unknown', 'too small for an advanced ground: ???');
+  ok(know('country_road', mimic('Grand', 20)) === 'known', 'big enough for it: known, but unmapped');
   ok(know('giants_castle', mimic('Apex', 27)) === 'unknown' && know('giants_castle', mimic('Apex', 28)) === 'known', 'the Giant\'s Castle needs its mass');
   ok(know('sinking_ship', mimic('Apex', 99)) === 'unknown', 'a rare ground stays ??? however big you are');
   ok(know('sinking_ship', mimic('Lesser', 5, { sinking_ship: 1 })) === 'visited', 'hunting there once maps a rare ground');
   ok(know('manor', mimic('Minor', 3, { manor: 2 })) === 'visited', 'hunting in a common ground maps it');
-  ok(know('hidden_grove', mimic('Minor', 3), mimic('Grand', 20)) === 'known', 'pooled over mimics, the best one counts');
+  ok(know('country_road', mimic('Minor', 3), mimic('Grand', 20)) === 'known', 'pooled over mimics, the best one counts');
   ok(m.locationHunts(byId('manor'), [mimic('Minor', 3, { manor: 2 }), mimic('Minor', 3, { manor: 3 })]) === 5, 'hunt counts add up over mimics');
   ok(know('manor', { tier: 'Minor', mass: 3 }) === 'known', 'an old save with no hunt counts still works');
 }

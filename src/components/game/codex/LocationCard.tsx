@@ -75,6 +75,12 @@ export default function LocationCard({ location: loc, knowledge, hunts }: Locati
               {visited && loc.market && (
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Buyers:</span> <span className="text-foreground text-right">Everyone but the tiny folk buys rather than gets eaten. Lure one in unseen ({loc.market.allure} allure here), and they take you home. Closes at dawn, after {loc.market.closesAt} turns</span></div>
               )}
+              {visited && loc.lead && (
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Getting there:</span> <span className="text-foreground text-right">{loc.lead.codex}</span></div>
+              )}
+              {visited && loc.prison && (
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Locked cells:</span> <span className="text-foreground text-right">Each guard carries the key to one cell: {Object.entries(loc.prison.keys).map(([cell, guard]) => `the ${guard}, the ${cell}`).join("; ")}. Eat the guard, and the cell opens to you</span></div>
+              )}
               {visited && loc.carriedFrom && (
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground shrink-0">Getting there:</span> <span className="text-foreground text-right">Only by being bought at the Feywild Market, and carried off</span></div>
               )}

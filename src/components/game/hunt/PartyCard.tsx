@@ -41,7 +41,7 @@ export default function PartyCard({ onToggle }: { onToggle: () => void }) {
   );
 }
 
-function MapView({ location, mimicRoom, lureRange, activeAdventurers, creatures, rivals, party, starFragment, fireworksRoom, activeForm, minions }: ViewProps) {
+function MapView({ location, mimicRoom, lureRange, activeAdventurers, creatures, rivals, party, starFragment, fireworksRoom, activeForm, minions, burning }: ViewProps) {
   return (
     <CardContent className="px-4 pb-4">
       <RoomMap
@@ -59,6 +59,7 @@ function MapView({ location, mimicRoom, lureRange, activeAdventurers, creatures,
           ...minions.filter(x => !x.destroyed).map(x => ({ room: x.room, icon: "🫥", title: `Your minion, waiting (${x.meals} eaten so far)` })),
         ]}
         formName={activeForm?.name}
+        burning={burning}
       />
     </CardContent>
   );

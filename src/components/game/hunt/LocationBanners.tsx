@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  ACTION_LIMIT, ACTION_WARNING, RIVAL_STATS, answersDoor, caravanStatus, caravanTimetable, distractedRooms, fireworksRummage, housesAway, plural, stillInHunt, turnsUntil, wallsToBreach,
+  ACTION_LIMIT, ACTION_WARNING, RIVAL_STATS, answersDoor, caravanStatus, caravanTimetable, distractedRooms, fireworksRummage, flammableMaterials, housesAway, plural, stillInHunt, turnsUntil, wallsToBreach,
   type HuntLocation, type RoomName,
 } from "@/data/gameData";
 import { Card, CardContent } from "@/components/ui/card";
@@ -51,6 +51,7 @@ export default function LocationBanners() {
       {live && location.tarPits && props.party.some(a => a.tarStuck !== undefined && stillInHunt(a)) && <TarBanner {...props} />}
       {live && location.caravan && <CaravanBanner {...props} />}
       {live && location.market && <MarketBanner {...props} />}
+      {live && location.fire && <FireBanner {...props} />}
       {live && location.library && (
         <Banner tone="border-indigo-300/30 bg-indigo-300/5 text-indigo-200/90" title="📚 The rooms never stay put">
           <Note>Without warning, the library rearranges itself. Somewhere in it is the Warlock's study: watch the map.</Note>
@@ -266,6 +267,26 @@ function TarBanner({ location, party, mimicRoom }: BannerProps) {
       <Note>
         {stuck.map(a => `${a.name} (${turns(pits.sinkTurns - (a.tarStuck ?? 0))} until they sink)`).join(", ")}.{" "}
         {mimicRoom === pits.room ? "They can't get away: Strike while they're still there." : "They can't move. Get there before the tar takes them."}
+      </Note>
+    </Banner>
+  );
+}
+
+// The Burning Gull: how far the fire has gotten, what it means, and whether the mimic will burn in it
+function FireBanner({ location, burning, burns, character }: BannerProps) {
+  const total = location.rooms.length;
+  const flammable = flammableMaterials(character.currentAppearance);
+  return (
+    <Banner tone="border-orange-500/40 bg-orange-500/10 text-orange-300" title={`🔥 ${burning.length} of ${total} rooms burning`}>
+      <div className="h-1 mt-1.5 bg-muted rounded-full overflow-hidden">
+        <div className="h-full bg-orange-500/70 transition-all duration-500" style={{ width: `${(burning.length / total) * 100}%` }} />
+      </div>
+      <Note>
+        Everyone's busy with the fire: Strike anyone in your room. The fallen can be eaten until the fire moves past them.
+        Rescuers keep coming in from the street. Lure someone, and they might carry you out.{" "}
+        {flammable.length > 0
+          ? `Your ${flammable.join(" and ")} will burn in the flames${burns ? ` (burned ${burns} ${burns === 1 ? "time" : "times"}: −${burns} Patience)` : ""}.`
+          : "Nothing you're made of will burn."}
       </Note>
     </Banner>
   );

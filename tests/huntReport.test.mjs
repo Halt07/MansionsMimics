@@ -172,4 +172,27 @@ export default async function ({ gameData: m, ok, log }) {
   const routed = m.buildHuntReport({ ...court, ending: 'discovered', party: Array.from({ length: 20 }, (_, i) => member(`Crusader ${i}`, { isConsumed: i < 10 })), peakSuspicion: 10 });
   ok(routed.fields.find((f) => f.label === 'Fallen').value.startsWith('A regiment') && routed.fields.find((f) => f.label === 'Victorious').value === 'A regiment', 'a whole siege\'s worth: counted in regiments');
   ok(tellings[0].seal === '👑' && tellings[0].signoff === 'By order of the Crown' && !lost.seal, 'a notice by order of the Crown is sealed with a crown (the rest keep the Guild\'s G)');
+  // The Burning Gull: Lonmouth tells it, every page of it charred
+  const gull = { ...base, locationId: 'burning_gull', locationName: 'The Burning Gull', formName: 'Dining Table', tier: 'Standard', lastRoom: 'Snug' };
+  const gullParty = [member('Barmaid', { isConsumed: true }), member('Fishwife', { isRoasted: true, isBurned: true }), member('Dockhand', { fled: true }), member('Night Watchman', { fled: true })];
+  const gullFound = m.buildHuntReport({ ...gull, ending: 'discovered', party: gullParty });
+  log(text(gullFound));
+  ok(gullFound.kind === 'incident' && gullFound.heading.includes('Harbor Watch') && gullFound.charred && !gullFound.aflame && gullFound.seal === '⚓',
+    'found out at the Gull: the Harbor Watch\'s fire report, charred, under the Watch\'s anchor');
+  ok(text(gullFound).includes('Lost to the fire: One: the Fishwife') && text(gullFound).includes('Not found at all: One: the Barmaid') && text(gullFound).includes('the Dockhand'),
+    '…telling apart the burned, the never found, and who got out');
+  const song = m.buildHuntReport({ ...gull, ending: 'cleared', party: gullParty, fire: 'burnedDown', biggestMeal: { name: 'Barmaid', ap: 4 } });
+  log(text(song));
+  ok(song.kind === 'verse' && song.title === 'A Hot Time at the Gull' && song.charred && song.body[0].includes('winked and said') && song.body.some((b) => b.includes('hot time at the tavern tonight')),
+    'cleared with survivors: a song on the docks, to the old tune about the lantern');
+  ok(song.body.some((b) => b.includes('the Barmaid was nowhere in the ashes')) && song.body.some((b) => b.includes('roof came down at midnight')), '…with the fire\'s toll and how it ended');
+  const carried = m.buildHuntReport({ ...gull, ending: 'cleared', party: gullParty, fire: 'carriedOut' });
+  ok(carried.body.some((b) => b.includes('hauled a dining table out')), 'carried out: the song says so');
+  const allLost = m.buildHuntReport({ ...gull, ending: 'cleared', party: gullParty.map((a) => ({ ...a, fled: false, isConsumed: true })) });
+  ok(allLost.kind === 'missing' && allLost.title === 'Lost in the Gull Fire' && allLost.charred, 'nobody got out: the Fire Warden\'s list of the lost');
+  const salvage = m.buildHuntReport({ ...gull, ending: 'burnedUp', party: gullParty });
+  log(text(salvage));
+  ok(salvage.title === 'Found in the Ashes' && salvage.charred && salvage.aflame && salvage.stamp === 'Unclaimed', 'burned up: a salvage notice, still alight');
+  ok(m.buildHuntReport({ ...gull, ending: 'abandoned', party: gullParty }).charred, 'even the gossip smells of smoke');
 }
+

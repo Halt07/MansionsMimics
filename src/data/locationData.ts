@@ -151,6 +151,37 @@ interface LocationDef {
    * never on the hunting grounds, never drawn as a rare location, and in the Codex only once found.
    */
   readonly carriedFrom?: string;
+  /**
+   * A rare location opened by a lead, never by the random draw: something that happens in a hunt at
+   * `from` opens it in the rare slot (replacing whatever rare location was open), for the usual
+   * RARE_LOCATION_HUNTS. `line` is told when it opens; `codex` says how, once it's been visited.
+   * `on` is what does it there: being found out (the Prison of the Damned, from the Border
+   * Guardhouse: see Turn.discovered), or a Strike that misses in `room` (the Burning Gull, from The
+   * Salted Gull at Lonmouth: see Turn.missedStrike).
+   */
+  readonly lead?: {
+    readonly from: string; readonly on: "foundOut" | "missedStrike"; readonly room?: string;
+    readonly line: string; readonly codex: string;
+  };
+  /**
+   * The Burning Gull: the place is on fire. It starts in `start` and spreads to a room next to the
+   * flames every 2 or 3 turns (see FIRE in ./events); people get out through the `exits`. See
+   * Turn.blaze for what the fire does each turn.
+   */
+  readonly fire?: { readonly start: string; readonly exits: readonly string[] };
+  /**
+   * The Prison of the Damned: its cells are locked, and each guard carries the key to one (`keys`:
+   * cell → the guard's name). Eat the guard and its cell is open to the mimic for the rest of the
+   * hunt; until then nobody gets in or out (see prisonView). Each guard on `patrols` walks its
+   * `route` (a loop, never into a cell), one room every `every` turns (on the turns where
+   * (turn + offset) is a multiple of it, so they don't all move together), and every `transferEvery` turns the
+   * guards move a prisoner between two cells they still hold the keys to. See Turn.prisonRounds.
+   */
+  readonly prison?: {
+    readonly keys: Readonly<Record<string, string>>;
+    readonly patrols: readonly { readonly name: string; readonly route: readonly string[]; readonly every: number; readonly offset: number }[];
+    readonly transferEvery: number;
+  };
   /** Actions without a meal before the party gets bored and leaves, if not the usual ACTION_LIMIT. */
   readonly actionLimit?: number;
   /**
@@ -444,6 +475,7 @@ const LOCATION_DATA = [
   },
 
   // ── Greater+: a school of magic ──
+
   {
     id: "old_academy", name: "The Old Academy", minTier: "Greater",
     description: "A rambling old school of magic around a cloistered courtyard, half library and half laboratory, where the scholars never look up from their books.",
@@ -473,32 +505,32 @@ const LOCATION_DATA = [
       { id: "stray_familiar", name: "Stray Familiar", ap: 2, discipline: 2, description: "Somebody's familiar, between somebodies." },
     ],
   },
-
-  // ── Grand+ outdoor / wilderness locations ──
   {
-    id: "hidden_grove", name: "Hidden Grove", minTier: "Grand",
-    description: "A sacred clearing deep in old-growth forest, known to druids and the lost.",
-    flavorText: "The trees here grow too straight. The silence is wrong. Something vast has been waiting for a very long time.",
-    rooms: ["Grove Clearing", "Ancient Altar", "Forest Path", "Streamside Bank", "Old Well", "Collapsed Shrine"],
+    id: "ruined_mill", name: "Ruined Watermill", minTier: "Greater",
+    description: "An abandoned mill on a forgotten river bend, frequented by smugglers and wanderers.",
+    flavorText: "The wheel still turns. Nobody remembers why. The grindstone is never warm.",
+    rooms: ["Mill House", "Millpond Bank", "Grain Storage", "River Crossing", "Smuggler's Cellar", "Overgrown Track"],
     roomGraph: {
-      "Grove Clearing":   ["Ancient Altar", "Forest Path", "Streamside Bank"],
-      "Ancient Altar":    ["Grove Clearing", "Collapsed Shrine"],
-      "Forest Path":      ["Grove Clearing", "Old Well"],
-      "Streamside Bank":  ["Grove Clearing", "Old Well"],
-      "Old Well":         ["Forest Path", "Streamside Bank"],
-      "Collapsed Shrine": ["Ancient Altar"],
+      "Mill House":       ["Millpond Bank", "Grain Storage", "Overgrown Track"],
+      "Millpond Bank":    ["Mill House", "River Crossing"],
+      "Grain Storage":    ["Mill House", "Smuggler's Cellar"],
+      "River Crossing":   ["Millpond Bank"],
+      "Smuggler's Cellar":["Grain Storage"],
+      "Overgrown Track":  ["Mill House"],
     },
     partySize: [3, 5], suspicionGrowthRate: 1,
-    advantageTags: ["Structural", "Religious", "Rural"],
-    imageHint: "dark magical forest grove with ancient stone altar",
+    advantageTags: ["Storage", "Rural", "Structural"],
+    imageHint: "dark ruined watermill by a misty river at night",
     locationCreatures: [
-      { id: "wood_sprite", name: "Wood Sprite", ap: 2, discipline: 2, description: "A nimble fairy-like creature of living bark and leaf, darting between the roots." },
-      { id: "fox", name: "Forest Fox", ap: 1, discipline: 2, description: "Curious and fast." },
-      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Watching from the branches above." },
-      { id: "feral_boar", name: "Feral Boar", ap: 3, discipline: 2, description: "Ill-tempered and territorial." },
-      { id: "will_o_wisp", name: "Will-o'-Wisp", ap: 2, discipline: 1, description: "A drifting light, leading the unwary astray." },
+      { id: "rat", name: "Rat", ap: 1, discipline: 1, description: "A mill rat, fat on old grain." },
+      { id: "otter", name: "River Otter", ap: 2, discipline: 2, description: "Slipped in from the millpond." },
+      { id: "frog", name: "Giant Frog", ap: 2, discipline: 1, description: "An enormous frog from the boggy millpond bank." },
+      { id: "water_sprite", name: "Water Sprite", ap: 2, discipline: 2, description: "A small river spirit, displaced by the mill's ruin." },
+      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Roosting in the rotted mill beams." },
     ],
   },
+
+  // ── Grand+ outdoor / wilderness locations ──
   {
     id: "country_road", name: "Country Road & Waystation", minTier: "Grand",
     description: "A lonely stretch of road with a crumbling waystation and a well-worn crossing.",
@@ -547,32 +579,8 @@ const LOCATION_DATA = [
     ],
   },
   {
-    id: "ruined_mill", name: "Ruined Watermill", minTier: "Grand",
-    description: "An abandoned mill on a forgotten river bend, frequented by smugglers and wanderers.",
-    flavorText: "The wheel still turns. Nobody remembers why. The grindstone is never warm.",
-    rooms: ["Mill House", "Millpond Bank", "Grain Storage", "River Crossing", "Smuggler's Cellar", "Overgrown Track"],
-    roomGraph: {
-      "Mill House":       ["Millpond Bank", "Grain Storage", "Overgrown Track"],
-      "Millpond Bank":    ["Mill House", "River Crossing"],
-      "Grain Storage":    ["Mill House", "Smuggler's Cellar"],
-      "River Crossing":   ["Millpond Bank"],
-      "Smuggler's Cellar":["Grain Storage"],
-      "Overgrown Track":  ["Mill House"],
-    },
-    partySize: [3, 5], suspicionGrowthRate: 1,
-    advantageTags: ["Storage", "Rural", "Structural"],
-    imageHint: "dark ruined watermill by a misty river at night",
-    locationCreatures: [
-      { id: "rat", name: "Rat", ap: 1, discipline: 1, description: "A mill rat, fat on old grain." },
-      { id: "otter", name: "River Otter", ap: 2, discipline: 2, description: "Slipped in from the millpond." },
-      { id: "frog", name: "Giant Frog", ap: 2, discipline: 1, description: "An enormous frog from the boggy millpond bank." },
-      { id: "water_sprite", name: "Water Sprite", ap: 2, discipline: 2, description: "A small river spirit, displaced by the mill's ruin." },
-      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Roosting in the rotted mill beams." },
-    ],
-  },
-  // ── Mass-gated Apex locations ──
-  {
-    id: "border_guardhouse", name: "Border Guardhouse", minTier: "Apex", minMass: 33,
+    // Grand and up: its rooms want room-sized forms (a vault, a carriage, a bed, a stretch of wall)
+    id: "border_guardhouse", name: "Border Guardhouse", minTier: "Grand",
     description: "A squat stone gatehouse on a lonely mountain pass, where soldiers check every traveler's papers.",
     flavorText: "Everyone passes through. Everyone is checked. The gate has never once failed to open — until now.",
     rooms: ["Gate Arch", "Guard Room", "Barracks", "Watch Tower", "Storeroom", "Stable Yard"],
@@ -592,6 +600,31 @@ const LOCATION_DATA = [
       { id: "rat", name: "Rat", ap: 1, discipline: 1, description: "Scrounging through the storeroom." },
       { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Perched on the battlement." },
       { id: "horse", name: "Warhorse", ap: 3, discipline: 2, description: "A soldier's mount, nervous and powerful." },
+    ],
+  },
+  // ── Mass-gated Apex locations ──
+  {
+    id: "hidden_grove", name: "Hidden Grove", minTier: "Apex", minMass: 33,
+    description: "A sacred clearing deep in old-growth forest, known to druids and the lost.",
+    flavorText: "The trees here grow too straight. The silence is wrong. Something vast has been waiting for a very long time.",
+    rooms: ["Grove Clearing", "Ancient Altar", "Forest Path", "Streamside Bank", "Old Well", "Collapsed Shrine"],
+    roomGraph: {
+      "Grove Clearing":   ["Ancient Altar", "Forest Path", "Streamside Bank"],
+      "Ancient Altar":    ["Grove Clearing", "Collapsed Shrine"],
+      "Forest Path":      ["Grove Clearing", "Old Well"],
+      "Streamside Bank":  ["Grove Clearing", "Old Well"],
+      "Old Well":         ["Forest Path", "Streamside Bank"],
+      "Collapsed Shrine": ["Ancient Altar"],
+    },
+    partySize: [3, 5], suspicionGrowthRate: 1,
+    advantageTags: ["Structural", "Religious", "Rural"],
+    imageHint: "dark magical forest grove with ancient stone altar",
+    locationCreatures: [
+      { id: "wood_sprite", name: "Wood Sprite", ap: 2, discipline: 2, description: "A nimble fairy-like creature of living bark and leaf, darting between the roots." },
+      { id: "fox", name: "Forest Fox", ap: 1, discipline: 2, description: "Curious and fast." },
+      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Watching from the branches above." },
+      { id: "feral_boar", name: "Feral Boar", ap: 3, discipline: 2, description: "Ill-tempered and territorial." },
+      { id: "will_o_wisp", name: "Will-o'-Wisp", ap: 2, discipline: 1, description: "A drifting light, leading the unwary astray." },
     ],
   },
   {
@@ -916,6 +949,89 @@ const LOCATION_DATA = [
       { id: "ink_imp", name: "Ink Imp", ap: 2, discipline: 2, description: "Crawled out of a spilled inkwell and never went back." },
       { id: "paper_moth", name: "Paper Moth", ap: 1, discipline: 1, description: "Folded from a page of a spellbook. Still a little magical." },
     ],
+  },
+  {
+    // Opened only by a lead: found out at the Border Guardhouse, the mimic hears where they'd have put it
+    id: "prison_of_the_damned", name: "The Prison of the Damned", minTier: "Grand", maxTier: "Apex",
+    description: "A fortress gaol in the mountains past the border, where the realm locks away the criminals and monsters it can't kill. Every cell has a door, and every door has a lock.",
+    flavorText: "Keys turn. Doors slam. Somewhere below, something enormous rattles its chains. Everyone here is waiting for something.",
+    rooms: ["Condemned Cell", "Guardroom", "Debtors' Cell", "West Block", "Yard", "East Block", "Beast Pit", "Warden's Office", "Oubliette"],
+    roomGraph: {
+      "Guardroom":       ["Yard", "West Block", "East Block"],
+      "Yard":            ["Guardroom", "West Block", "East Block", "Warden's Office"],
+      "Warden's Office": ["Yard", "West Block", "East Block"],
+      "West Block":      ["Yard", "Guardroom", "Warden's Office", "Condemned Cell", "Beast Pit"],
+      "East Block":      ["Yard", "Guardroom", "Warden's Office", "Debtors' Cell", "Oubliette"],
+      "Condemned Cell":  ["West Block"],
+      "Beast Pit":       ["West Block"],
+      "Debtors' Cell":   ["East Block"],
+      "Oubliette":       ["East Block"],
+    },
+    partySize: [7, 8], suspicionGrowthRate: 2,
+    advantageTags: ["Structural", "Defensive", "Storage"],
+    imageHint: "a grim mountain prison at night, torchlit cell blocks around a stone yard, iron-barred doors",
+    rare: true,
+    lead: {
+      from: "border_guardhouse", on: "foundOut",
+      line: "⛓️ As you flee, a guard shouts after you: \"There's a cell in the Prison of the Damned with your name on it!\" Now you know where it is.",
+      codex: "Be found out at the Border Guardhouse. The guards will tell you where they'd have put you",
+    },
+    exclusiveRoster: true,
+    alwaysIncludes: ["Jailer", "Turnkey", "Beastkeeper", "Prison Warden"],
+    prison: {
+      // One key to each cell, and each guard carries one
+      keys: { "Condemned Cell": "Jailer", "Debtors' Cell": "Turnkey", "Beast Pit": "Beastkeeper", "Oubliette": "Prison Warden" },
+      // Each round is a loop of rooms, one a turn, along the corridors (a guard looks through the
+      // bars, never goes in)
+      patrols: [
+        { name: "Jailer", route: ["Guardroom", "West Block"], every: 2, offset: 0 },
+        { name: "Turnkey", route: ["Guardroom", "East Block"], every: 2, offset: 1 },
+        { name: "Beastkeeper", route: ["West Block", "Warden's Office", "East Block", "Warden's Office"], every: 3, offset: 2 },
+        { name: "Prison Warden", route: ["Warden's Office", "West Block", "Guardroom", "East Block", "Yard"], every: 3, offset: 1 },
+      ],
+      transferEvery: 7,
+    },
+    locationCreatures: [
+      { id: "prison_rat", name: "Prison Rat", ap: 1, discipline: 1, description: "Fat on stolen bread. Squeezes under every door." },
+      { id: "cockroach", name: "Cockroach", ap: 1, discipline: 1, description: "Has outlived three wardens." },
+      { id: "yard_crow", name: "Yard Crow", ap: 1, discipline: 2, description: "Waits on the wall for the prisoners' scraps.", rooms: ["Yard", "Guardroom"] },
+      { id: "jail_cat", name: "Jail Cat", ap: 2, discipline: 2, description: "The guards' cat. Paid in rats.", max: 1 },
+    ],
+  },
+  {
+    // Opened only by a lead: a Strike missed in The Salted Gull at Lonmouth knocks a lantern over
+    id: "burning_gull", name: "The Burning Gull", minTier: "Standard", maxTier: "Grand",
+    description: "The Salted Gull, Lonmouth's smoky harbor tavern, the night a lantern went over in a struggle by the bar. The fire is still spreading, and nobody is paying attention to the furniture.",
+    flavorText: "Smoke rolls along the ceiling. Someone is shouting for buckets. Nobody notices one more thing standing in the haze.",
+    rooms: ["Guest Rooms", "Upper Landing", "Landlord's Rooms", "Kitchen", "Taproom", "Snug", "Cellar", "Street Door", "Stable Yard"],
+    roomGraph: {
+      "Guest Rooms":      ["Upper Landing"],
+      "Upper Landing":    ["Guest Rooms", "Landlord's Rooms", "Taproom"],
+      "Landlord's Rooms": ["Upper Landing"],
+      "Kitchen":          ["Taproom", "Cellar"],
+      "Taproom":          ["Upper Landing", "Kitchen", "Snug", "Street Door"],
+      "Snug":             ["Taproom", "Stable Yard"],
+      "Cellar":           ["Kitchen"],
+      "Street Door":      ["Taproom", "Stable Yard"],
+      "Stable Yard":      ["Snug", "Street Door"],
+    },
+    partySize: [5, 6], suspicionGrowthRate: 1,
+    advantageTags: ["Dining", "Storage", "Coastal"],
+    imageHint: "a harbor tavern on fire at night, smoke pouring from the windows, people with buckets in the street",
+    locationCreatures: [
+      { id: "bilge_rat", name: "Bilge Rat", ap: 1, discipline: 1, description: "Fleeing the smoke, like everyone else.", rooms: ["Cellar", "Kitchen", "Stable Yard"] },
+      { id: "harbor_cat", name: "Harbor Cat", ap: 2, discipline: 2, description: "The Gull's own mouser, outraged by the whole business." },
+      { id: "harbor_gull", name: "Harbor Gull", ap: 1, discipline: 2, description: "Came in for the dropped suppers.", rooms: ["Street Door", "Stable Yard", "Taproom"] },
+    ],
+    rare: true,
+    exclusiveRoster: true,
+    alwaysIncludes: ["Landlord of the Gull"],
+    lead: {
+      from: "lonmouth", on: "missedStrike", room: "The Salted Gull",
+      line: "🏮 Your lunge goes wide and catches a lantern on the bar. It shatters; burning oil runs across the boards. Behind you, someone screams \"Fire!\" By the time anyone thinks to look for you, the Salted Gull is burning.",
+      codex: "Miss a Strike in The Salted Gull, at the Port City of Lonmouth. A lantern goes over in the struggle",
+    },
+    fire: { start: "Taproom", exits: ["Street Door", "Stable Yard"] },
   },
   // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
   {
@@ -1512,17 +1628,19 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                                "lesser_rum_cask":         { plausibility: 2, note: "Contraband rum, waiting for a dark night." },
                                "standard_wardrobe":       { plausibility: -2, note: "A wardrobe, in a sea cave?" } },
   },
-  // ── Hidden Grove · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
+  // ── Hidden Grove · Apex mimics only, mass 33+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   hidden_grove: {
     "Streamside Bank":     { "apex_cave":               { plausibility: 2, note: "The stream has cut a cave into the bank." } },
     "Ancient Altar":       { "greater_statue":          { plausibility: 1, note: "Old forest altars are often watched over by weathered statues." },
-                             "apex_colossus":           { plausibility: 1, note: "The grove's old altar was raised at the feet of something." } },
+                             "apex_colossus":           { plausibility: 1, note: "The grove's old altar was raised at the feet of something." },
+                             "apex_monolith":           { plausibility: 1, note: "The altar stone's older, taller sibling." } },
     "Forest Path":         { "apex_abandoned_cottage":  { plausibility: 1, note: "An abandoned cottage lost to the woods." } },
     "Collapsed Shrine":    { "apex_chapel":             { plausibility: -1, note: "An intact chapel among the ruins raises questions." },
-                             "apex_cathedral":          { plausibility: -2, note: "A whole cathedral where only rubble should be?" } },
+                             "apex_cathedral":          { plausibility: -2, note: "A whole cathedral where only rubble should be?" },
+                             "apex_strangler_fig":      { plausibility: 2, note: "Its roots have pulled the shrine apart, stone by stone." } },
     "Grove Clearing":      { "grand_chandelier":        { plausibility: -2, note: "A chandelier hanging from… nothing." },
                              "grand_antler_chandelier": { plausibility: -2, note: "Antlers belong on stags out here, not hanging from the sky." },
-                             "standard_wardrobe":       { plausibility: -2, note: "A wardrobe standing alone in a forest clearing." } },
+                             "greater_piano":           { plausibility: -2, note: "A piano standing alone in a forest clearing." } },
     "Old Well":            { "greater_wall":            { plausibility: 1, note: "Old well-stones are easy to mistake for a stretch of wall." } },
   },
   // ── Country Road & Waystation · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
@@ -1543,7 +1661,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
   crossroads: {
     "Centre Stone":        { "greater_statue":          { plausibility: 1, note: "Crossroads are often marked with a statue or shrine." },
                              "standard_door":           { plausibility: -2, note: "A door standing in the middle of a crossroads." },
-                             "apex_volcano":            { plausibility: -2, note: "A smoking mountain at the crossroads, where yesterday there was a signpost." } },
+                             "apex_volcano":            { plausibility: -2, note: "A smoking mountain at the crossroads, where yesterday there was a signpost." },
+                             "apex_monolith":           { plausibility: 1, note: "Some crossroads are marked by a stone far older than the roads." } },
     "North Road":          { "grand_carriage":          { plausibility: 1, note: "Carriages pass through every crossroads." },
                              "standard_door":           { plausibility: -2, note: "A door standing in the middle of a crossroads." } },
     "South Road":          { "grand_carriage":          { plausibility: 1, note: "Carriages pass through every crossroads." },
@@ -1554,37 +1673,103 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "standard_door":           { plausibility: -2, note: "A door standing in the middle of a crossroads." } },
     "Hanging Tree":        { "greater_gargoyle":        { plausibility: -1, note: "A gargoyle with no building to guard looks wrong out here." } },
   },
-  // ── Ruined Watermill · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
+  // ── Ruined Watermill · Greater+ mimics · wearable forms: Standard–Apex (Lesser with Thimblewood) ──
   ruined_mill: {
-    "Smuggler's Cellar":   { "grand_vault":             { plausibility: 1, allure: 1, note: "A smuggler's stash — of course there's a vault down here." } },
+    "Smuggler's Cellar":   { "grand_vault":             { plausibility: 1, allure: 1, note: "A smuggler's stash — of course there's a vault down here." },
+                             "lesser_rum_cask":         { plausibility: 1, note: "The smugglers' own stock, waiting for a buyer." },
+                             "lesser_chest":            { plausibility: 1, note: "A smuggler's chest, waiting to be moved on." } },
     "Mill House":          { "greater_bed":             { plausibility: 1, note: "The miller had to sleep somewhere." },
                              "grand_personal_library":  { plausibility: -1, note: "A scholar's library in a mill house is out of place." },
                              "standard_dining_table":   { plausibility: 1, note: "The miller's family table." },
                              "standard_writing_desk":   { plausibility: 1, note: "Where the miller kept the ledgers." } },
     "River Crossing":      { "grand_carriage":          { plausibility: 1, note: "Carriages wait at the crossing for the ford to clear." },
                              "apex_cave":               { plausibility: 1, note: "The river has hollowed a cave beneath the crossing." } },
-    "Grain Storage":       { "standard_wardrobe":       { plausibility: -1, note: "A wardrobe in the grain store is out of place." } },
+    "Grain Storage":       { "standard_wardrobe":       { plausibility: -1, note: "A wardrobe in the grain store is out of place." },
+                             "lesser_barrel":           { plausibility: 1, note: "Flour barrels, stacked along the grain store's wall." },
+                             "lesser_crate":            { plausibility: 1, note: "One more crate of sacking in the grain store." } },
+    "Overgrown Track":     { "lesser_chest":            { plausibility: -1, note: "Who leaves a chest out on the track?" } },
   },
-  // ── Border Guardhouse · Apex mimics only, mass 33+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
+  // ── Border Guardhouse · Grand+ mimics · wearable forms: Greater–Apex (Standard with Thimblewood) ──
   border_guardhouse: {
-    "Gate Arch":           { "apex_castle_gate":        { plausibility: 1, note: "A border post's gate is expected to be heavy and fortified." } },
-    "Storeroom":           { "grand_vault":             { plausibility: 1, note: "Guardhouses lock away seized goods." } },
-    "Stable Yard":         { "grand_carriage":          { plausibility: 1, note: "Carriages are inspected in the stable yard." } },
-    "Barracks":            { "greater_bed":             { plausibility: 1, note: "Barracks are full of beds." } },
-    "Guard Room":          { "greater_wall":            { plausibility: 1, note: "Just another stretch of guardhouse wall." } },
+    "Gate Arch":           { "apex_castle_gate":        { plausibility: 1, note: "A border post's gate is expected to be heavy and fortified." },
+                             "standard_door":           { plausibility: 1, note: "A wicket door set into the gate, for travelers on foot." } },
+    "Storeroom":           { "grand_vault":             { plausibility: 1, note: "Guardhouses lock away seized goods." },
+                             "standard_bookshelf":      { plausibility: -1, note: "Nobody here reads. The shelves hold boots and rope." } },
+    "Stable Yard":         { "grand_carriage":          { plausibility: 1, note: "Carriages are inspected in the stable yard." },
+                             "standard_wardrobe":       { plausibility: -2, note: "A wardrobe standing out in the stable muck." } },
+    "Barracks":            { "greater_bed":             { plausibility: 1, note: "Barracks are full of beds." },
+                             "standard_wardrobe":       { plausibility: 1, note: "Every soldier gets a locker for their kit." } },
+    "Guard Room":          { "greater_wall":            { plausibility: 1, note: "Just another stretch of guardhouse wall." },
+                             "standard_writing_desk":   { plausibility: 1, note: "The sergeant's desk, where every traveler's papers are checked." },
+                             "standard_dining_table":   { plausibility: 1, note: "The guards eat and play dice here between watches." } },
+    "Watch Tower":         { "standard_grand_chair":    { plausibility: -1, note: "Nobody keeps watch from an armchair. Not if the captain finds out." } },
+  },
+  // ── The Prison of the Damned · rare, Grand–Apex, opened by a lead from the Border Guardhouse · wearable forms: Greater–Apex (Standard with Thimblewood) ──
+  prison_of_the_damned: {
+    "Guardroom":       { "grand_vault":             { plausibility: 1, note: "Seized goods and confiscated weapons, locked up by the guards." },
+                         "greater_bed":             { plausibility: -1, note: "Nobody sleeps on duty here. Not where the Warden can see." },
+                         "standard_dining_table":   { plausibility: 1, note: "The guards eat between rounds, keys on the table." } },
+    "Yard":            { "apex_watchtower":         { plausibility: 2, note: "Every prison yard has a tower watching over it." },
+                         "standard_wardrobe":       { plausibility: -2, note: "A wardrobe out in the yard, in the rain?" },
+                         "greater_statue":          { plausibility: 1, note: "A statue of some king who built the place, glaring down at the prisoners." } },
+    "West Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." },
+                         "standard_door":           { plausibility: 1, note: "One more iron-bound door along the block." } },
+    "East Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." },
+                         "standard_door":           { plausibility: 1, note: "One more iron-bound door along the block." } },
+    "Warden's Office": { "greater_throne":          { plausibility: 1, note: "The Warden's chair is the grandest thing in the prison, by his own order." },
+                         "grand_personal_library":  { plausibility: 1, note: "Shelf after shelf of ledgers and sentences." },
+                         "standard_writing_desk":   { plausibility: 1, note: "Where the Warden signs the sentences." },
+                         "standard_bookshelf":      { plausibility: 1, note: "The prison's ledgers: every name, every crime." } },
+    "Condemned Cell":  { "greater_bed":             { plausibility: 1, note: "A plank bed for a last night's sleep." } },
+    "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." } },
+    "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." },
+                         "standard_grand_chair":    { plausibility: -1, note: "Whatever this debtor owned was sold long ago, the good chair too." } },
+    "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },
+  },
+  // ── The Burning Gull · rare, Standard–Grand (or Apex in Thimblewood), opened by a lead from Lonmouth · wearable forms: Lesser–Apex (Minor with Thimblewood) ──
+  burning_gull: {
+    "Taproom":          { "lesser_barrel":           { plausibility: 1, note: "Ale barrels behind the bar, rolled out of the smoke." },
+                          "standard_dining_table":   { plausibility: 1, note: "A table, still laid with half-eaten suppers." },
+                          "lesser_chair":            { plausibility: 1, note: "Chairs kicked over in the rush for the door." },
+                          "grand_chandelier":        { plausibility: -1, note: "The Gull never had anything this fine. Everyone knows it." } },
+    "Kitchen":          { "minor_teapot":            { plausibility: 1, note: "The cook's kettle, abandoned on the hob." },
+                          "standard_dining_table":   { plausibility: 1, note: "The kitchen's chopping table." },
+                          "lesser_barrel":           { plausibility: 1, note: "The flour barrel." } },
+    "Cellar":           { "lesser_barrel":           { plausibility: 1, note: "One more barrel in the cellar." },
+                          "lesser_rum_cask":         { plausibility: 1, note: "Smuggled rum, never declared." },
+                          "lesser_crate":            { plausibility: 1, note: "Crates of empties, waiting to go back." },
+                          "standard_wardrobe":       { plausibility: -1, note: "A wardrobe, down in the cellar?" } },
+    "Snug":             { "lesser_chair":            { plausibility: 1, note: "The regulars' chairs, worn to their shapes." },
+                          "standard_grand_chair":    { plausibility: 1, note: "The landlord's own chair by the fire. Nobody else sits in it." },
+                          "minor_goblet":            { plausibility: 1, note: "A tankard, left half full." } },
+    "Upper Landing":    { "greater_grandfather_clock": { plausibility: 1, note: "The clock on the landing, still ticking through the smoke." },
+                          "lesser_painting":         { plausibility: 1, note: "A painting of a ship, crooked on the wall." } },
+    "Guest Rooms":      { "greater_bed":             { plausibility: 1, note: "Beds for the night, the sheets thrown back." },
+                          "standard_wardrobe":       { plausibility: 1, note: "A lodger's wardrobe." },
+                          "lesser_chest":            { plausibility: 1, note: "A sailor's sea chest, left behind." } },
+    "Landlord's Rooms": { "standard_writing_desk":   { plausibility: 1, note: "Where the landlord does the accounts." },
+                          "grand_vault":             { plausibility: 1, allure: 1, note: "The strongbox with the takings. Someone will want to save that." },
+                          "greater_bed":             { plausibility: 1, note: "The landlord's own bed." } },
+    "Street Door":      { "standard_door":           { plausibility: 1, note: "The tavern's front door, wedged open." },
+                          "lesser_barrel":           { plausibility: 1, note: "The rain barrel by the door. Everyone's after it for water." } },
+    "Stable Yard":      { "grand_carriage":          { plausibility: 1, note: "A guest's carriage, horses already gone." },
+                          "lesser_crate":            { plausibility: 1, note: "Crates stacked by the stable." } },
   },
   // ── Ruined City Quarter · Apex mimics only, mass 30+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   ruined_city: {
     "Sewer Entrance":      { "apex_cave":               { plausibility: 1, note: "Just one more dark opening under the city." } },
     "Market Square":       { "grand_carriage":          { plausibility: 1, note: "Abandoned carts and carriages litter the old market." },
-                             "greater_statue":          { plausibility: 1, note: "A market square's old statue." } },
+                             "greater_statue":          { plausibility: 1, note: "A market square's old statue." },
+                             "apex_overgrown_fountain": { plausibility: 1, note: "Every market square had its fountain. This one still trickles." } },
     "Merchant Row":        { "grand_vault":             { plausibility: 1, allure: 1, note: "Merchant houses kept their strongrooms — and someone may have left something." } },
     "Collapsed Temple":    { "apex_chapel":             { plausibility: -1, note: "Too intact for a collapsed temple." },
                              "apex_cathedral":          { plausibility: -2, note: "A whole cathedral standing in the rubble of a temple?" },
                              "greater_statue":          { plausibility: 1, note: "Temple statues still stand among the rubble." },
                              "greater_gargoyle":        { plausibility: 1, note: "Fallen gargoyles litter the temple ruins." },
-                             "apex_colossus":           { plausibility: 1, note: "One more toppled idol among the temple's ruins." } },
-    "City Gate":           { "apex_castle_gate":        { plausibility: 1, note: "A great gate is exactly what a city gate should be." } },
+                             "apex_colossus":           { plausibility: 1, note: "One more toppled idol among the temple's ruins." },
+                             "apex_strangler_fig":      { plausibility: 1, note: "A tree has taken root in the temple's rubble." } },
+    "City Gate":           { "apex_castle_gate":        { plausibility: 1, note: "A great gate is exactly what a city gate should be." },
+                             "apex_siege_tower":        { plausibility: 1, note: "Left at the gate by whoever ruined the city." } },
   },
   // ── Abandoned Castle · Apex mimics only, mass 35+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   abandoned_castle: {
@@ -1595,7 +1780,10 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "greater_statue":          { plausibility: 1, note: "Great halls were lined with statues." } },
     "Courtyard":           { "grand_carriage":          { plausibility: 1, note: "Carriages pull into the courtyard." },
                              "greater_statue":          { plausibility: 1, note: "A statue in the castle courtyard." },
-                             "apex_volcano":            { plausibility: -2, note: "Somebody would have noticed a volcano in the courtyard." } },
+                             "apex_volcano":            { plausibility: -2, note: "Somebody would have noticed a volcano in the courtyard." },
+                             "apex_overgrown_fountain": { plausibility: 1, note: "The castle's old fountain, gone to weeds." } },
+    "Gatehouse":           { "apex_drawbridge":         { plausibility: 1, note: "The castle's old drawbridge, rotting on its chains." } },
+    "Battlements":         { "apex_siege_tower":        { plausibility: 1, note: "A siege tower still leaning on the walls it never took." } },
     "Dungeon":             { "grand_chandelier":        { plausibility: -2, note: "A chandelier in the dungeon?" },
                              "greater_throne":          { plausibility: -2, note: "A throne...in the dungeon." },
                              "giant_throne":            { plausibility: -2, note: "A throne in the dungeon — and a giant one at that." } },
@@ -1608,7 +1796,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "greater_throne":          { plausibility: -1, note: "A human-sized throne in a giant's hall is an ornament at best." } },
     "Giant's Kitchen":     { "giant_barrel":            { plausibility: 1, note: "A giant's kitchen needs giant barrels." },
                              "giant_goblet":            { plausibility: 1, note: "Giant goblets sit by the giant's hearth." } },
-    "Treasury Vault":      { "giant_chest":             { plausibility: 1, allure: 1, note: "The treasury is full of chests this size." } },
+    "Treasury Vault":      { "giant_chest":             { plausibility: 1, allure: 1, note: "The treasury is full of chests this size." },
+                             "apex_hoard":              { plausibility: 1, allure: 1, note: "Every giant's tale ends at a pile of gold like this one." } },
     "Sleeping Quarters":   { "giant_bed":               { plausibility: 1, note: "The giant's own bed." },
                              "giant_pillow":            { plausibility: 1, note: "Pillows heaped on the giant's bed." },
                              "greater_bed":             { plausibility: -1, note: "A doll-sized bed in a giant's bedroom." } },
@@ -1628,42 +1817,75 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
   // A royal court in its prime: thrones, vaults and gates fit
   hollow_court: {
     "Gatehouse":           { "apex_castle_gate":        { plausibility: 2, note: "A gate, at the gatehouse." },
-                             "apex_watchtower":         { plausibility: 1, note: "A tower watching over the gate." } },
+                             "apex_watchtower":         { plausibility: 1, note: "A tower watching over the gate." },
+                             "apex_drawbridge":         { plausibility: 2, note: "The court's drawbridge, let down over the moat. The crusade has to cross it." },
+                             "apex_siege_tower":        { plausibility: 2, allure: 1, note: "Rolled up against the gate, as siege towers are. The crusaders take it for their own." },
+                             "apex_hoard":              { plausibility: -2, note: "The King's gold, heaped at the gate for the crusade to take?" } },
+    "Western Moat":        { "apex_drawbridge":         { plausibility: 1, note: "A bridge across the moat." },
+                             "apex_siege_tower":        { plausibility: 1, note: "Pushed up to the walls across the moat." },
+                             "apex_hoard":              { plausibility: -2, note: "Gold, sunk in the moat?" } },
+    "Eastern Moat":        { "apex_drawbridge":         { plausibility: 1, note: "A bridge across the moat." },
+                             "apex_siege_tower":        { plausibility: 1, note: "Pushed up to the walls across the moat." },
+                             "apex_hoard":              { plausibility: -2, note: "Gold, sunk in the moat?" } },
     "Courtyard":           { "apex_colossus":           { plausibility: 1, note: "A monument to the King in the courtyard." },
-                             "grand_carriage":          { plausibility: 1, note: "A royal carriage, waiting." } },
+                             "grand_carriage":          { plausibility: 1, note: "A royal carriage, waiting." },
+                             "apex_siege_tower":        { plausibility: 1, note: "Left in the courtyard from some earlier siege." },
+                             "apex_drawbridge":         { plausibility: -2, note: "A drawbridge in the middle of the courtyard, over no water at all." } },
     "Barracks":            { "greater_bed":             { plausibility: 1, note: "A soldier's cot." },
-                             "giant_bed":               { plausibility: -1, note: "Far too grand for a barracks." } },
+                             "giant_bed":               { plausibility: -1, note: "Far too grand for a barracks." },
+                             "apex_hoard":              { plausibility: -2, note: "Gold piled in the barracks? It would be gone by morning." } },
     "Shrine":              { "apex_chapel":             { plausibility: 1, note: "The court's own shrine." },
                              "greater_statue":          { plausibility: 2, note: "A statue of the King, of course." } },
     "Great Hall":          { "apex_colossus":           { plausibility: 2, note: "The King's likeness, towering over the hall." },
-                             "grand_chandelier":        { plausibility: 1, note: "Every great hall has its chandelier." } },
+                             "grand_chandelier":        { plausibility: 1, note: "Every great hall has its chandelier." },
+                             "apex_drawbridge":         { plausibility: -2, note: "A drawbridge in the great hall, over no water at all." },
+                             "apex_siege_tower":        { plausibility: -2, note: "How did a siege tower get through the doors?" } },
     "Treasury":            { "grand_vault":             { plausibility: 2, note: "The royal vault." },
-                             "giant_chest":             { plausibility: 1, note: "A great coffer of the King's gold." } },
+                             "giant_chest":             { plausibility: 1, note: "A great coffer of the King's gold." },
+                             "apex_hoard":              { plausibility: 2, allure: 1, note: "The King's hoard, where it belongs. Every crusader has heard of it." },
+                             "apex_siege_tower":        { plausibility: -2, note: "A siege tower in the treasury?" } },
     "Royal Chambers":      { "giant_bed":               { plausibility: 2, note: "The royal bed." },
-                             "greater_bed":             { plausibility: 1, note: "A servant's bed in the royal chambers." } },
+                             "greater_bed":             { plausibility: 1, note: "A servant's bed in the royal chambers." },
+                             "apex_siege_tower":        { plausibility: -2, note: "A siege tower in the King's bedchamber?" } },
     "Throne Hall":         { "giant_throne":            { plausibility: 2, note: "Your throne." },
-                             "greater_throne":          { plausibility: 2, note: "A throne in a throne hall: of course." } },
+                             "greater_throne":          { plausibility: 2, note: "A throne in a throne hall: of course." },
+                             "apex_hoard":              { plausibility: 1, note: "Gold heaped at the foot of the throne." },
+                             "apex_drawbridge":         { plausibility: -2, note: "A drawbridge before the throne, over no water at all." } },
   },
   // ── The Long After · Eternal's own ground · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   // A ruined court: thrones, vaults and idols fit; anything modern doesn't
   the_long_after: {
     "Toppled Arch":        { "apex_castle_gate":        { plausibility: 1, note: "One more fallen gate, swallowed by the vines." },
-                             "apex_roadside_inn":       { plausibility: -2, note: "An inn, in a ruin in the jungle?" } },
+                             "apex_roadside_inn":       { plausibility: -2, note: "An inn, in a ruin in the jungle?" },
+                             "apex_strangler_fig":      { plausibility: 2, note: "Its roots are all that hold up what's left of the arch." },
+                             "apex_monolith":           { plausibility: 1, note: "A standing stone, still standing where the arch fell." } },
     "Jungle Camp":         { "grand_carriage":          { plausibility: -1, note: "A carriage, this deep in the jungle?" },
-                             "apex_lighthouse":         { plausibility: -2, note: "A lighthouse in a jungle, miles from any sea." } },
+                             "apex_lighthouse":         { plausibility: -2, note: "A lighthouse in a jungle, miles from any sea." },
+                             "apex_overgrown_fountain": { plausibility: 2, allure: 1, note: "The old courtyard's fountain. The camp draws its water here." },
+                             "apex_strangler_fig":      { plausibility: 2, note: "The jungle took the courtyard long ago, this tree first." } },
     "Barracks":            { "greater_bed":             { plausibility: 1, note: "A soldier's cot, rotting where it stood." },
-                             "giant_bed":               { plausibility: -1, note: "Too grand for a barracks." } },
+                             "giant_bed":               { plausibility: -1, note: "Too grand for a barracks." },
+                             "apex_overgrown_fountain": { plausibility: -1, note: "A fountain, in the barracks?" } },
     "Derelict Shrine":     { "apex_chapel":             { plausibility: 1, note: "The court's old shrine, overgrown." },
                              "greater_statue":          { plausibility: 2, note: "A statue of some forgotten king, mossed over." },
-                             "apex_colossus":           { plausibility: 1, note: "The shrine's great idol, toppled at a lean." } },
+                             "apex_colossus":           { plausibility: 1, note: "The shrine's great idol, toppled at a lean." },
+                             "apex_monolith":           { plausibility: 2, allure: 1, note: "The shrine was built around this stone, and the stone was here first." },
+                             "apex_overgrown_fountain": { plausibility: 1, note: "A holy spring, long since choked with ferns." } },
     "Old Hall":          { "apex_colossus":           { plausibility: 2, note: "The guardian of the hall, still standing after all this time." },
-                             "grand_chandelier":        { plausibility: 1, note: "A fallen chandelier, choked with roots." } },
+                             "grand_chandelier":        { plausibility: 1, note: "A fallen chandelier, choked with roots." },
+                             "apex_strangler_fig":      { plausibility: 1, note: "Grown in through the broken roof, now the hall's only pillar." },
+                             "apex_monolith":           { plausibility: 1, note: "A carved stone at the head of the hall." } },
     "Treasury":            { "grand_vault":             { plausibility: 2, note: "The court's own vault, buried and forgotten." },
-                             "giant_chest":             { plausibility: 1, note: "A great coffer, too heavy to carry off." } },
+                             "giant_chest":             { plausibility: 1, note: "A great coffer, too heavy to carry off." },
+                             "apex_strangler_fig":      { plausibility: -2, note: "A tree, down in a buried vault that hasn't seen daylight in an age?" },
+                             "apex_overgrown_fountain": { plausibility: -2, note: "A fountain in the treasury?" } },
     "Royal Chambers":      { "giant_bed":               { plausibility: 2, note: "The royal bed, under four thousand years of dust." },
-                             "greater_bed":             { plausibility: 1, note: "A servant's bed in the royal chambers." } },
+                             "greater_bed":             { plausibility: 1, note: "A servant's bed in the royal chambers." },
+                             "apex_strangler_fig":      { plausibility: -2, note: "Nothing grows down here, sealed away from the light." },
+                             "apex_monolith":           { plausibility: -2, note: "A standing stone in the royal bedchamber?" } },
     "Throne Hall":         { "giant_throne":            { plausibility: 2, note: "The throne of the court, waiting for its king." },
-                             "greater_throne":          { plausibility: 2, note: "A throne in a throne hall: of course." } },
+                             "greater_throne":          { plausibility: 2, note: "A throne in a throne hall: of course." },
+                             "apex_overgrown_fountain": { plausibility: -2, note: "A fountain before the throne, where the court once knelt?" } },
   },
   // ── The Tear in Time · Primordial's own ground · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   // Nothing has been built yet: anything made by later hands looks wildly out of place
@@ -1697,7 +1919,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "apex_chapel":             { plausibility: -1, note: "The old stones predate any chapel." },
                              "greater_statue":          { plausibility: 1, note: "One more stone among the stones." },
                              "greater_gargoyle":        { plausibility: -1, note: "A carved gargoyle among the ancient stones looks wrong." },
-                             "apex_cave":               { plausibility: 1, note: "A barrow mouth among the old stones." } },
+                             "apex_cave":               { plausibility: 1, note: "A barrow mouth among the old stones." },
+                             "apex_monolith":           { plausibility: 2, note: "One more of the old stones, and the tallest." } },
   },
   // ── The Hollow Reliquary · Standard+ mimics · wearable forms: Lesser–Apex (Minor with Thimblewood) ──
   hollow_reliquary: {

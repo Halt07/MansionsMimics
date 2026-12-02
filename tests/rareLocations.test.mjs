@@ -11,8 +11,10 @@ export default async function ({ gameData: m, ok }) {
   ok(m.isLocationAvailable(reliquary, 'Standard', 9, { id: 'hollow_reliquary', huntsLeft: 2 }), 'an open rare location is shown');
   ok(!m.isLocationAvailable(reliquary, 'Lesser', 6, { id: 'hollow_reliquary', huntsLeft: 2 }), 'tier requirements still apply to rare locations');
   ok(m.isLocationAvailable(manor, 'Minor', 2, null), 'ordinary locations are unaffected');
-  ok(LOCATIONS.filter((l) => l.rare).every((l) => l.maxTier === 'Apex'), 'the rare locations all run up to Apex for now');
+  ok(LOCATIONS.filter((l) => l.rare && l.id !== 'burning_gull').every((l) => l.maxTier === 'Apex'), 'the rare locations all run up to Apex, but the Burning Gull (a tavern: Grand at most)');
   const capped = { ...reliquary, maxTier: 'Standard' };
+  ok(!m.meetsLocationRequirements(capped, 'Greater', 15, 'Greater') && m.meetsLocationRequirements(capped, 'Greater', 15, 'Standard') && m.meetsLocationRequirements({ ...capped, minTier: 'Greater', maxTier: 'Greater' }, 'Greater', 15, 'Standard') && !m.meetsLocationRequirements({ ...capped, minTier: 'Greater' }, 'Standard', 9, 'Standard'),
+    'a maxTier goes by the size the mimic counts as (Thimblewood), its minTier by its real tier');
   ok(m.meetsLocationRequirements(capped, 'Standard', 9) && !m.meetsLocationRequirements(capped, 'Greater', 15), 'a mimic past a location\'s maxTier has outgrown it');
 
   // ── Opening ──

@@ -11,7 +11,7 @@ import { LOCATIONS, type HuntLocation, type LocationId } from "./locationData";
 import { HOLIDAYS, today, type HolidayId } from "./holidays";
 import { hasMagic, knowsTrait } from "./core";
 import {
-  VARIANT_FORMS, branchAllows, dropExpiredSeasonalForms, effectiveFormTier, formsStillAllowed, formTier, getFormTierPenalties,
+  VARIANT_FORMS, branchAllows, dropExpiredSeasonalForms, effectiveFormTier, formsStillAllowed, effectiveTier, getFormTierPenalties,
 } from "./forms";
 
 // ============================================================
@@ -72,7 +72,7 @@ export function effectiveStats(
     adhesion: sickness?.penalties.adhesion ?? 0,
     patience: sickness?.penalties.patience ?? 0,
   };
-  const ownTier = formTier(character);
+  const ownTier = effectiveTier(character);
   const formTierPenalty = form ? getFormTierPenalties(effectiveFormTier(form, ownTier), ownTier) : { plausibility: 0, patience: 0 };
   return {
     plausibility: Math.max(1, character.plausibility - mass - sick.plausibility),
@@ -316,14 +316,16 @@ export function decayFreeDays(decayFreeDate: string | null | undefined, now: Dat
 // ============================================================
 export const CULT_CONVERSIONS = 3;
 export const CANNIBAL_MIMICS = 10;
+/** Playing with Fire: burned this many times in one hunt at the Burning Gull, and survived it. */
+export const PLAYING_WITH_FIRE_BURNS = 3;
 
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -407,6 +409,20 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `The caravan reached Lonmouth one crate heavier than it left. Nobody could say where ${n} got on.`,
     isEarned: (c) => c.caravanArrived,
     bannerLocation: "traveling_caravan",
+  },
+  {
+    id: "playingWithFire", name: "Playing with Fire", icon: "🧯",
+    description: `At the Burning Gull, get burned ${PLAYING_WITH_FIRE_BURNS} or more times, and survive the hunt.`,
+    flavor: (n) => `Everyone agrees the table in the Snug should have burned. ${n} was scorched black, and walked away anyway.`,
+    isEarned: (c) => c.playedWithFire,
+    bannerLocation: "burning_gull",
+  },
+  {
+    id: "burningAmbition", name: "Burning Ambition", icon: "🏮",
+    description: "At the Burning Gull, Lure someone into thinking you're worth saving, and be carried to safety out of the fire.",
+    flavor: (n) => `Of everything in the Gull, ${n} was the one thing somebody ran back in for. They never ran anywhere again.`,
+    isEarned: (c) => c.carriedFromFire,
+    bannerLocation: "burning_gull",
   },
   {
     id: "forbiddenKnowledge", name: "Forbidden Knowledge", icon: "📖",
@@ -671,7 +687,7 @@ export function applyUpgrade(
   const weakened = { stat, value: Math.max(1, top - 1) };
   changes[stat] = weakened.value;
 
-  const kept = formsStillAllowed(character.forms, formTier({ ...character, tier: nextTier }), mass, character, date);
+  const kept = formsStillAllowed(character.forms, effectiveTier({ ...character, tier: nextTier }), mass, character, date);
   const formsLost = kept.length < character.forms.length;
   if (formsLost) {
     changes.forms = kept;

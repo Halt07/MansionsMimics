@@ -1,6 +1,6 @@
 import {
   LOCATIONS,
-  creatureEmoji, floorPlan, getRoomDistance, RIVAL_STATS,
+  creatureEmoji, fireFront, floorPlan, getRoomDistance, RIVAL_STATS,
   type HuntLocation, type PartyMember, type RivalMimic, type RoomName,
 } from "@/data/gameData";
 
@@ -23,6 +23,8 @@ interface RoomMapProps {
   markers?: readonly { room: RoomName; icon: string; title: string }[];
   /** The mimic's current form, for its marker's tooltip. */
   formName?: string;
+  /** Rooms on fire (the Burning Gull): flames at the fire's front, embers where it has gutted a room. */
+  burning?: readonly RoomName[];
 }
 
 /** Up to two letters for an adventurer's marker: "Mimic Hunter" → "MH", "Monk" → "Mo". */
@@ -38,8 +40,9 @@ function initials(name: string): string {
  * styling is under ROOM MAP in index.css, driven by the data attributes set here.
  */
 export default function RoomMap({
-  location, mimicRoom = null, lureRange = 0, adventurers = [], creatures = [], rivals = [], remains = [], distracted = [], markers = [], formName,
+  location, mimicRoom = null, lureRange = 0, adventurers = [], creatures = [], rivals = [], remains = [], distracted = [], markers = [], formName, burning = [],
 }: RoomMapProps) {
+  const front = burning.length ? fireFront(location, burning) : [];
   const plan = floorPlan(location);
   // Rooms still sealed in this hunt (the Long After's dig): in their places, but not yet named. The
   // caravan's closed side rooms just aren't there (its stops share cells), but the map keeps its width.
@@ -75,8 +78,11 @@ export default function RoomMap({
             data-door-right={cell.doorRight || undefined}
             data-door-down={cell.doorDown || undefined}
             data-wagon={wagons.includes(cell.room) || undefined}
-            title={wagons.includes(cell.room) ? "One of the caravan's wagons: it moves on with the caravan" : undefined}
+            data-fire={burning.includes(cell.room) ? (front.includes(cell.room) ? "front" : "gutted") : undefined}
+            title={wagons.includes(cell.room) ? "One of the caravan's wagons: it moves on with the caravan"
+              : burning.includes(cell.room) ? (front.includes(cell.room) ? "On fire: anyone caught here can still be eaten" : "Gutted by the fire: nothing left here but ash") : undefined}
           >
+            {burning.includes(cell.room) && <span className="room-fire" aria-hidden><i /><i /><i /></span>}
             <p className="room-name">{cell.room}</p>
             <div className="room-occupants">
               {here && <span className="occupant occupant-you" title={formName ? `You (${formName})` : "You"}>You</span>}
@@ -100,7 +106,7 @@ export default function RoomMap({
                 <span key={m.icon} className="occupant occupant-marker" title={m.title}>{m.icon}</span>
               ))}
               {remains.filter(f => f.location === cell.room).map(f => f.isRoasted
-                ? <span key={f.id} className="occupant occupant-frozen" title={`${f.name}, roasted in the eruption`}>🍖</span>
+                ? <span key={f.id} className="occupant occupant-frozen" title={`${f.name}, ${location.fire ? "caught by the flames" : "roasted in the eruption"}`}>🍖</span>
                 : <span key={f.id} className="occupant occupant-frozen" title={`${f.name}, frozen solid`}>🧊</span>)}
               {crits.map(c => (
                 <span key={c.uid} className="occupant occupant-creature" title={c.name}>{creatureEmoji(c.name)}</span>

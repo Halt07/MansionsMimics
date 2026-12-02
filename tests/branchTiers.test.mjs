@@ -77,15 +77,39 @@ export default async function ({ gameData: m, ok }) {
   ok(!('branchTier' in grow({ mass: 98, branchTier: 'Eternal' }).changes), 'growing to 100 as Eternal: still Eternal');
   ok(!('branchTier' in grow({ mass: 60, decayFreeDate: ago(60) }).changes), 'growing never makes a mimic Eternal (that waits for it to be opened)');
 
+  // ---------- innate fear: a Primordial mimic's reward ----------
+  const fear = (type, b) => m.innateFear({ type }, b);
+  ok(fear('Paladin', 'Primordial') === 1 && fear('Paladin', 'Eternal') === 0 && fear('Paladin', 'Sovereign') === 0 && fear('Paladin', null) === 0, 'only a Primordial mimic is feared: 1 Discipline');
+  ok(fear('Construct', 'Primordial') === 0 && fear('Undead', 'Primordial') === 0, '…but not by things that can\'t feel fear (Constructs, the Undead)');
+  const hunters = m.ADVENTURER_TEMPLATES.filter((t) => t.isMimicHunter);
+  ok(hunters.length > 0 && hunters.every((t) => m.innateFear(t, 'Primordial') === 0), `…nor by the mimic hunters, whose trade is facing mimics (${hunters.map((t) => t.name).join(', ')})`);
+  const market = m.LOCATIONS.find((l) => l.id === 'feywild_market');
+  const marketFolk = m.ADVENTURER_TEMPLATES.filter((t) => t.locations?.includes('feywild_market'));
+  ok(marketFolk.filter((t) => !t.tiny).every((t) => m.innateFear(t, 'Primordial', market) === 0) && marketFolk.filter((t) => t.tiny).every((t) => m.innateFear(t, 'Primordial', market) === 1),
+    '…nor by the Feywild Market\'s buyers, who are only shopping (its tiny prey still are)');
+  const keeper = m.ADVENTURER_TEMPLATES.find((t) => t.name === "Giant's Goose-Keeper");
+  const geese = keeper.companion.options.map((o, i) => m.createCompanion(keeper, o, `g${i}`, 'Goose Chamber'));
+  ok(geese.length === 2 && geese.every((g) => g.name.endsWith('Goose') && m.innateFear(g, 'Primordial') === 0) && m.innateFear(keeper, 'Primordial') === 1,
+    '…nor by the Goose-Keeper\'s geese, which fear nothing (the Goose-Keeper does)');
+  const colossusForm = m.ALL_FORMS.find((f) => f.id === 'apex_colossus');
+  const steady = { name: 'Steady', type: 'Paladin', discipline: 4, suspicion: 0 };
+  const sixes = () => 0.999;
+  ok(m.adhesionCheck(1, colossusForm, steady, sixes).advRoll === 24 && m.adhesionCheck(1, colossusForm, steady, sixes, 1).advRoll === 18, 'a Strike: one die fewer to resist with when afraid');
+  ok(m.adhesionCheck(1, colossusForm, { ...steady, discipline: 1 }, sixes, 1).advRoll > 0, '…never none at all');
+  const lureRoll = (f) => m.allureCheck(1, 0, colossusForm, {}, steady, {}, sixes, f).advRoll;
+  ok(lureRoll(0) === 24 && lureRoll(1) === 18, 'a Lure: one die fewer to resist with');
+
   // ---------- the branch forms ----------
   const names = (forms) => forms.map((f) => f.name);
   const offered = (over) => names(m.getValidForms('Apex', 60, { learnedMaterials: [], learnedTraits: [], ...over }));
   ok(!offered({}).some((n) => ['Colossus', 'Volcano', 'T. Rex Carcass', 'Cave'].includes(n)), 'a plain Apex mimic is offered none of the branch forms');
   ok(['Colossus', 'Volcano', 'T. Rex Carcass', 'Cave'].every((n) => offered({ branchTier: 'Primordial' }).includes(n)), 'a Primordial one: the Colossus, Volcano, T. Rex Carcass and Cave');
-  ok(offered({ branchTier: 'Eternal' }).includes('Colossus') && !offered({ branchTier: 'Eternal' }).includes('Volcano') && offered({ branchTier: 'Sovereign' }).includes('Colossus'),
-    'Eternal and Sovereign share only the Colossus (their own forms are still to come)');
+  ok(['Colossus', 'Hoard', 'Drawbridge', 'Siege Tower'].every((n) => offered({ branchTier: 'Sovereign' }).includes(n)) && !offered({ branchTier: 'Sovereign' }).includes('Volcano'),
+    'a Sovereign one: the Colossus, Hoard, Drawbridge and Siege Tower, and none of Primordial\'s');
+  ok(['Colossus', 'Monolith', 'Strangler Fig', 'Overgrown Fountain'].every((n) => offered({ branchTier: 'Eternal' }).includes(n)) && !['Volcano', 'Hoard'].some((n) => offered({ branchTier: 'Eternal' }).includes(n)),
+    'an Eternal one: the Colossus, Monolith, Strangler Fig and Overgrown Fountain, and none of the other branches\'');
   ok(!names(m.getValidForms('Apex', 48, { learnedMaterials: [], learnedTraits: [], branchTier: 'Primordial' })).includes('Volcano'), 'branch forms need 50 mass');
-  ok(m.ALL_FORMS.filter((f) => f.branches?.includes('Primordial')).length === 4, 'Primordial has four forms, no more');
+  ok(['Primordial', 'Eternal', 'Sovereign'].every((b) => m.ALL_FORMS.filter((f) => f.branches?.includes(b)).length === 4), 'each branch has four forms, no more');
   ok(m.ALL_FORMS.filter((f) => f.branches).every((f) => !m.VARIANT_FORMS.includes(f) && f.tier === 'Apex'), 'branch forms are Apex forms of their own, not variants (Curiosity Cabinet doesn\'t need them)');
   const colossus = m.ALL_FORMS.find((f) => f.id === 'apex_colossus');
   const told = ['Primordial', 'Eternal', 'Sovereign'].map((b) => m.formDescription(colossus, b));

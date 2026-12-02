@@ -19,9 +19,9 @@ import { the } from "./text";
 // into a rival mimic's room is the end of them, whether it's hidden or has been found (a found
 // rival is still hungry: see DECISIONS.md).
 
-/** Adventurers with this behavior never wander on their own. */
-export function isStationary(adventurer: Pick<PartyMember, "behavior" | "tarStuck" | "stationary">): boolean {
-  return adventurer.behavior === "stoneWatch" || adventurer.tarStuck !== undefined || !!adventurer.stationary;
+/** Adventurers who never wander on their own (a prison guard walks its round instead: see Turn.prisonRounds). */
+export function isStationary(adventurer: Pick<PartyMember, "behavior" | "tarStuck" | "stationary" | "patrols">): boolean {
+  return adventurer.behavior === "stoneWatch" || adventurer.tarStuck !== undefined || !!adventurer.stationary || !!adventurer.patrols;
 }
 
 /**
@@ -30,7 +30,7 @@ export function isStationary(adventurer: Pick<PartyMember, "behavior" | "tarStuc
  * stone watch is different: it always counts.
  */
 export function notices(member: PartyMember): boolean {
-  return stillInHunt(member) && !member.stationary;
+  return stillInHunt(member) && !member.stationary && member.fire !== "fainted";
 }
 
 /**
@@ -91,6 +91,8 @@ function destination(
   adv: PartyMember, location: HuntLocation, star: RoomName | null, random: () => number,
 ): RoomName | null {
   if (!stillInHunt(adv) || isStationary(adv)) return null;
+  // In the Burning Gull nobody wanders: the fire decides where they go (see Turn.blaze)
+  if (location.fire) return null;
   if (star) return adv.location === star ? null : stepToward(location, adv.location, star);
   if (location.procession) return nextHouse(location, adv.location, random);
   if (random() < STAY_CHANCE) return null;

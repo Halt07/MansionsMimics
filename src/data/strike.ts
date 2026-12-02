@@ -56,17 +56,22 @@ export function escapeRoom(
   location: HuntLocation, fromRoom: RoomName, mimicRoom: RoomName | null, random: () => number = Math.random,
 ): RoomName {
   const adjacent = getAdjacentRooms(location, fromRoom).filter(r => r !== mimicRoom);
-  const options = adjacent.length > 0 ? adjacent : location.rooms.filter(r => r !== mimicRoom && r !== fromRoom);
+  // A locked cell in the Prison of the Damned: no way out
+  const options = adjacent.length > 0 || location.prison ? adjacent : location.rooms.filter(r => r !== mimicRoom && r !== fromRoom);
   return options.length > 0 ? options[Math.floor(random() * options.length)] : fromRoom;
 }
 
-export function adhesionCheck(adhesion: number, form: Form, adventurer: PartyMember, random: () => number = Math.random): CheckResult {
-  // Stuck in the tar: nowhere to go
+/** `fear`: Discipline the adventurer loses to the mimic (see innateFear). */
+export function adhesionCheck(adhesion: number, form: Form, adventurer: PartyMember, random: () => number = Math.random, fear = 0): CheckResult {
+  // Stuck in the tar, or senseless in the smoke: nowhere to go
   if (adventurer.tarStuck !== undefined) {
     return { success: true, mimicRoll: 0, advRoll: 0, suspicionChange: 0, detectedFlaws: [], narrative: `The ${form.name} closes on ${adventurer.name}, held fast in the tar. There's nowhere to go.` };
   }
+  if (adventurer.fire === "fainted") {
+    return { success: true, mimicRoll: 0, advRoll: 0, suspicionChange: 0, detectedFlaws: [], narrative: `The ${form.name} closes over ${adventurer.name}, senseless in the smoke. They never wake.` };
+  }
   const mimicRoll = rollDice(adhesion, random);
-  const advRoll = rollDice(strikeResistDice(adventurer), random);
+  const advRoll = rollDice(Math.max(1, strikeResistDice(adventurer) - fear), random);
   const success = mimicRoll >= advRoll;
   return {
     success, mimicRoll, advRoll, suspicionChange: 0, detectedFlaws: [],
@@ -115,7 +120,7 @@ export function strikeDice(adhesion: number, appearance: Partial<Appearance> | n
  * an unshakeable adventurer (the Siege Champion) in the mimic's room, who can never be lured.
  */
 export function strikeCandidates(
-  party: readonly PartyMember[], mimicRoom: RoomName | null, skyward: boolean, location?: Pick<HuntLocation, "market">,
+  party: readonly PartyMember[], mimicRoom: RoomName | null, skyward: boolean, location?: Pick<HuntLocation, "market" | "fire">,
 ): PartyMember[] {
   // At the Feywild Market only the tiny folk are prey: the rest are buyers (see isBuyer)
   return party.filter(a => stillInHunt(a) && !(location?.market && !a.tiny) &&
@@ -227,13 +232,15 @@ export interface BiteContext {
   /** Nobody can leave (the Snowbound Lodge). */
   snowbound: boolean;
   witnesses: Witnesses;
+  /** Discipline the target loses to the mimic (see innateFear). */
+  fear?: number;
 }
 
 /** Take a bite out of `target`. */
 export function resolveBite(target: PartyMember, ctx: BiteContext, random: () => number = Math.random): BiteOutcome {
   const giant = target.group === "giantKin";
   const parts = giant ? GIANT_PARTS : BODY_PARTS;
-  const latched = adhesionCheck(ctx.dice, ctx.form, target, random).success;
+  const latched = adhesionCheck(ctx.dice, ctx.form, target, random, ctx.fear).success;
   const part = parts[Math.floor(random() * parts.length)];
   const before = target.hitsTaken || 0;
   const maxHits = target.constitution || 3;
@@ -246,7 +253,7 @@ export function resolveBite(target: PartyMember, ctx: BiteContext, random: () =>
 
   const hits = before + 1;
   const wornDown = hits >= maxHits;
-  const held = rollDice(ctx.patience, random) >= rollDice(target.discipline + 1, random);
+  const held = rollDice(ctx.patience, random) >= rollDice(Math.max(1, target.discipline + 1 - (ctx.fear ?? 0)), random);
 
   // Latched, but it wrenched free before anything tore loose
   if (!held) {
@@ -354,6 +361,8 @@ export interface SwallowContext {
   dice: number;
   form: Form;
   witnesses: Witnesses;
+  /** Discipline the target loses to the mimic (see innateFear). */
+  fear?: number;
 }
 
 /** Swallow `target` whole (or lunge and miss). */
@@ -362,7 +371,7 @@ export function resolveSwallow(
   character: Pick<MimicCharacter, "currentAppearance" | "learnedMaterials" | "learnedTraits" | "downWithTheShipReached" | "giantsConsumedWhole" | "titanicFeastReached">,
   ctx: SwallowContext, random: () => number = Math.random,
 ): SwallowOutcome {
-  const check = adhesionCheck(ctx.dice, ctx.form, target, random);
+  const check = adhesionCheck(ctx.dice, ctx.form, target, random, ctx.fear);
   if (!check.success && target.behavior === "lucky") {
     const line = LUCKY_ESCAPES[Math.floor(random() * LUCKY_ESCAPES.length)];
     return {

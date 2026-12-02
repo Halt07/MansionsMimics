@@ -6,15 +6,15 @@
 // the result. Re-exported from ./gameData.
 // ============================================================
 import type { Appearance, MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
+import { getApReward, innateFear, stillInHunt, type PartyMember } from "./adventurerData";
 import { withDiscovered } from "./codex";
 import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetForChance, rollDice } from "./core";
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
 import {
-  PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
-  caravanView, initiallySealed, isBuyer, libraryView, nextLibraryShift, pickSideRooms, placeRivals, sealedView, unmask, type RivalMimic,
+  FIRE, nextSpreadTurn, PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
+  caravanView, initiallySealed, isBuyer, libraryView, nextLibraryShift, pickSideRooms, placeRivals, prisonView, sealedView, unmask, type RivalMimic,
 } from "./events";
-import { formsStillAllowed, formTier } from "./forms";
+import { formsStillAllowed, effectiveTier } from "./forms";
 import { minionRooms, skyward, Turn, type Hunt, type TurnOptions, type TurnResult } from "./hunt";
 import { LOCATIONS, type HuntLocation, type MarketVisitor, type RoomName } from "./locationData";
 import { resolveLure } from "./lure";
@@ -46,7 +46,9 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   // Traveling Caravan: some of its first stop's side rooms are open (always the one the mimic chose)
   const caravanRooms = whole.caravan ? pickSideRooms(whole.caravan.stops[0], random, room) : null;
   const sealedRooms = caravanRooms ? [] : initiallySealed(whole);
+  // The Prison of the Damned: every cell locked, until the mimic has a guard's key
   const location = whole.library ? libraryView(whole, pattern, 0)
+    : whole.prison ? prisonView(whole, [])
     : caravanRooms ? caravanView(whole, caravanRooms) : sealedView(whole, sealedRooms);
   const start = startHunt(character, location, room, random);
   const hunt: Hunt = {
@@ -59,6 +61,8 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
     ...(whole.library ? { library: { pattern, stage: 0, shiftAt: nextLibraryShift(whole, 0, random) } } : {}),
     // The Hollow Court: one of your subjects is there from the start, waiting to be placed
     ...(location.siege?.minions ? { minionsToPlace: 1, minions: [] } : {}),
+    // The Burning Gull: the fire has just started, and everyone's reacting to it
+    ...(whole.fire ? { burning: [whole.fire.start as RoomName], spreadAt: nextSpreadTurn(0, random), burns: 0, rescuersAt: FIRE.rescuers.first, rescuersCome: 0 } : {}),
     stillTurns: 0, catsThatKnow: [], peakSuspicion: 0, biggestMeal: null,
     seed: Math.floor(random() * 2 ** 31), recorded: false,
   };
@@ -88,6 +92,12 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   }
   if (location.library) {
     t.alert(`📚 The library's rooms never stay put: every few turns, without warning, they turn and slide into new places. Somewhere in here is the Warlock's study. Watch the map.`);
+  }
+  if (location.fire) {
+    t.alert(`🔥 The ${location.fire.start} is on fire, and it's spreading! Nobody has eyes for anything else: anyone in your room can be struck without luring them first. Those caught by the flames can be eaten, until the fire moves past them. Wearing wood or cloth, the flames will burn you too. Help is coming from the street, and if you Lure someone, they might carry you out of here as a valuable.`);
+  }
+  if (location.prison) {
+    t.alert(`⛓️ Every cell here is locked, and each guard carries the key to one of them. Eat a guard, and their key is yours: that cell opens to you. The guards walk the same rounds, over and over.`);
   }
   if (location.market) {
     t.alert(`🏮 Everything here is for sale, and so are you. Nobody here is easy to impress (${location.market.allure} allure): the tiny folk are prey, but anyone bigger is a buyer. Lure one into your room without being seen through, and they'll buy you.`);
@@ -226,6 +236,15 @@ export function lure(hunt: Hunt, character: MimicCharacter, opts: TurnOptions = 
   t.holdStill(arrivals.length > 0);
   // Whoever came in faces a stealth check
   const sawThrough = t.stealth(arrivals);
+  // The Burning Gull: someone who fell for it, and didn't see through you, carries you out
+  if (location.fire && !t.over) {
+    const rescuer = t.hunt.party.find(a =>
+      stillInHunt(a) && a.isAttracted && a.location === t.hunt.mimicRoom && !sawThrough.has(a.id) && a.fire !== "fainted");
+    if (rescuer) {
+      carriedOut(t, rescuer);
+      return t.finish();
+    }
+  }
   // The Feywild Market: a buyer drawn in who didn't see through you buys you (a visitor first:
   // they're the ones who carry you somewhere new). Those who saw through you lose interest.
   if (location.market && !t.over) {
@@ -240,6 +259,44 @@ export function lure(hunt: Hunt, character: MimicCharacter, opts: TurnOptions = 
   }
   t.endTurn();
   return t.finish();
+}
+
+// ---------- Carried out of the fire (the Burning Gull) ----------
+
+/**
+ * Someone lured at the Burning Gull takes the mimic for a valuable worth saving and carries it out
+ * of the fire. Somewhere quiet, they set it down, and it eats them. The hunt is over (survived).
+ */
+function carriedOut(t: Turn, rescuer: PartyMember) {
+  const { character } = t;
+  const ap = getApReward(rescuer);
+  const learning = rollLearning(rescuer, character, t.random);
+  t.consume(`🔥 "This one's worth saving!" ${rescuer.name} heaves you up and staggers out through the smoke with you.`);
+  t.consume(`Down a quiet alley, ${rescuer.name} sets you down to catch their breath. They never catch it. +${ap} AP.`);
+  if (!character.carriedFromFire) {
+    t.update({ carriedFromFire: true });
+    t.evolve(`🏮 Burning Ambition! Of everything in the Gull, you were the one thing worth saving.`);
+  }
+  t.patchMember(rescuer.id, () => ({ isConsumed: true, isAlive: false, isAttracted: false, dragging: undefined }));
+  if (learning.newMaterials.length > 0) t.evolve(`New materials absorbed: ${learning.newMaterials.join(", ")}!`);
+  if (learning.newTraits.length > 0) t.evolve(`New traits assimilated: ${learning.newTraits.join(", ")}!`);
+  t.noteMeal(rescuer.name, ap);
+  t.feed(ap, {
+    learnedMaterials: [...new Set([...(character.learnedMaterials || []), ...learning.materials])],
+    learnedTraits: [...new Set([...(character.learnedTraits || []), ...learning.traits])],
+    adventurersEaten: withDiscovered(character.adventurersEaten, [rescuer]),
+    partyMembersEaten: character.partyMembersEaten + 1,
+    biggestMeal: withBiggestMeal(character.biggestMeal, rescuer.name, ap),
+    ...branchMealRecords(character, rescuer),
+  });
+  // Behind you, the Gull burns on: whoever's still in there, you'll never know
+  t.set({
+    fireEnd: "carriedOut",
+    party: t.hunt.party.map(a => stillInHunt(a) ? { ...a, isAlive: false, isAttracted: false, fled: true }
+      : a.isRoasted && !a.isConsumed ? { ...a, isRoasted: false, isBurned: true } : a),
+  });
+  t.system(`Carried out of the fire, and fed. The hunt is over.`);
+  t.record("survived");
 }
 
 // ---------- Being bought (the Feywild Market) ----------
@@ -318,9 +375,14 @@ function carriedOff(t: Turn, buyer: PartyMember, visitor: MarketVisitor) {
 
 // ---------- Strike ----------
 
-/** Whether a Strike has anything to strike: someone lured, a revealed rival here, or (under the fireworks) anyone here. */
+/** Everyone in the mimic's room is looking elsewhere: up at the fireworks, or at the fire (the Burning Gull). */
+export function distracted(hunt: Hunt): boolean {
+  return skyward(hunt) || !!hunt.location.fire;
+}
+
+/** Whether a Strike has anything to strike: someone lured, a revealed rival here, or (under the fireworks, or in the fire) anyone here. */
 export function canStrike(hunt: Hunt): boolean {
-  return !!rivalInRoom(hunt.rivals, hunt.mimicRoom)?.revealed || strikeCandidates(hunt.party, hunt.mimicRoom, skyward(hunt), hunt.location).length > 0;
+  return !!rivalInRoom(hunt.rivals, hunt.mimicRoom)?.revealed || strikeCandidates(hunt.party, hunt.mimicRoom, distracted(hunt), hunt.location).length > 0;
 }
 
 /** Strike (see strike.ts for the rules). With nothing in reach it takes no turn. */
@@ -339,8 +401,9 @@ export function strike(hunt: Hunt, character: MimicCharacter, opts: TurnOptions 
     return t.finish();
   }
 
-  // Under the fireworks, anyone in your room is staring at the sky: no need to lure them first
-  const looking = skyward(hunt);
+  // Under the fireworks, anyone in your room is staring at the sky (in the Burning Gull, at the
+  // fire): no need to lure them first, and nobody sees
+  const looking = distracted(hunt);
   const candidates = strikeCandidates(hunt.party, mimicRoom, looking, location);
   if (candidates.length === 0) {
     t.info("No adventurers are close enough to strike. Use Allure first.");
@@ -361,6 +424,10 @@ export function strike(hunt: Hunt, character: MimicCharacter, opts: TurnOptions 
     t.info(`${target.name} stands their ground right beside you. There's no luring this one: you go for them.`);
   } else if (!target.isAttracted && target.tarStuck === undefined && skyward(hunt)) {
     t.info(`🎆 ${target.name} is staring up at the fireworks, mouth open, right next to you.`);
+  } else if (!target.isAttracted && location.fire) {
+    t.info(target.fire === "fainted"
+      ? `🔥 ${target.name} lies senseless in the smoke, right beside you.`
+      : `🔥 ${target.name} is too busy with the fire to see you coming.`);
   }
   const seen = strikeWitnesses(hunt.party, target, mimicRoom, looking);
   t.react("strike", { excludeIds: [target.id] });
@@ -370,6 +437,9 @@ export function strike(hunt: Hunt, character: MimicCharacter, opts: TurnOptions 
   // Minor mimics always bite; so does anyone facing a giant too big to swallow yet
   if (needsPartialBites(character, target)) strikeBite(t, target, form, dice, seen);
   else strikeSwallow(t, target, form, dice, seen, looking);
+  // Missed (nothing taken from them): somewhere, that's a lead (the Salted Gull's lantern)
+  const after = t.hunt.party.find(a => a.id === target.id);
+  if (after && !after.isConsumed && (after.biteAp ?? 0) === (target.biteAp ?? 0)) t.missedStrike();
   t.endTurn();
   return t.finish();
 }
@@ -435,7 +505,7 @@ function rally(t: Turn, champion: PartyMember) {
 // room instead (unattracted, and more wary).
 function boltAway(t: Turn, target: PartyMember, extraSuspicion: number, hitsTaken?: number) {
   const room = escapeRoom(t.hunt.location, target.location, t.hunt.mimicRoom, t.random);
-  t.escape(`${target.name} bolts for the ${room}!`);
+  t.escape(room === target.location ? `${target.name} backs into the corner. There's nowhere to run.` : `${target.name} bolts for the ${room}!`);
   t.patchMember(target.id, a => ({ location: room, isAttracted: false, suspicion: a.suspicion + extraSuspicion, hitsTaken: hitsTaken ?? a.hitsTaken }));
 }
 
@@ -447,6 +517,7 @@ function strikeBite(t: Turn, target: PartyMember, form: Form, dice: number, seen
   }
   const bite = resolveBite(target, {
     dice, patience: t.stats.patience, form, knownMaterials: character.learnedMaterials, snowbound: !!t.hunt.location.snowbound, witnesses: seen,
+    fear: innateFear(target, character.branchTier),
   }, t.random);
   if (!bite.latched) {
     t.escape(`${target.name} sidesteps your lunge — your jaws snap shut on nothing!`);
@@ -521,7 +592,7 @@ const STRONGBOX_SHRUGS = [
 /** Swallow them whole, treasure and all (or lunge, miss, and be seen). */
 function strikeSwallow(t: Turn, target: PartyMember, form: Form, dice: number, seen: Witnesses, looking: boolean) {
   const { character } = t;
-  const meal = resolveSwallow(target, character, { dice, form, witnesses: seen }, t.random);
+  const meal = resolveSwallow(target, character, { dice, form, witnesses: seen, fear: innateFear(target, character.branchTier) }, t.random);
   t.say(meal.swallowed ? "attack" : "escape", meal.narrative);
 
   if (!meal.swallowed && meal.oblivious) {
@@ -739,7 +810,7 @@ export function eatStar(hunt: Hunt, character: MimicCharacter, opts: TurnOptions
 
 /**
  * Remains in your room are a cheap meal: an adventurer frozen at the Snowbound Lodge, or roasted
- * by the eruption at the Tear in Time. Easy to take (no roll, any size of mimic), but worth less,
+ * by the eruption at the Tear in Time or caught by the flames at the Burning Gull. Easy to take (no roll, any size of mimic), but worth less,
  * and they teach nothing: the flavor is locked in the ice, or burned away.
  */
 export function eatRemains(hunt: Hunt, character: MimicCharacter, id: string, opts: TurnOptions = {}): TurnResult {
@@ -748,7 +819,8 @@ export function eatRemains(hunt: Hunt, character: MimicCharacter, id: string, op
   if (!body || !(body.isFrozen || body.isRoasted) || body.isConsumed) return t.finish();
   const ap = remainsMealAp(body);
   if (body.isRoasted) {
-    t.consume(`You swallow ${body.name}, still warm from the mountain's fire. +${ap} AP.`);
+    const fire = hunt.location.fire ? "the flames" : "the mountain's fire";
+    t.consume(`You swallow ${body.name}, still warm from ${fire}. +${ap} AP.`);
     seenEating(t, gain => `Someone looks back to where ${body.name} fell in the ash. There's nothing there now. (+${gain} suspicion)`);
   } else {
     t.consume(`You crack ${body.name} free of the ice and swallow them, stiff and cold. +${ap} AP.`);
@@ -793,7 +865,7 @@ export function changeAppearance(hunt: Hunt, character: MimicCharacter, appearan
   const t = new Turn(hunt, character, opts);
   const resized = hasMagic(appearance, "Thimblewood") !== hasMagic(character.currentAppearance, "Thimblewood");
   if (resized) {
-    const kept = formsStillAllowed(character.forms, formTier({ ...character, currentAppearance: appearance }), character.mass, character, t.now);
+    const kept = formsStillAllowed(character.forms, effectiveTier({ ...character, currentAppearance: appearance }), character.mass, character, t.now);
     const activeId = character.forms[character.activeFormIndex]?.formId;
     t.update({ forms: kept, activeFormIndex: Math.max(0, kept.findIndex(f => f.formId === activeId)) });
     t.evolve(hasMagic(appearance, "Thimblewood")

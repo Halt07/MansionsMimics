@@ -6,12 +6,12 @@
 // Re-exported from ./gameData.
 // ============================================================
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { stillInHunt, type AdventurerTemplate, type PartyMember, type QualityList } from "./adventurerData";
+import { innateFear, stillInHunt, type AdventurerTemplate, type PartyMember, type QualityList } from "./adventurerData";
 import {
   getRoomContextMod, getRoomDistance, hasMagic, rollDice, shuffle, wornMagic, type AppearanceLike,
 } from "./core";
 import { quirkLine } from "./easterEggs";
-import { effectiveFormTier, formTier, getFormTierPenalties } from "./forms";
+import { effectiveFormTier, effectiveTier, getFormTierPenalties } from "./forms";
 import { FORM_ROOM_TYPE, ROOM_FORM_IDS, type HuntLocation, type RoomContextMod, type RoomName } from "./locationData";
 import { formFamily, type Form } from "./mimicData";
 import { isPerceptionSense, type Material, type Tier, type Trait, type UtilityTag } from "./vocabulary";
@@ -144,9 +144,10 @@ export function calcAllureInterest(
 }
 
 // roomContextMod: { plausibility: number, allure: number } — from getRoomContextMod()
+// fear: Discipline the adventurer loses to the mimic (see innateFear)
 export function allureCheck(
   baseAllure: number, plausibility: number, form: Form, currentAppearance: AppearanceLike, adventurer: PartyMember,
-  roomContextMod: Partial<RoomContextMod> = {}, random: () => number = Math.random,
+  roomContextMod: Partial<RoomContextMod> = {}, random: () => number = Math.random, fear = 0,
 ): AllureResult {
   // Base mimic allure dice = baseAllure + form modifier + room context
   let allureDice = baseAllure + (form.baseAllureModifier || 0) + (roomContextMod.allure || 0);
@@ -164,7 +165,7 @@ export function allureCheck(
   allureDice = Math.max(1, allureDice);
 
   // Adventurer resists with discipline + suspicion (wariness makes luring harder)
-  const resistDice = adventurer.discipline + Math.ceil(adventurer.suspicion / 2);
+  const resistDice = Math.max(1, adventurer.discipline - fear) + Math.ceil(adventurer.suspicion / 2);
   const mimicRoll = rollDice(allureDice, random);
   const advRoll = rollDice(resistDice, random);
   const success = mimicRoll >= advRoll;
@@ -205,7 +206,7 @@ export interface LureContext {
   /** How many rooms away the Lure reaches (see lureRange). */
   range: number;
   form: Form;
-  mimic: Pick<MimicCharacter, "baseAllure" | "currentAppearance">;
+  mimic: Pick<MimicCharacter, "baseAllure" | "currentAppearance" | "branchTier">;
   /** Effective Plausibility: it caps how much an adventurer's liking can help. */
   plausibility: number;
 }
@@ -220,14 +221,14 @@ export function resolveLure(party: readonly PartyMember[], ctx: LureContext, ran
   const arrivals: PartyMember[] = [];
   let suspicion = 0;
   const next = party.map(adv => {
-    if (!stillInHunt(adv) || adv.isAttracted) return adv;
+    if (!stillInHunt(adv) || adv.isAttracted || adv.fire === "fainted") return adv;
     if (getRoomDistance(ctx.location, ctx.mimicRoom, adv.location) > ctx.range) return adv;
     // Stuck in the tar, or never leaving their room (the Moat Serpents): however tempted, they can't come
     if ((adv.tarStuck !== undefined || adv.stationary) && adv.location !== ctx.mimicRoom) return adv;
     // The Siege Champion can't be lured at all
     if (adv.behavior === "unshakeable") return adv;
     // The Feywild Market: nobody there is easy to impress
-    const result = allureCheck(ctx.mimic.baseAllure + (ctx.location.market?.allure ?? 0), ctx.plausibility, ctx.form, ctx.mimic.currentAppearance || {}, adv, roomMod, random);
+    const result = allureCheck(ctx.mimic.baseAllure + (ctx.location.market?.allure ?? 0), ctx.plausibility, ctx.form, ctx.mimic.currentAppearance || {}, adv, roomMod, random, innateFear(adv, ctx.mimic.branchTier, ctx.location));
     suspicion += result.suspicionChange;
     const drawnIn = result.success && adv.location !== ctx.mimicRoom;
     attempts.push({ member: adv, result, drawnIn });
@@ -279,7 +280,7 @@ export function resolveStealth(arrivals: readonly PartyMember[], ctx: StealthCon
   const roomMod = getRoomContextMod(ctx.form.id, ctx.location.id, ctx.mimicRoom);
   // Nobody came in: nothing to check, and nobody to notice a second Library
   if (arrivals.length === 0) return { roomMod, checks: [], duplicateRoom: null, suspicion: 0 };
-  const ownTier = formTier(ctx.mimic);
+  const ownTier = effectiveTier(ctx.mimic);
   const checks = arrivals.map(member => ({
     member,
     quirk: quirkLine(member, ctx.form.name, random),

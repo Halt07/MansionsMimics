@@ -11,6 +11,8 @@ export const ACHIEVEMENT_STYLES: Record<AchievementId, { text: string; box: stri
   caveatEmptor:      { text: "text-violet-300", box: "bg-violet-400/10 border-violet-400/40" },
   hotGoods:          { text: "text-orange-400", box: "bg-orange-500/10 border-orange-500/40" },
   alongForTheRide:   { text: "text-amber-200",  box: "bg-amber-200/10 border-amber-200/40" },
+  playingWithFire:   { text: "text-red-300",    box: "bg-red-400/10 border-red-400/40" },
+  burningAmbition:   { text: "text-amber-300",  box: "bg-amber-400/10 border-amber-400/40" },
   cultOfPersonality: { text: "text-yellow-200", box: "bg-yellow-200/10 border-yellow-200/40" },
   cannibal:          { text: "text-rose-400",   box: "bg-rose-500/10 border-rose-500/40" },
   connoisseur:       { text: "text-emerald-400", box: "bg-emerald-500/10 border-emerald-500/40" },

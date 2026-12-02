@@ -190,5 +190,10 @@ export default async function ({ gameData: m, ok }) {
   // ---------- dressing for it ----------
   const fits = (form, room) => m.getRoomContextMod(form, 'hollow_court', room).plausibility;
   ok(fits('giant_throne', 'Throne Hall') > 0 && fits('apex_castle_gate', 'Gatehouse') > 0 && fits('grand_vault', 'Treasury') > 0, 'your throne in the Throne Hall, a gate at the Gatehouse, a vault in the Treasury');
+  ok(fits('apex_hoard', 'Treasury') > 0 && fits('apex_drawbridge', 'Gatehouse') > 0 && fits('apex_siege_tower', 'Gatehouse') > 0 && fits('apex_colossus', 'Great Hall') > 0,
+    'each Sovereign form has somewhere it fits in: the Hoard in the Treasury, the Drawbridge and Siege Tower at the Gatehouse, the Colossus in the Great Hall');
+  ok(fits('apex_hoard', 'Gatehouse') < 0 && fits('apex_drawbridge', 'Great Hall') < 0 && fits('apex_siege_tower', 'Throne Hall') <= 0 && fits('apex_siege_tower', 'Treasury') < 0,
+    '…and is out of place deeper in (or, for the gold, out at the gate)');
+  ok(['apex_hoard', 'apex_drawbridge', 'apex_siege_tower'].every((id) => !m.ROOM_FORM_IDS.has(id)), 'none of them is a room, so none takes the duplicate-room suspicion here');
   ok(court.locationCreatures.every((c) => m.creatureEmoji(c.name) !== m.CREATURE_EMOJI_FALLBACK), 'moat eels, castle bats, court mice and gilded beetles');
 }

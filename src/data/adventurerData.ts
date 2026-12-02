@@ -6,7 +6,7 @@
 // ============================================================
 import {
   type AdventurerType, type CompanionType, type InteractionStyle, type Material,
-  type PerceptionSense, type TeachableTrait, type Tier, type Trait, type UtilityTag,
+  type BranchTier, type PerceptionSense, type TeachableTrait, type Tier, type Trait, type UtilityTag,
 } from "./vocabulary";
 import type { LocationId, RoomName } from "./locationData";
 
@@ -63,6 +63,8 @@ export interface CompanionOption {
   readonly behavior?: BehaviorId;
   /** Chance (0–1) that a spawned companion actually has `behavior` (default 1: always). */
   readonly behaviorChance?: number;
+  /** Afraid of nothing, not even a Primordial mimic (see innateFear). */
+  readonly fearless?: boolean;
 }
 
 /**
@@ -120,6 +122,19 @@ export interface AdventurerTemplate {
   readonly convertedName?: string;
   /** Something valuable carried, swallowed along with them when consumed whole (not by bites). */
   readonly treasure?: Treasure;
+  /** Afraid of nothing, not even a Primordial mimic (see innateFear). Set from a companion's option. */
+  readonly fearless?: boolean;
+  /**
+   * Walks a set round instead of wandering (the Prison of the Damned's guards: see `prison` on the
+   * location, and Turn.prisonRounds). Unlike a stationary adventurer, it notices everything.
+   */
+  readonly patrols?: boolean;
+  /**
+   * The Burning Gull: comes in from the street every few turns while the fire burns (see
+   * Turn.blaze), never part of the party at the start (see isTemplateEligible).
+   * Could be used in future locations as well
+   */
+  readonly rescuer?: boolean;
 }
 
 // ============================================================
@@ -760,6 +775,125 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     lootMaterials: ["Linen", "Wool"],
     lootTraits: ["Musty"],
     partialLoot: ["a long-overdue library book", "a moth-eaten scarf", "a bookmark from a shop that closed years ago"],
+  },
+  // ── The Prison of the Damned: its guards walk their rounds (see `prison` on the location); the
+  //    prisoners never leave their cells, except when the guards move them ──
+  {
+    name: "Jailer", type: "Warrior", discipline: 4, baseSuspicion: 3, constitution: 4, interactionStyle: "sight",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Counts the cells on the west side every round, out loud", "Has never lost a prisoner, and says so", "Rattles every lock twice"],
+    appliedQuirk: "{name} gives the {form} a hard kick, just to hear what it sounds like.",
+    alluringQualities: { materials: ["Iron", "Steel"], traits: ["Iron-Banded", "Locked", "Reinforced"], tags: ["Defensive", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 3, weight: 1, text: 0, magical: 0, social: 0, spatial: 3, environmental: 1, acoustic: 2, presence: 1 },
+    lootMaterials: ["Iron", "Steel"],
+    lootTraits: ["Tally Marks"],
+    partialLoot: ["a ring of iron keys", "a cudgel worn smooth", "a page of the roll call"],
+  },
+  {
+    name: "Turnkey", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 3, interactionStyle: "touch",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Whistles the same four notes on every round", "Slips the prisoners extra bread when nobody's looking", "Leans on anything that will hold him"],
+    appliedQuirk: "{name} leans on the {form} for a rest, and sighs.",
+    alluringQualities: { materials: ["Brass", "Wool"], traits: ["Worn", "Upholstered"], tags: ["Comfort", "Seating"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 2, text: 0, magical: 0, social: 1, spatial: 1, environmental: 1, acoustic: 1, presence: 1 },
+    lootMaterials: ["Brass", "Wool"],
+    lootTraits: ["Pitted"],
+    partialLoot: ["a heel of stale bread", "a brass key on a string", "a moth-eaten mitten"],
+  },
+  {
+    name: "Beastkeeper", type: "Ranger", discipline: 4, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Covered in scratches, and proud of every one", "Calls the Beast Pit's prisoners \"my lovelies\"", "Carries a bucket of something that used to be meat"],
+    appliedQuirk: "{name} sloshes the bucket onto the {form} by mistake, and doesn't apologise.",
+    alluringQualities: { materials: ["Cowhide", "Boarhide", "Horn"], traits: ["Foul", "Rough-Hewn"], tags: ["Rural", "Storage"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 0, magical: 0, social: 0, spatial: 2, environmental: 3, acoustic: 2, presence: 2 },
+    lootMaterials: ["Cowhide", "Boarhide"],
+    lootTraits: ["Foul"],
+    partialLoot: ["a bloodied leather glove", "a muzzle strap", "a whistle no person can hear"],
+  },
+  {
+    name: "Prison Warden", type: "Nobility", discipline: 5, baseSuspicion: 4, constitution: 3, interactionStyle: "sight",
+    group: "commoners",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Keeps a ledger of every object in the prison", "Has had three cells built for things that haven't been caught yet", "Never raises his voice"],
+    appliedQuirk: "{name} consults a ledger, then the {form}, then the ledger again.",
+    alluringQualities: { materials: ["Mahogany", "Velvet", "Blacksteel"], traits: ["Heraldic Crest", "Polished", "Locked"], tags: ["Authority", "Knowledge"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 3, magical: 1, social: 2, spatial: 3, environmental: 0, acoustic: 1, presence: 2 },
+    lootMaterials: ["Mahogany", "Blacksteel"],
+    lootTraits: ["Heraldic Crest"],
+    partialLoot: ["a page from the prison ledger", "a signet ring", "a velvet glove"],
+  },
+  {
+    name: "Condemned Brigand", type: "Rogue", discipline: 3, baseSuspicion: 3, constitution: 3, interactionStyle: "touch",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Hangs at dawn, and has stopped pretending not to mind", "Picks at the lock with a fish bone", "Has scratched a calendar into the wall"],
+    appliedQuirk: "{name} runs a thumb along the {form}, looking for anything that could open a lock.",
+    alluringQualities: { materials: ["Gold", "Silver"], traits: ["Thieves' Mark", "Gilded"], tags: ["Valuable"] },
+    perceptionAffinity: { material: 2, structure: 1, weight: 2, text: 0, magical: 0, social: 1, spatial: 1, environmental: 1, acoustic: 1, presence: 1 },
+    lootMaterials: ["Cowhide", "Iron"],
+    lootTraits: ["Thieves' Mark"],
+    partialLoot: ["a sharpened fish bone", "a scrap of a confession", "a torn shirt cuff"],
+  },
+  {
+    name: "Chained Ogre", type: "Beast", discipline: 2, baseSuspicion: 1, constitution: 6, interactionStyle: "touch",
+    group: "supernatural", minTier: "Grand",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Chained at the wrists, ankles and neck", "Hums lullabies to the rats", "Very, very hungry"],
+    appliedQuirk: "{name} sniffs the {form} hopefully, in case it's food.",
+    alluringQualities: { materials: ["Boarhide", "Oak"], traits: ["Foul", "Rough-Hewn"], tags: ["Dining", "Comfort"] },
+    perceptionAffinity: { material: 0, structure: 1, weight: 2, text: 0, magical: 0, social: 0, spatial: 0, environmental: 2, acoustic: 1, presence: 1 },
+    lootMaterials: ["Boarhide", "Iron"],
+    lootTraits: ["Foul"],
+    partialLoot: ["a link of broken chain", "a gnawed ox bone", "a tuft of coarse hair"],
+  },
+  {
+    name: "Disgraced Knight", type: "Warrior", discipline: 5, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Still polishes the buckle of a belt they took his sword from", "Insists on being addressed as Sir", "Was framed, he says, and might have been"],
+    appliedQuirk: "{name} straightens up and salutes the {form}, out of old habit.",
+    alluringQualities: { materials: ["Steel", "Velvet"], traits: ["Heraldic Crest", "Polished"], tags: ["Defensive", "Authority"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 1, magical: 0, social: 2, spatial: 2, environmental: 0, acoustic: 1, presence: 2 },
+    lootMaterials: ["Steel", "Velvet"],
+    lootTraits: ["Heraldic Crest"],
+    partialLoot: ["a tarnished belt buckle", "a torn tabard", "a lock of a lady's hair"],
+  },
+  {
+    name: "Mad Poisoner", type: "Artificer", discipline: 4, baseSuspicion: 4, constitution: 2, interactionStyle: "spell",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Mixes poisons from the mould on the walls", "Talks to his own reflection in the water bucket", "Smells everything before he touches it"],
+    appliedQuirk: "{name} sniffs the {form} carefully, then licks it.",
+    alluringQualities: { materials: ["Clear Glass", "Smoked Glass"], traits: ["Fragrant", "Arcane Sigil", "Guild Mark"], tags: ["Knowledge"] },
+    perceptionAffinity: { material: 2, structure: 0, weight: 0, text: 1, magical: 2, social: 0, spatial: 0, environmental: 3, acoustic: 0, presence: 2 },
+    lootMaterials: ["Smoked Glass", "Clear Glass"],
+    lootTraits: ["Fragrant"],
+    partialLoot: ["a vial of something green", "a page of recipes", "a stained apron string"],
+  },
+  {
+    name: "Caged Harpy", type: "Beast", discipline: 4, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
+    group: "supernatural", minTier: "Grand",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Screeches whenever a guard goes by", "Has lined her cage with stolen buttons", "Can't stand being looked at"],
+    appliedQuirk: "{name} cocks her head at the {form}, eyeing anything that shines.",
+    alluringQualities: { materials: ["Gold", "Silver", "Crystal"], traits: ["Gilded", "Polished", "Radiant"], tags: ["Valuable", "Decor"] },
+    perceptionAffinity: { material: 1, structure: 0, weight: 0, text: 0, magical: 1, social: 0, spatial: 3, environmental: 1, acoustic: 3, presence: 2 },
+    lootMaterials: ["Horn", "Silver"],
+    lootTraits: ["Foul"],
+    partialLoot: ["a long grey feather", "a stolen button", "a talon clipping"],
   },
   // ── The Feywild Market: the tiny folk (prey, even for a Minor mimic), then the buyers (see Market) ──
   {
@@ -1573,7 +1707,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
       options: [
         {
           nameSuffix: "'s Giant Goose", type: "AnimalCompanion", ap: 6, discipline: 2, constitution: 4, weight: 2,
-          description: "A goose the size of a draft horse, ill-tempered and very, very loud.",
+          description: "A goose the size of a draft horse, ill-tempered and very, very loud.", fearless: true,
           group: "giantKin", wholeMealMass: 32, behavior: "keenHearing",
           perceptionAffinity: { material: 0, structure: 0, weight: 1, text: 0, magical: 0, social: 0, spatial: 1, environmental: 1, acoustic: 2, presence: 1 },
           lootTraits: ["Soft"],
@@ -1581,7 +1715,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
         },
         {
           nameSuffix: "'s Golden Goose", type: "AnimalCompanion", ap: 8, discipline: 2, constitution: 4, weight: 1,
-          description: "The prized goose itself, its feathers gleaming like coins. Guarded jealously, and just as loud.",
+          description: "The prized goose itself, its feathers gleaming like coins. Guarded jealously, and just as loud.", fearless: true,
           group: "giantKin", wholeMealMass: 32, behavior: "keenHearing",
           perceptionAffinity: { material: 0, structure: 0, weight: 1, text: 0, magical: 0, social: 0, spatial: 1, environmental: 1, acoustic: 2, presence: 1 },
           lootMaterials: ["Golden Goose Down"],
@@ -1817,7 +1951,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── Port City of Lonmouth (Standard+; two places in each party are theirs) ──
   {
     name: "Fishwife", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 3, interactionStyle: "sight",
-    group: "commoners", locations: ["lonmouth"],
+    group: "commoners", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Fragrant"] },
     quirks: ["Prices everything she lays eyes on", "Can smell a bad catch from across the market"],
     appliedQuirk: "{name} sizes up the {form} as if deciding what it would fetch at market.",
@@ -1829,7 +1963,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Dockhand", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 4, interactionStyle: "touch",
-    group: "commoners", locations: ["lonmouth"],
+    group: "commoners", locations: ["lonmouth", "burning_gull"],
     quirks: ["Lifts anything to see how heavy it is", "Whistles shanties at work"],
     appliedQuirk: "{name} grabs the {form} by a corner and tries to heave it onto a cart.",
     alluringQualities: { materials: ["Oak", "Iron", "Burlap"], traits: ["Reinforced", "Iron-Banded", "Briny"], tags: ["Storage", "Structural"] },
@@ -1854,7 +1988,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   {
     // The Harbormaster's opposite: drawn to the Thieves' Mark, put off by the Guild Mark
     name: "Smuggler", type: "Rogue", discipline: 3, baseSuspicion: 3, constitution: 3, interactionStyle: "touch",
-    group: "common", locations: ["lonmouth"],
+    group: "common", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Guild Mark"] },
     quirks: ["Knocks on things to find the hollow ones", "Keeps one eye on the harbormaster"],
     appliedQuirk: "{name} raps on the {form}, listening for a false bottom.",
@@ -1866,7 +2000,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   },
   {
     name: "Sailor on Shore Leave", type: "Warrior", discipline: 2, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
-    group: "common", locations: ["lonmouth"],
+    group: "common", locations: ["lonmouth", "burning_gull"],
     repelledBy: { traits: ["Fresh"] },
     quirks: ["Can't walk straight on dry land", "Sings louder after every tavern"],
     appliedQuirk: "{name} stumbles into the {form} and apologizes to it.",
@@ -1875,6 +2009,81 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     lootMaterials: ["Linen", "Brass"],
     lootTraits: ["Tally Marks"],
     partialLoot: ["a knot of old rigging", "a sailor's earring", "a battered tin cup"],
+  },
+
+  // ── The Burning Gull (the Salted Gull on fire; with the four Lonmouth regulars above) ──
+  {
+    name: "Landlord of the Gull", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    group: "commoners", locations: ["burning_gull"],
+    repelledBy: { traits: ["Foul"] },
+    quirks: ["Counts the takings twice a night", "Knows every stick of furniture in the place"],
+    appliedQuirk: "{name} squints at the {form}, trying to remember buying it.",
+    alluringQualities: { materials: ["Oak", "Brass", "Iron"], traits: ["Locked", "Iron-Banded", "Smoky"], tags: ["Valuable", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 1, magical: 0, social: 2, spatial: 3, environmental: 1, acoustic: 1, presence: 1 },
+    lootMaterials: ["Brass", "Oak"],
+    lootTraits: ["Tally Marks"],
+    partialLoot: ["a ring of cellar keys", "a scorched apron", "the night's tally, half burned"],
+  },
+  {
+    name: "Barmaid", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 3, interactionStyle: "sight",
+    group: "commoners", locations: ["burning_gull"],
+    repelledBy: { traits: ["Dusty"] },
+    quirks: ["Carries six tankards without spilling one", "Has heard every sailor's story twice"],
+    appliedQuirk: "{name} wipes a smear of soot off the {form} out of pure habit.",
+    alluringQualities: { materials: ["Pine", "Brass", "Linen"], traits: ["Polished", "Smooth", "Fresh"], tags: ["Dining", "Entertainment"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 0, magical: 0, social: 3, spatial: 2, environmental: 1, acoustic: 2, presence: 2 },
+    lootMaterials: ["Linen", "Pine"],
+    lootTraits: ["Fresh"],
+    partialLoot: ["a damp bar cloth", "a fistful of tips", "a singed hair ribbon"],
+  },
+  {
+    name: "Tavern Cook", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 4, interactionStyle: "touch",
+    group: "commoners", locations: ["burning_gull"],
+    repelledBy: { traits: ["Musty"] },
+    quirks: ["Blames the fire on the new kitchen boy", "Won't leave without the good pan"],
+    appliedQuirk: "{name} raps the {form} with a ladle, as if testing a loaf.",
+    alluringQualities: { materials: ["Iron", "Oak", "Cowhide"], traits: ["Smoky", "Fragrant", "Worn"], tags: ["Dining", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 1, weight: 2, text: 0, magical: 0, social: 1, spatial: 1, environmental: 3, acoustic: 1, presence: 1 },
+    lootMaterials: ["Iron", "Cowhide"],
+    lootTraits: ["Smoky"],
+    partialLoot: ["a blackened ladle", "a string of onions", "a burned oven mitt"],
+  },
+  // The Gull's rescuers: in from the street while it burns (never there at the start)
+  {
+    name: "Night Watchman", type: "Warrior", discipline: 3, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    group: "common", locations: ["burning_gull"], rescuer: true,
+    repelledBy: { traits: ["Thieves' Mark"] },
+    quirks: ["Blows his whistle at the fire, as if it might stop", "Takes names, even now"],
+    appliedQuirk: "{name} holds up a lantern to the {form}, squinting through the smoke.",
+    alluringQualities: { materials: ["Iron", "Brass", "Oak"], traits: ["Heraldic Crest", "Reinforced", "Locked"], tags: ["Valuable", "Structural"] },
+    perceptionAffinity: { material: 1, structure: 2, weight: 1, text: 1, magical: 0, social: 2, spatial: 2, environmental: 2, acoustic: 2, presence: 2 },
+    lootMaterials: ["Brass", "Iron"],
+    lootTraits: ["Heraldic Crest"],
+    partialLoot: ["a watchman's whistle", "a dented lantern", "a smoke-blackened badge"],
+  },
+  {
+    name: "Neighbor with a Bucket", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 3, interactionStyle: "touch",
+    group: "commoners", locations: ["burning_gull"], rescuer: true,
+    repelledBy: { traits: ["Foul"] },
+    quirks: ["Came out in a nightshirt", "Has been saying the Gull would burn for years"],
+    appliedQuirk: "{name} sloshes half a bucket over the {form}, just in case.",
+    alluringQualities: { materials: ["Pine", "Wool", "Iron"], traits: ["Worn", "Rustic", "Smoky"], tags: ["Dining", "Storage"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 2, text: 0, magical: 0, social: 2, spatial: 1, environmental: 2, acoustic: 1, presence: 1 },
+    lootMaterials: ["Wool", "Pine"],
+    lootTraits: ["Smoky"],
+    partialLoot: ["a dripping bucket", "a soggy nightcap", "a wet sack"],
+  },
+  {
+    name: "Harbor Fire Warden", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 5, interactionStyle: "touch",
+    group: "commoners", locations: ["burning_gull"], rescuer: true,
+    repelledBy: { traits: ["Fragrant"] },
+    quirks: ["Has pulled sailors out of burning ships", "Counts heads, every time"],
+    appliedQuirk: "{name} slaps the {form} with a wet sack, checking it isn't smouldering.",
+    alluringQualities: { materials: ["Cowhide", "Iron", "Burlap"], traits: ["Iron-Banded", "Briny", "Smoky"], tags: ["Storage", "Coastal"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 2, text: 0, magical: 0, social: 1, spatial: 2, environmental: 3, acoustic: 1, presence: 1 },
+    lootMaterials: ["Cowhide", "Burlap"],
+    lootTraits: ["Briny"],
+    partialLoot: ["a fire hook", "a scorched leather hood", "a coil of wet rope"],
   },
 
   // ── The Old Academy (Greater+; everyone else there is a magic user) ──
@@ -2095,7 +2304,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── The Tear in Time (Primordial's hunting ground) ──
   // They teach only what can be learned elsewhere, so Master of Disguise never needs the Tear
   {
-    name: "Cave Hunter", type: "Hunter", discipline: 5, baseSuspicion: 3, constitution: 4, interactionStyle: "touch",
+    name: "Cave Hunter", type: "Hunter", discipline: 6, baseSuspicion: 3, constitution: 4, interactionStyle: "touch",
     group: "beyondApex", locations: ["tear_in_time"],
     // Spoiled meat is no meal, and a carcass draws bigger predators than he wants to meet
     repelledBy: { traits: ["Foul"] },
@@ -2114,7 +2323,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     },
   },
   {
-    name: "Firekeeper", type: "Commoner", discipline: 3, baseSuspicion: 1, constitution: 2, interactionStyle: "sight",
+    name: "Firekeeper", type: "Commoner", discipline: 4, baseSuspicion: 1, constitution: 2, interactionStyle: "sight",
     group: "beyondApex", locations: ["tear_in_time"],
     repelledBy: { traits: ["Cold to Touch"] },
     quirks: ["Never lets the fire go out", "Warms anything that looks cold"],
@@ -2126,7 +2335,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a fire-blackened stick", "a pouch of tinder", "a scorched fur mitten"],
   },
   {
-    name: "Cave Painter", type: "Bard", discipline: 4, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
+    name: "Cave Painter", type: "Bard", discipline: 5, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
     group: "beyondApex", locations: ["tear_in_time"],
     quirks: ["Traces every new shape on the cave wall", "Stares a long time at outlines"],
     appliedQuirk: "{name} squints at the {form}, then starts sketching it in ochre.",
@@ -2137,7 +2346,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a lump of red ochre", "a charcoal-stained finger bone", "a brush of moss and fat"],
   },
   {
-    name: "Tribal Elder", type: "Druid", discipline: 5, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
+    name: "Tribal Elder", type: "Druid", discipline: 6, baseSuspicion: 3, constitution: 2, interactionStyle: "sight",
     group: "beyondApex", locations: ["tear_in_time"],
     quirks: ["Speaks to the spirit in every stone", "Leaves offerings on anything strange"],
     appliedQuirk: "{name} lays a bundle of herbs on the {form} and murmurs to it.",
@@ -2148,7 +2357,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a string of carved bone beads", "a bundle of dried herbs", "a feathered headdress"],
   },
   {
-    name: "Woolly Mammoth", type: "Beast", discipline: 4, baseSuspicion: 1, constitution: 8, interactionStyle: "touch",
+    name: "Woolly Mammoth", type: "Beast", discipline: 5, baseSuspicion: 1, constitution: 8, interactionStyle: "touch",
     group: "beyondApex", locations: ["tear_in_time"],
     repelledBy: { traits: ["Smoky"] },
     quirks: ["Rubs its flank against anything solid", "Trumpets at whatever won't get out of its way"],
@@ -2160,7 +2369,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     partialLoot: ["a tuft of russet wool", "a chip of tusk ivory", "a clump of matted fur"],
   },
   {
-    name: "Raptor", type: "Beast", discipline: 4, baseSuspicion: 4, constitution: 3, interactionStyle: "touch",
+    name: "Raptor", type: "Beast", discipline: 5, baseSuspicion: 4, constitution: 3, interactionStyle: "touch",
     group: "beyondApex", locations: ["tear_in_time"],
     // Fast and jumpy: an extra die against a Strike, and gone from the room if it slips one
     behavior: "elusive",
@@ -2291,6 +2500,17 @@ export type PartyMember = Omit<AdventurerTemplate, "type" | "group"> & {
    */
   costume?: string;
   trueName?: string;
+  /** A prison guard (see `patrols`): the stop on its round it's heading for next (an index into its route). */
+  patrolStep?: number;
+  /**
+   * The Burning Gull: what they're doing about the fire. Fighting it (from a room next to the
+   * flames, falling back a room each time the fire reaches theirs), running for a way out,
+   * overcome by the smoke (they can't move unless someone drags them, and the flames take them
+   * more easily), or come in from the street to find someone who has fainted.
+   */
+  fire?: "fighting" | "fleeing" | "fainted" | "rescuing";
+  /** The Burning Gull: the fainted companion they're dragging toward the door (their id). */
+  dragging?: string;
 };
 
 /**
@@ -2300,6 +2520,29 @@ export type PartyMember = Omit<AdventurerTemplate, "type" | "group"> & {
  */
 export const stillInHunt = (a: PartyMember): boolean =>
   a.isAlive && !a.isConsumed && !a.fled && !a.isDisappeared && !a.isConverted && !a.isFrozen && !a.isRoasted && !a.isBurned && !a.isSunk;
+
+/** Discipline lost to a Primordial mimic: something in every adventurer remembers the first one. */
+export const PRIMORDIAL_FEAR = 1;
+/** Things that can't feel fear. */
+const FEARLESS_TYPES: readonly (AdventurerType | CompanionType)[] = ["Construct", "Undead"];
+
+/**
+ * Innate fear: how much Discipline `adventurer` loses against this mimic when resisting a Lure, a
+ * Strike or a bite's hold (never in the stealth checks: fear doesn't make anyone less watchful).
+ * Nobody is afraid who can't feel fear (Constructs, the Undead), whose trade is facing mimics (the
+ * mimic hunters), who is only shopping (a buyer at the Feywild Market, `location`), or who is a goose.
+ */
+export function innateFear(
+  adventurer: Pick<PartyMember, "type" | "isMimicHunter" | "fearless" | "tiny">,
+  branchTier: BranchTier | null | undefined,
+  location?: { readonly market?: unknown },
+): number {
+  if (branchTier !== "Primordial") return 0;
+  if (adventurer.isMimicHunter || adventurer.fearless || FEARLESS_TYPES.includes(adventurer.type)) return 0;
+  // A buyer (see isBuyer in ./events): the market's own test, repeated here to keep this module free of rules
+  if (location?.market && !adventurer.tiny) return 0;
+  return PRIMORDIAL_FEAR;
+}
 
 // ============================================================
 // AP REWARDS & LOOT FALLBACKS
