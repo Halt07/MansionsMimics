@@ -506,6 +506,11 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   // open, for the usual RARE_LOCATION_HUNTS. A mimic too small for it is made its smallest tier
   // (with at least that tier's smallest mass); one too big (an Apex mimic at the Gull) can't go
   // unless Thimblewood makes it small enough, so the button says so instead.
+  const RELIQUARY = LOCATIONS.find(l => l.id === "hollow_reliquary")!;
+  const NEST = LOCATIONS.find(l => l.id === "mimic_nest")!;
+  const SHIP = LOCATIONS.find(l => l.id === "sinking_ship")!;
+  const MARKET = LOCATIONS.find(l => l.id === "feywild_market")!;
+  const CARAVAN = LOCATIONS.find(l => l.id === "traveling_caravan")!;
   const LIBRARY = LOCATIONS.find(l => l.id === "endless_library")!;
   const GULL = LOCATIONS.find(l => l.id === "burning_gull")!;
   const devRareFit = (loc: HuntLocation): "fits" | "tooSmall" | "tooBig" => {
@@ -793,7 +798,13 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
                   ? "take away the Tear in Time (saved)"
                   : `give the Tear in Time: Apex, ${TIME_TEAR_MASS}+ mass, ${TIME_TEAR_MAGIC_USERS} magic users (saved)`}
               </Button>
-              {/* Open or close the Endless Library and the Burning Gull for this mimic (see devToggleRare) */}
+              {/* Open or close a rare location for this mimic (see devToggleRare): the ones that come
+                  up at random, and the Burning Gull, whose lead is down to luck */}
+              {devRareButton(RELIQUARY)}
+              {devRareButton(NEST)}
+              {devRareButton(SHIP)}
+              {devRareButton(MARKET)}
+              {devRareButton(CARAVAN)}
               {devRareButton(LIBRARY)}
               {devRareButton(GULL)}
               {/* Make this mimic Eternal or not, to check the Long After and its card. Saved. */}
