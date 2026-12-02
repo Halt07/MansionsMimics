@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { EyeOff } from "lucide-react";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import {
-  HOLIDAYS, LOCATIONS, TIER_ORDER, branchLocationOpen, formTier, getAdjacentRooms, getSeasonalForms, isLocationAvailable, initiallySealed, locationBurn, openRooms, plural, sealedView, seasonEnd, today,
+  HOLIDAYS, LOCATIONS, TIER_ORDER, branchLocationOpen, formTier, getAdjacentRooms, getSeasonalForms, isLocationAvailable, locationBurn, openRooms, plural, seasonEnd, startView, today,
   type BranchTier, type Holiday, type HuntLocation, type RoomName,
 } from "@/data/gameData";
 import { Card, CardContent } from "@/components/ui/card";
@@ -130,7 +130,7 @@ export function LocationSelect({ onChoose, onChooseForms }: LocationSelectProps)
                     <p className={`${BRANCH_CARDS[loc.branch].badge} text-[11px] font-cinzel uppercase tracking-wide mb-1`}>
                       {BRANCH_CARDS[loc.branch].icon} Beyond the Apex · {character.branchTier === loc.branch
                         ? BRANCH_CARDS[loc.branch].home
-                        : `step through and you become ${loc.branch}. The other paths close behind you`}
+                        : `step through and you become ${loc.branch}. Other paths close behind you`}
                     </p>
                   )}
                   {loc.rare && character.rareLocation && (
@@ -214,7 +214,7 @@ export function RoomSelect({ onConfirm, onBack }: RoomSelectProps) {
               <p id={`${ids}-${i}-next`} className="text-[11px] text-muted-foreground">
                 {location.library
                   ? "The only way in. After that, the rooms move."
-                  : `Adjacent: ${getAdjacentRooms(sealedView(location, initiallySealed(location)), room).join(", ")}`}
+                  : `Adjacent: ${getAdjacentRooms(startView(location), room).join(", ")}`}
               </p>
             </CardContent>
           </Card>

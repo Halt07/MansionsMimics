@@ -56,7 +56,8 @@ export function escapeRoom(
   location: HuntLocation, fromRoom: RoomName, mimicRoom: RoomName | null, random: () => number = Math.random,
 ): RoomName {
   const adjacent = getAdjacentRooms(location, fromRoom).filter(r => r !== mimicRoom);
-  const options = adjacent.length > 0 ? adjacent : location.rooms.filter(r => r !== mimicRoom && r !== fromRoom);
+  // A locked cell in the Prison of the Damned: no way out
+  const options = adjacent.length > 0 || location.prison ? adjacent : location.rooms.filter(r => r !== mimicRoom && r !== fromRoom);
   return options.length > 0 ? options[Math.floor(random() * options.length)] : fromRoom;
 }
 

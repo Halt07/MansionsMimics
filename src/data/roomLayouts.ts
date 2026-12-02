@@ -58,6 +58,14 @@ const ROOM_LAYOUTS: { readonly [L in LocationId]: Readonly<Record<RoomOf<L>, Cel
   },
   tear_in_time: { "Smoking Slopes": [0, 0], "Cave Mouth": [1, 0], "Tar Pits": [0, 1], "Mammoth Trail": [1, 1], "Fern Thicket": [0, 2], "The Tear": [1, 2] },
   // The Endless Library's rooms move (see library on the location): this is its first pattern's first arrangement
+  // Two cell blocks either side of the yard, a cell above and below each (the guardroom between
+  // the top two, the warden's office between the bottom two: neither opens onto a cell). The
+  // galleries joining those two to both blocks show as stairs: the guards' rounds run round them
+  prison_of_the_damned: {
+    "Condemned Cell": [0, 0], "Guardroom": [1, 0], "Debtors' Cell": [2, 0],
+    "West Block": [0, 1], "Yard": [1, 1], "East Block": [2, 1],
+    "Beast Pit": [0, 2], "Warden's Office": [1, 2], "Oubliette": [2, 2],
+  },
   endless_library: { "Map Room": [0, 0], "Spiral Stair": [1, 0], "Scroll Vault": [2, 0], "Reading Room": [0, 1], "Main Entrance": [1, 1], "Card Catalogue": [2, 1], "Forbidden Section": [0, 2], "Bestiary Stacks": [1, 2], "Warlock's Study": [2, 2] },
   feywild_market: { "Mushroom-Ring Gate": [0, 0], "Glimmer Stalls": [1, 0], "Moonlit Fountain": [0, 1], "Thornbriar Tent": [1, 1], "Hollow-Tree Stall": [0, 2], "Toadstool Tavern": [1, 2] },
   curio_shop: { "Display Window": [0, 0], "Shop Floor": [1, 0], "Back Room": [0, 1], "Appraiser's Desk": [1, 1], "Cellar Stock": [0, 2], "Upstairs Lodging": [1, 2] },

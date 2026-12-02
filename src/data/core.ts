@@ -250,7 +250,8 @@ export function advanceRareLocation(
     return { state, opened: null };
   }
   if (random() >= RARE_LOCATION_CHANCE) return { state: null, opened: null };
-  const candidates = LOCATIONS.filter(l => l.rare && meetsLocationRequirements(l, tier, mass));
+  // A location opened by a lead (see `lead`) never comes up at random
+  const candidates = LOCATIONS.filter(l => l.rare && !l.lead && meetsLocationRequirements(l, tier, mass));
   if (candidates.length === 0) return { state: null, opened: null };
   const opened = candidates[Math.floor(random() * candidates.length)];
   return { state: { id: opened.id, huntsLeft: RARE_LOCATION_HUNTS }, opened };

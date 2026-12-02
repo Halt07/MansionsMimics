@@ -380,11 +380,16 @@ export function initiallySealed(location: Pick<HuntLocation, "dig" | "caravan">)
   return (location.dig?.stages.flat() ?? []) as RoomName[];
 }
 
-/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance). */
+/** The rooms a hunt can start in: everything not sealed (the Endless Library: only its entrance; the prison: not a locked cell). */
 export function openRooms(location: HuntLocation): RoomName[] {
   if (location.library) return [location.library.entrance as RoomName];
-  const sealed = initiallySealed(location);
+  const sealed = [...initiallySealed(location), ...prisonCells(location)];
   return location.rooms.filter(r => !sealed.includes(r));
+}
+
+/** The location as a hunt there begins: its sealed rooms shut, or the prison's cells all locked. */
+export function startView(location: HuntLocation): HuntLocation {
+  return location.prison ? prisonView(location, []) : sealedView(location, initiallySealed(location));
 }
 
 /** The location as the hunt sees it with these rooms sealed: without them, or any way into them. */
@@ -757,4 +762,144 @@ export function placeInLibrary(party: readonly PartyMember[], location: HuntLoca
     if (a.location !== study) return a;
     return { ...a, location: elsewhere[Math.floor(random() * elsewhere.length)] };
   });
+}
+
+// ============================================================
+// THE PRISON OF THE DAMNED: LOCKED CELLS
+// Every cell is locked, and each guard carries the key to one (see `prison` on the location). Eat
+// the guard and the key is yours: that cell is open to the mimic for the rest of the hunt. Until
+// then the cell isn't joined to anything: the hunt's location is a view of the prison with only
+// the unlocked cells' doors (see prisonView), so moving, luring and relocating all leave the
+// locked ones alone. The prisoners never leave their cells (they're stationary); the guards walk
+// set rounds round the galleries (waiting a turn or two at each stop), and now and then move a prisoner between two cells they still
+// hold the keys to.
+// ============================================================
+/** The prison's cells. */
+export function prisonCells(location: Pick<HuntLocation, "prison">): RoomName[] {
+  return Object.keys(location.prison?.keys ?? {}) as RoomName[];
+}
+
+/** The cells whose key the mimic has: their guard has been eaten. */
+export function unlockedCells(location: Pick<HuntLocation, "prison">, party: readonly PartyMember[]): RoomName[] {
+  const keys = location.prison?.keys ?? {};
+  return prisonCells(location).filter(cell => party.some(a => a.name === keys[cell] && a.isConsumed));
+}
+
+/** The cells still locked: their guard hasn't been eaten. */
+export function lockedCells(location: Pick<HuntLocation, "prison">, party: readonly PartyMember[]): RoomName[] {
+  const open = unlockedCells(location, party);
+  return prisonCells(location).filter(c => !open.includes(c));
+}
+
+/** The prison as the hunt sees it: the locked cells cut off from everything (still there, with their prisoners). */
+export function prisonView(whole: HuntLocation, party: readonly PartyMember[]): HuntLocation {
+  if (!whole.prison) return whole;
+  const locked = lockedCells(whole, party);
+  const roomGraph = Object.fromEntries(Object.entries(whole.roomGraph).map(([r, next]) => [r,
+    locked.includes(r as RoomName) ? [] : (next ?? []).filter(n => !locked.includes(n)),
+  ])) as HuntLocation["roomGraph"];
+  return { ...whole, roomGraph };
+}
+
+/**
+ * Everyone where they belong when the hunt begins: each prisoner in a cell of its own, each guard
+ * somewhere on its round (heading for the next stop), anyone else outside the cells.
+ */
+export function placeInPrison(party: readonly PartyMember[], location: HuntLocation, random: () => number = Math.random): PartyMember[] {
+  const prison = location.prison;
+  if (!prison) return [...party];
+  const cells = shuffle(prisonCells(location), random);
+  const outside = location.rooms.filter(r => !cells.includes(r));
+  let next = 0;
+  // The guards start spread out: each at a stop of its round no other guard is standing at, if it can
+  const taken = new Set<string>();
+  return party.map(a => {
+    const patrol = prison.patrols.find(p => p.name === a.name);
+    if (patrol) {
+      const stops = patrol.route.map((_, i) => i);
+      const free = stops.filter(i => !taken.has(patrol.route[i]));
+      const pool = free.length > 0 ? free : stops;
+      const at = pool[Math.floor(random() * pool.length)];
+      taken.add(patrol.route[at]);
+      return { ...a, location: patrol.route[at] as RoomName, patrolStep: (at + 1) % patrol.route.length };
+    }
+    if (a.stationary) return { ...a, location: cells[next++ % cells.length] };
+    return { ...a, location: outside[Math.floor(random() * outside.length)] };
+  });
+}
+
+/** One guard's move this turn: a room closer to the next stop on its round (and on to the stop after, once there). */
+export interface PatrolStep {
+  member: PartyMember;
+  from: RoomName;
+  to: RoomName;
+}
+
+/** A guard takes a step of its round this turn: every `every` turns, staggered by its `offset`. */
+export function onTheMove(patrol: { every: number; offset: number }, turn: number): boolean {
+  return (turn + patrol.offset) % Math.max(1, patrol.every) === 0;
+}
+
+/**
+ * The guards walk their rounds: each still in the hunt and due to move this turn (see onTheMove;
+ * with no turn given, all of them) takes one step toward its next stop (on the whole prison: they
+ * have keys). One drawn off its round (lured) heads back to it; one lured this turn (`justLured`)
+ * stays put.
+ */
+export function walkRounds(
+  party: readonly PartyMember[], whole: HuntLocation, turn?: number, justLured: ReadonlySet<string> = new Set(),
+): { party: PartyMember[]; steps: PatrolStep[] } {
+  const patrols = whole.prison?.patrols ?? [];
+  const steps: PatrolStep[] = [];
+  const moved = party.map(a => {
+    const patrol = patrols.find(p => p.name === a.name);
+    if (!patrol || !stillInHunt(a)) return a;
+    // It waits at each stop of its round until it's due to move on; between stops (or lured off its
+    // round) it keeps walking
+    if (turn !== undefined && patrol.route.includes(a.location) && !onTheMove(patrol, turn)) return a;
+    // Lured to the mimic: it stays the turn it came (so there's a chance to strike), then treats the
+    // mimic's room like a stop, heading back to its round the next time it's due to move
+    if (a.isAttracted && (justLured.has(a.id) || (turn !== undefined && !onTheMove(patrol, turn)))) return a;
+    const len = patrol.route.length;
+    let step = (a.patrolStep ?? 0) % len;
+    // Already standing at its next stop (a round of one room, or lured there): aim for the one after
+    if (patrol.route[step] === a.location && len > 1) step = (step + 1) % len;
+    const target = patrol.route[step] as RoomName;
+    const options = getAdjacentRooms(whole, a.location);
+    const to = a.location === target || options.length === 0 ? a.location
+      : options.reduce((best, r) => getRoomDistance(whole, r, target) < getRoomDistance(whole, best, target) ? r : best);
+    const patrolStep = to === target ? (step + 1) % len : step;
+    const next = { ...a, location: to, isAttracted: false, patrolStep };
+    if (to !== a.location) steps.push({ member: next, from: a.location, to });
+    return next;
+  });
+  return { party: moved, steps };
+}
+
+/** The prison moves a prisoner this turn: every `transferEvery` turns. */
+export function transferDue(location: Pick<HuntLocation, "prison">, turn: number): boolean {
+  return !!location.prison && turn > 0 && turn % location.prison.transferEvery === 0;
+}
+
+/**
+ * The guards move a prisoner to another cell: only between cells whose keys they still hold (both
+ * locked), and if the other cell has a prisoner in it, the two swap. Null if there's nothing to do.
+ */
+export function pickTransfer(
+  location: HuntLocation, party: readonly PartyMember[], random: () => number = Math.random,
+): { moves: { member: PartyMember; from: RoomName; to: RoomName }[] } | null {
+  const locked = lockedCells(location, party);
+  if (locked.length < 2) return null;
+  const inCells = party.filter(a => stillInHunt(a) && a.stationary && locked.includes(a.location));
+  if (inCells.length === 0) return null;
+  const prisoner = inCells[Math.floor(random() * inCells.length)];
+  const others = locked.filter(c => c !== prisoner.location);
+  const to = others[Math.floor(random() * others.length)];
+  const there = inCells.find(a => a.location === to);
+  return {
+    moves: [
+      { member: prisoner, from: prisoner.location, to },
+      ...(there ? [{ member: there, from: to, to: prisoner.location }] : []),
+    ],
+  };
 }

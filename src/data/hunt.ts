@@ -10,12 +10,12 @@ import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { LOCATIONS, type HuntLocation, type RoomName } from "./locationData";
 import { getBehaviorReactions, type BehaviorContext, type BehaviorTrigger } from "./behaviors";
-import { BURN_HUNTS, burnAfterDiscovery } from "./core";
+import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, meetsLocationRequirements } from "./core";
 import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
   RIVAL_STATS, chillParty, distractedRooms, fireworksDue, fireworksRummage, isNestCleared, sinkingWarning,
-  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
+  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, prisonCells, pickTransfer, prisonView, transferDue, unlockedCells, walkRounds, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
 } from "./events";
 import { DUPLICATE_ROOM_SUSPICION, resolveStealth } from "./lure";
 import { notices } from "./movement";
@@ -282,6 +282,21 @@ export class Turn {
     this.update(burnAfterDiscovery(this.character, location.id, form?.id ?? null));
     this.alert(`${the(location.name, true)} is burned${form ? `, and the survivors will describe your ${form.name} shape to anyone who listens` : ""}. For the next ${BURN_HUNTS} hunts, returning here${form ? " or wearing that form" : ""} means starting under suspicion.`);
     this.set({ ending: "discovered" });
+    this.followLead(location.id);
+  }
+
+  /**
+   * A lead (see `lead` on the location): what just happened here opens a rare location in the rare
+   * slot, in place of whatever was open there, for the usual RARE_LOCATION_HUNTS.
+   */
+  private followLead(from: string) {
+    const led = LOCATIONS.find(l => l.lead?.from === from && meetsLocationRequirements(l, this.character.tier, this.character.mass));
+    if (!led?.lead) return;
+    const was = this.character.rareLocation;
+    const replaced = was && was.id !== led.id ? LOCATIONS.find(l => l.id === was.id) : undefined;
+    this.update({ rareLocation: { id: led.id, huntsLeft: RARE_LOCATION_HUNTS } });
+    this.alert(led.lead.line);
+    this.system(`✦ ${led.name} is on your hunting grounds for the next ${RARE_LOCATION_HUNTS} hunts.${replaced ? ` ${the(replaced.name, true)} slips out of reach.` : ""}`);
   }
 
   /** Count the hunt in the lifetime stats (once, however it ends). */
@@ -412,6 +427,7 @@ export class Turn {
     if (location.caravan && !this.over) this.caravan();
     if (location.market && !this.over) this.market();
     if (location.library && !this.over) this.libraryShifts();
+    if (location.prison && !this.over) this.prisonRounds();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -521,6 +537,42 @@ export class Turn {
   }
 
   /** The whole place, every room (the hunt's location is only what's open now). */
+  /**
+   * The Prison of the Damned: a key taken from a guard just eaten opens its cell; the guards walk
+   * their rounds (anyone walking into the mimic's room gets a stealth check); every few turns they
+   * move a prisoner between two cells they still hold the keys to.
+   */
+  private prisonRounds() {
+    const whole = this.wholeLocation;
+    const prison = whole.prison;
+    if (!prison) return;
+    const { mimicRoom, turn } = this.hunt;
+    // Locked as the map stood until now (a cell cut off from everything)
+    const wasLocked = prisonCells(whole).filter(c => (this.hunt.location.roomGraph[c] ?? []).length === 0);
+    for (const cell of unlockedCells(whole, this.hunt.party).filter(c => wasLocked.includes(c))) {
+      this.evolve(`🗝️ Something clinks inside you: the ${prison.keys[cell]}'s key. The ${cell} is now open to you.`);
+    }
+    const wasLured = new Set(this.before.party.filter(a => a.isAttracted).map(a => a.id));
+    const justLured = new Set(this.hunt.party.filter(a => a.isAttracted && !wasLured.has(a.id)).map(a => a.id));
+    const rounds = walkRounds(this.hunt.party, whole, turn, justLured);
+    this.set({ party: rounds.party });
+    rounds.steps.forEach(s => this.info(`${s.member.name} walks from the ${s.from} to the ${s.to}.`));
+    this.stealth(rounds.steps.filter(s => s.to === mimicRoom).map(s => s.member));
+    if (this.over) return;
+    if (transferDue(whole, turn)) {
+      const transfer = pickTransfer(whole, this.hunt.party, this.random);
+      if (transfer) {
+        const [first, swap] = transfer.moves;
+        this.info(swap
+          ? `⛓️ Keys rattle. The guards swap the ${first.member.name} in the ${first.from} with the ${swap.member.name} in the ${swap.from}.`
+          : `⛓️ Keys rattle. The guards drag the ${first.member.name} from the ${first.from} to the ${first.to}.`);
+        const moved = new Map(transfer.moves.map(m => [m.member.id, m.to]));
+        this.set({ party: this.hunt.party.map(a => moved.has(a.id) ? { ...a, location: moved.get(a.id) as RoomName, isAttracted: false } : a) });
+      }
+    }
+    this.set({ location: prisonView(whole, this.hunt.party) });
+  }
+
   private get wholeLocation(): HuntLocation {
     return LOCATIONS.find(l => l.id === this.hunt.location.id) ?? this.hunt.location;
   }

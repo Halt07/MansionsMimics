@@ -12,7 +12,7 @@ import {
   BURN_SUSPICION, advanceRareLocation, formBurn, locationBurn, shuffle, tickBurns, type RareLocationState,
 } from "./core";
 import {
-  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
+  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, placeInPrison, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
 } from "./events";
 import { STAT_CAP, getActiveForm, isMagicUser, withCount, withFormUsed } from "./stats";
 import { withDiscovered } from "./codex";
@@ -318,7 +318,9 @@ export function startHunt(
   const dressed = location.costumes ? dressParty(withStray, random) : withStray;
   const placed = location.procession ? placeProcession(dressed, location, room, random) : dressed;
   // The Endless Library: the Warlock in his study, nobody else in it
-  const party = location.library ? placeInLibrary(placed, location, random) : placed;
+  // The Prison of the Damned: each prisoner in a cell, each guard on its round
+  const party = location.library ? placeInLibrary(placed, location, random)
+    : location.prison ? placeInPrison(placed, location, random) : placed;
   const creatures = spawnSmallCreatures(location, random);
   const eruptionTurn = rollEruption(location, random);
   const marketVisitors = rollMarketVisitors(location, random);

@@ -124,6 +124,11 @@ export interface AdventurerTemplate {
   readonly treasure?: Treasure;
   /** Afraid of nothing, not even a Primordial mimic (see innateFear). Set from a companion's option. */
   readonly fearless?: boolean;
+  /**
+   * Walks a set round instead of wandering (the Prison of the Damned's guards: see `prison` on the
+   * location, and Turn.prisonRounds). Unlike a stationary adventurer, it notices everything.
+   */
+  readonly patrols?: boolean;
 }
 
 // ============================================================
@@ -764,6 +769,125 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     lootMaterials: ["Linen", "Wool"],
     lootTraits: ["Musty"],
     partialLoot: ["a long-overdue library book", "a moth-eaten scarf", "a bookmark from a shop that closed years ago"],
+  },
+  // ── The Prison of the Damned: its guards walk their rounds (see `prison` on the location); the
+  //    prisoners never leave their cells, except when the guards move them ──
+  {
+    name: "Jailer", type: "Warrior", discipline: 4, baseSuspicion: 3, constitution: 4, interactionStyle: "sight",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Counts the cells on the west side every round, out loud", "Has never lost a prisoner, and says so", "Rattles every lock twice"],
+    appliedQuirk: "{name} gives the {form} a hard kick, just to hear what it sounds like.",
+    alluringQualities: { materials: ["Iron", "Steel"], traits: ["Iron-Banded", "Locked", "Reinforced"], tags: ["Defensive", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 3, weight: 1, text: 0, magical: 0, social: 0, spatial: 3, environmental: 1, acoustic: 2, presence: 1 },
+    lootMaterials: ["Iron", "Steel"],
+    lootTraits: ["Tally Marks"],
+    partialLoot: ["a ring of iron keys", "a cudgel worn smooth", "a page of the roll call"],
+  },
+  {
+    name: "Turnkey", type: "Commoner", discipline: 3, baseSuspicion: 2, constitution: 3, interactionStyle: "touch",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Whistles the same four notes on every round", "Slips the prisoners extra bread when nobody's looking", "Leans on anything that will hold him"],
+    appliedQuirk: "{name} leans on the {form} for a rest, and sighs.",
+    alluringQualities: { materials: ["Brass", "Wool"], traits: ["Worn", "Upholstered"], tags: ["Comfort", "Seating"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 2, text: 0, magical: 0, social: 1, spatial: 1, environmental: 1, acoustic: 1, presence: 1 },
+    lootMaterials: ["Brass", "Wool"],
+    lootTraits: ["Pitted"],
+    partialLoot: ["a heel of stale bread", "a brass key on a string", "a moth-eaten mitten"],
+  },
+  {
+    name: "Beastkeeper", type: "Ranger", discipline: 4, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Covered in scratches, and proud of every one", "Calls the Beast Pit's prisoners \"my lovelies\"", "Carries a bucket of something that used to be meat"],
+    appliedQuirk: "{name} sloshes the bucket onto the {form} by mistake, and doesn't apologise.",
+    alluringQualities: { materials: ["Cowhide", "Boarhide", "Horn"], traits: ["Foul", "Rough-Hewn"], tags: ["Rural", "Storage"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 0, magical: 0, social: 0, spatial: 2, environmental: 3, acoustic: 2, presence: 2 },
+    lootMaterials: ["Cowhide", "Boarhide"],
+    lootTraits: ["Foul"],
+    partialLoot: ["a bloodied leather glove", "a muzzle strap", "a whistle no person can hear"],
+  },
+  {
+    name: "Prison Warden", type: "Nobility", discipline: 5, baseSuspicion: 4, constitution: 3, interactionStyle: "sight",
+    group: "commoners",
+    locations: ["prison_of_the_damned"],
+    patrols: true,
+    quirks: ["Keeps a ledger of every object in the prison", "Has had three cells built for things that haven't been caught yet", "Never raises his voice"],
+    appliedQuirk: "{name} consults a ledger, then the {form}, then the ledger again.",
+    alluringQualities: { materials: ["Mahogany", "Velvet", "Blacksteel"], traits: ["Heraldic Crest", "Polished", "Locked"], tags: ["Authority", "Knowledge"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 3, magical: 1, social: 2, spatial: 3, environmental: 0, acoustic: 1, presence: 2 },
+    lootMaterials: ["Mahogany", "Blacksteel"],
+    lootTraits: ["Heraldic Crest"],
+    partialLoot: ["a page from the prison ledger", "a signet ring", "a velvet glove"],
+  },
+  {
+    name: "Condemned Brigand", type: "Rogue", discipline: 3, baseSuspicion: 3, constitution: 3, interactionStyle: "touch",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Hangs at dawn, and has stopped pretending not to mind", "Picks at the lock with a fish bone", "Has scratched a calendar into the wall"],
+    appliedQuirk: "{name} runs a thumb along the {form}, looking for anything that could open a lock.",
+    alluringQualities: { materials: ["Gold", "Silver"], traits: ["Thieves' Mark", "Gilded"], tags: ["Valuable"] },
+    perceptionAffinity: { material: 2, structure: 1, weight: 2, text: 0, magical: 0, social: 1, spatial: 1, environmental: 1, acoustic: 1, presence: 1 },
+    lootMaterials: ["Cowhide", "Iron"],
+    lootTraits: ["Thieves' Mark"],
+    partialLoot: ["a sharpened fish bone", "a scrap of a confession", "a torn shirt cuff"],
+  },
+  {
+    name: "Chained Ogre", type: "Beast", discipline: 2, baseSuspicion: 1, constitution: 6, interactionStyle: "touch",
+    group: "supernatural", minTier: "Apex",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Chained at the wrists, ankles and neck", "Hums lullabies to the rats", "Very, very hungry"],
+    appliedQuirk: "{name} sniffs the {form} hopefully, in case it's food.",
+    alluringQualities: { materials: ["Boarhide", "Oak"], traits: ["Foul", "Rough-Hewn"], tags: ["Dining", "Comfort"] },
+    perceptionAffinity: { material: 0, structure: 1, weight: 2, text: 0, magical: 0, social: 0, spatial: 0, environmental: 2, acoustic: 1, presence: 1 },
+    lootMaterials: ["Boarhide", "Iron"],
+    lootTraits: ["Foul"],
+    partialLoot: ["a link of broken chain", "a gnawed ox bone", "a tuft of coarse hair"],
+  },
+  {
+    name: "Disgraced Knight", type: "Warrior", discipline: 5, baseSuspicion: 2, constitution: 4, interactionStyle: "sight",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Still polishes the buckle of a belt they took his sword from", "Insists on being addressed as Sir", "Was framed, he says, and might have been"],
+    appliedQuirk: "{name} straightens up and salutes the {form}, out of old habit.",
+    alluringQualities: { materials: ["Steel", "Velvet"], traits: ["Heraldic Crest", "Polished"], tags: ["Defensive", "Authority"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 1, magical: 0, social: 2, spatial: 2, environmental: 0, acoustic: 1, presence: 2 },
+    lootMaterials: ["Steel", "Velvet"],
+    lootTraits: ["Heraldic Crest"],
+    partialLoot: ["a tarnished belt buckle", "a torn tabard", "a lock of a lady's hair"],
+  },
+  {
+    name: "Mad Poisoner", type: "Artificer", discipline: 4, baseSuspicion: 4, constitution: 2, interactionStyle: "spell",
+    group: "common",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Mixes poisons from the mould on the walls", "Talks to his own reflection in the water bucket", "Smells everything before he touches it"],
+    appliedQuirk: "{name} sniffs the {form} carefully, then licks it.",
+    alluringQualities: { materials: ["Clear Glass", "Smoked Glass"], traits: ["Fragrant", "Arcane Sigil", "Guild Mark"], tags: ["Knowledge"] },
+    perceptionAffinity: { material: 2, structure: 0, weight: 0, text: 1, magical: 2, social: 0, spatial: 0, environmental: 3, acoustic: 0, presence: 2 },
+    lootMaterials: ["Smoked Glass", "Clear Glass"],
+    lootTraits: ["Fragrant"],
+    partialLoot: ["a vial of something green", "a page of recipes", "a stained apron string"],
+  },
+  {
+    name: "Caged Harpy", type: "Beast", discipline: 4, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
+    group: "supernatural", minTier: "Apex",
+    locations: ["prison_of_the_damned"],
+    stationary: true,
+    quirks: ["Screeches whenever a guard goes by", "Has lined her cage with stolen buttons", "Can't stand being looked at"],
+    appliedQuirk: "{name} cocks her head at the {form}, eyeing anything that shines.",
+    alluringQualities: { materials: ["Gold", "Silver", "Crystal"], traits: ["Gilded", "Polished", "Radiant"], tags: ["Valuable", "Decor"] },
+    perceptionAffinity: { material: 1, structure: 0, weight: 0, text: 0, magical: 1, social: 0, spatial: 3, environmental: 1, acoustic: 3, presence: 2 },
+    lootMaterials: ["Horn", "Silver"],
+    lootTraits: ["Foul"],
+    partialLoot: ["a long grey feather", "a stolen button", "a talon clipping"],
   },
   // ── The Feywild Market: the tiny folk (prey, even for a Minor mimic), then the buyers (see Market) ──
   {
@@ -2295,6 +2419,8 @@ export type PartyMember = Omit<AdventurerTemplate, "type" | "group"> & {
    */
   costume?: string;
   trueName?: string;
+  /** A prison guard (see `patrols`): the stop on its round it's heading for next (an index into its route). */
+  patrolStep?: number;
 };
 
 /**

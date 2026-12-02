@@ -82,6 +82,7 @@ const CREATURE_EMOJI: readonly [RegExp, string][] = [
   [/\bGosling\b/, "🪿"],
   [/\bBeetle\b/, "🪲"],
   [/\bSpider\b/, "🕷️"],
+  [/\bCockroach\b/, "🪳"],
   [/\b(Eel|Adder|Snake)\b/, "🐍"],
   [/\bWill-o'-Wisp\b/, "🔥"],
   [/\b(Sprite|Pixie)\b/, "🧚"],

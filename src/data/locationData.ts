@@ -151,6 +151,26 @@ interface LocationDef {
    * never on the hunting grounds, never drawn as a rare location, and in the Codex only once found.
    */
   readonly carriedFrom?: string;
+  /**
+   * A rare location opened by a lead, never by the random draw: something that happens in a hunt at
+   * `from` opens it in the rare slot (replacing whatever rare location was open), for the usual
+   * RARE_LOCATION_HUNTS. `line` is told when it opens; `codex` says how, once it's been visited.
+   * The Prison of the Damned: being found out at the Border Guardhouse (see Turn.discovered).
+   */
+  readonly lead?: { readonly from: string; readonly line: string; readonly codex: string };
+  /**
+   * The Prison of the Damned: its cells are locked, and each guard carries the key to one (`keys`:
+   * cell → the guard's name). Eat the guard and its cell is open to the mimic for the rest of the
+   * hunt; until then nobody gets in or out (see prisonView). Each guard on `patrols` walks its
+   * `route` (a loop, never into a cell), one room every `every` turns (on the turns where
+   * (turn + offset) is a multiple of it, so they don't all move together), and every `transferEvery` turns the
+   * guards move a prisoner between two cells they still hold the keys to. See Turn.prisonRounds.
+   */
+  readonly prison?: {
+    readonly keys: Readonly<Record<string, string>>;
+    readonly patrols: readonly { readonly name: string; readonly route: readonly string[]; readonly every: number; readonly offset: number }[];
+    readonly transferEvery: number;
+  };
   /** Actions without a meal before the party gets bored and leaves, if not the usual ACTION_LIMIT. */
   readonly actionLimit?: number;
   /**
@@ -917,6 +937,54 @@ const LOCATION_DATA = [
       { id: "paper_moth", name: "Paper Moth", ap: 1, discipline: 1, description: "Folded from a page of a spellbook. Still a little magical." },
     ],
   },
+  {
+    // Opened only by a lead: found out at the Border Guardhouse, the mimic hears where they'd have put it
+    id: "prison_of_the_damned", name: "The Prison of the Damned", minTier: "Apex", maxTier: "Apex",
+    description: "A fortress gaol in the mountains past the border, where the realm locks away the criminals and monsters it can't kill. Every cell has a door, and every door has a lock.",
+    flavorText: "Keys turn. Doors slam. Somewhere below, something enormous rattles its chains. Everyone here is waiting for something.",
+    rooms: ["Condemned Cell", "Guardroom", "Debtors' Cell", "West Block", "Yard", "East Block", "Beast Pit", "Warden's Office", "Oubliette"],
+    roomGraph: {
+      "Guardroom":       ["Yard", "West Block", "East Block"],
+      "Yard":            ["Guardroom", "West Block", "East Block", "Warden's Office"],
+      "Warden's Office": ["Yard", "West Block", "East Block"],
+      "West Block":      ["Yard", "Guardroom", "Warden's Office", "Condemned Cell", "Beast Pit"],
+      "East Block":      ["Yard", "Guardroom", "Warden's Office", "Debtors' Cell", "Oubliette"],
+      "Condemned Cell":  ["West Block"],
+      "Beast Pit":       ["West Block"],
+      "Debtors' Cell":   ["East Block"],
+      "Oubliette":       ["East Block"],
+    },
+    partySize: [7, 8], suspicionGrowthRate: 2,
+    advantageTags: ["Structural", "Defensive", "Storage"],
+    imageHint: "a grim mountain prison at night, torchlit cell blocks around a stone yard, iron-barred doors",
+    rare: true,
+    lead: {
+      from: "border_guardhouse",
+      line: "⛓️ As you flee, a guard shouts after you: \"There's a cell in the Prison of the Damned with your name on it!\" Now you know where it is.",
+      codex: "Be found out at the Border Guardhouse. The guards will tell you where they'd have put you",
+    },
+    exclusiveRoster: true,
+    alwaysIncludes: ["Jailer", "Turnkey", "Beastkeeper", "Prison Warden"],
+    prison: {
+      // One key to each cell, and each guard carries one
+      keys: { "Condemned Cell": "Jailer", "Debtors' Cell": "Turnkey", "Beast Pit": "Beastkeeper", "Oubliette": "Prison Warden" },
+      // Each round is a loop of rooms, one a turn, along the corridors (a guard looks through the
+      // bars, never goes in)
+      patrols: [
+        { name: "Jailer", route: ["Guardroom", "West Block"], every: 2, offset: 0 },
+        { name: "Turnkey", route: ["Guardroom", "East Block"], every: 2, offset: 1 },
+        { name: "Beastkeeper", route: ["West Block", "Warden's Office", "East Block", "Warden's Office"], every: 3, offset: 2 },
+        { name: "Prison Warden", route: ["Warden's Office", "West Block", "Guardroom", "East Block", "Yard"], every: 3, offset: 1 },
+      ],
+      transferEvery: 7,
+    },
+    locationCreatures: [
+      { id: "prison_rat", name: "Prison Rat", ap: 1, discipline: 1, description: "Fat on stolen bread. Squeezes under every door." },
+      { id: "cockroach", name: "Cockroach", ap: 1, discipline: 1, description: "Has outlived three wardens." },
+      { id: "yard_crow", name: "Yard Crow", ap: 1, discipline: 2, description: "Waits on the wall for the prisoners' scraps.", rooms: ["Yard", "Guardroom"] },
+      { id: "jail_cat", name: "Jail Cat", ap: 2, discipline: 2, description: "The guards' cat. Paid in rats.", max: 1 },
+    ],
+  },
   // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
   {
     id: "curio_shop", name: "The Curio Shop", minTier: "Minor", carriedFrom: "feywild_market",
@@ -1575,6 +1643,21 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
     "Stable Yard":         { "grand_carriage":          { plausibility: 1, note: "Carriages are inspected in the stable yard." } },
     "Barracks":            { "greater_bed":             { plausibility: 1, note: "Barracks are full of beds." } },
     "Guard Room":          { "greater_wall":            { plausibility: 1, note: "Just another stretch of guardhouse wall." } },
+  },
+  // ── The Prison of the Damned · rare, Apex, opened by a lead from the Border Guardhouse ──
+  prison_of_the_damned: {
+    "Guardroom":       { "grand_vault":             { plausibility: 1, note: "Seized goods and confiscated weapons, locked up by the guards." },
+                         "greater_bed":             { plausibility: -1, note: "Nobody sleeps on duty here. Not where the Warden can see." } },
+    "Yard":            { "apex_watchtower":         { plausibility: 2, note: "Every prison yard has a tower watching over it." },
+                         "greater_statue":          { plausibility: 1, note: "A statue of some king who built the place, glaring down at the prisoners." } },
+    "West Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." } },
+    "East Block":      { "greater_wall":            { plausibility: 1, note: "Just more of the cell block's wall." } },
+    "Warden's Office": { "greater_throne":          { plausibility: 1, note: "The Warden's chair is the grandest thing in the prison, by his own order." },
+                         "grand_personal_library":  { plausibility: 1, note: "Shelf after shelf of ledgers and sentences." } },
+    "Condemned Cell":  { "greater_bed":             { plausibility: 1, note: "A plank bed for a last night's sleep." } },
+    "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." } },
+    "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." } },
+    "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },
   },
   // ── Ruined City Quarter · Apex mimics only, mass 30+ · wearable forms: Grand–Apex (Greater with Thimblewood) ──
   ruined_city: {

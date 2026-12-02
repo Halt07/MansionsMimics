@@ -12,7 +12,7 @@ import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetF
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
 import {
   PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
-  caravanView, initiallySealed, isBuyer, libraryView, nextLibraryShift, pickSideRooms, placeRivals, sealedView, unmask, type RivalMimic,
+  caravanView, initiallySealed, isBuyer, libraryView, nextLibraryShift, pickSideRooms, placeRivals, prisonView, sealedView, unmask, type RivalMimic,
 } from "./events";
 import { formsStillAllowed, formTier } from "./forms";
 import { minionRooms, skyward, Turn, type Hunt, type TurnOptions, type TurnResult } from "./hunt";
@@ -46,7 +46,9 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   // Traveling Caravan: some of its first stop's side rooms are open (always the one the mimic chose)
   const caravanRooms = whole.caravan ? pickSideRooms(whole.caravan.stops[0], random, room) : null;
   const sealedRooms = caravanRooms ? [] : initiallySealed(whole);
+  // The Prison of the Damned: every cell locked, until the mimic has a guard's key
   const location = whole.library ? libraryView(whole, pattern, 0)
+    : whole.prison ? prisonView(whole, [])
     : caravanRooms ? caravanView(whole, caravanRooms) : sealedView(whole, sealedRooms);
   const start = startHunt(character, location, room, random);
   const hunt: Hunt = {
@@ -88,6 +90,9 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   }
   if (location.library) {
     t.alert(`📚 The library's rooms never stay put: every few turns, without warning, they turn and slide into new places. Somewhere in here is the Warlock's study. Watch the map.`);
+  }
+  if (location.prison) {
+    t.alert(`⛓️ Every cell here is locked, and each guard carries the key to one of them. Eat a guard, and their key is yours: that cell opens to you. The guards walk the same rounds, over and over.`);
   }
   if (location.market) {
     t.alert(`🏮 Everything here is for sale, and so are you. Nobody here is easy to impress (${location.market.allure} allure): the tiny folk are prey, but anyone bigger is a buyer. Lure one into your room without being seen through, and they'll buy you.`);
@@ -435,7 +440,7 @@ function rally(t: Turn, champion: PartyMember) {
 // room instead (unattracted, and more wary).
 function boltAway(t: Turn, target: PartyMember, extraSuspicion: number, hitsTaken?: number) {
   const room = escapeRoom(t.hunt.location, target.location, t.hunt.mimicRoom, t.random);
-  t.escape(`${target.name} bolts for the ${room}!`);
+  t.escape(room === target.location ? `${target.name} backs into the corner. There's nowhere to run.` : `${target.name} bolts for the ${room}!`);
   t.patchMember(target.id, a => ({ location: room, isAttracted: false, suspicion: a.suspicion + extraSuspicion, hitsTaken: hitsTaken ?? a.hitsTaken }));
 }
 

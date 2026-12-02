@@ -19,9 +19,9 @@ import { the } from "./text";
 // into a rival mimic's room is the end of them, whether it's hidden or has been found (a found
 // rival is still hungry: see DECISIONS.md).
 
-/** Adventurers with this behavior never wander on their own. */
-export function isStationary(adventurer: Pick<PartyMember, "behavior" | "tarStuck" | "stationary">): boolean {
-  return adventurer.behavior === "stoneWatch" || adventurer.tarStuck !== undefined || !!adventurer.stationary;
+/** Adventurers who never wander on their own (a prison guard walks its round instead: see Turn.prisonRounds). */
+export function isStationary(adventurer: Pick<PartyMember, "behavior" | "tarStuck" | "stationary" | "patrols">): boolean {
+  return adventurer.behavior === "stoneWatch" || adventurer.tarStuck !== undefined || !!adventurer.stationary || !!adventurer.patrols;
 }
 
 /**
