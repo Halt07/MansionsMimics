@@ -87,6 +87,7 @@ entries as decisions are made, with the reason if one was given.
 ## Codex
 
 - **What a mimic has eaten (`adventurersEaten`) lists each adventurer and companion once,** by who they really are: a companion by its own name ("Wild Ranger's Bear", see `COMPANION_NAMES`), someone in costume only once eaten and unmasked, never by the costume. Met (`adventurersMet`) is still adventurers only. Connoisseur still asks only for the adventurers.
+- **Curiosity Killed the Cat** (achievement): eat every companion at least once (`CURIOSITY_COMPANIONS`, 21 of them), read from `adventurersEaten`. Not the hidden adventurers' companions (the Cave Hunter's Wolf, the Jungle Guide's Capuchin), for the same reason they're left out of Connoisseur. Companions eaten before they were recorded (before this) don't count; they have to be eaten again. It's listed and counted like any other achievement, but nothing shows progress toward it (companions are listed in the Codex with their adventurer, eaten or not): it's one you just find you've earned, not one to track like Connoisseur.
 - **Locations stay "???" until found:** Advanced, Giant and Adept ones until a mimic is big
   enough to hunt there, Rare ones until a mimic has hunted there, and Seasonal ones outside
   their holiday. Before that, the Codex knows only how many there are.

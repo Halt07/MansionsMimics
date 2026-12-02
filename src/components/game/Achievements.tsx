@@ -17,6 +17,7 @@ export const ACHIEVEMENT_STYLES: Record<AchievementId, { text: string; box: stri
   cultOfPersonality: { text: "text-yellow-200", box: "bg-yellow-200/10 border-yellow-200/40" },
   cannibal:          { text: "text-rose-400",   box: "bg-rose-500/10 border-rose-500/40" },
   connoisseur:       { text: "text-emerald-400", box: "bg-emerald-500/10 border-emerald-500/40" },
+  curiosityKilledTheCat: { text: "text-yellow-300", box: "bg-yellow-400/10 border-yellow-400/40" },
   masterOfDisguise:  { text: "text-fuchsia-400", box: "bg-fuchsia-500/10 border-fuchsia-500/40" },
   curiosityCabinet:  { text: "text-teal-300",   box: "bg-teal-400/10 border-teal-400/40" },
   festive:           { text: "text-pink-300",   box: "bg-pink-400/10 border-pink-400/40" },

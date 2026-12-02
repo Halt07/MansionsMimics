@@ -11,7 +11,7 @@ export default async function ({ gameData: m, ok }) {
   const { ACHIEVEMENTS, CULT_CONVERSIONS, CANNIBAL_MIMICS } = m;
   const fresh = { hatboxToLegendReached: false, apexPeakReached: false, titanicFeastReached: false, downWithTheShipReached: false, conversions: 0, mimicsConsumed: 0, adventurersEaten: [], learnedMaterials: [], learnedTraits: [], formsUsed: [] };
   const earned = (c) => ACHIEVEMENTS.filter((a) => a.isEarned(c)).map((a) => a.id);
-  ok(ACHIEVEMENTS.length === 25 && new Set(ACHIEVEMENTS.map((a) => a.id)).size === 25, 'twenty-five distinct achievements…');
+  ok(ACHIEVEMENTS.length === 26 && new Set(ACHIEVEMENTS.map((a) => a.id)).size === 26, 'twenty-six distinct achievements…');
   const hidden = ACHIEVEMENTS.filter((a) => a.hidden).map((a) => a.id);
   ok(hidden.join() === 'eternal,closingTime,primordial,stitchInTime,rulerOfAllMimics,longLiveTheKing', '…six of them hidden: one for each branch tier past Apex, and one for each branch\'s rare visitor');
   ok(earned(fresh).length === 0, 'a new mimic has none');
@@ -27,14 +27,24 @@ export default async function ({ gameData: m, ok }) {
   ok(earned({ ...fresh, branchTier: 'Sovereign', sovereignReached: true }).join() === 'rulerOfAllMimics', 'Ruler of All Mimics: earned by becoming Sovereign…');
   ok(earned({ ...fresh, branchTier: 'Eternal', sovereignReached: true }).join() === 'eternal,rulerOfAllMimics', '…and kept after losing it (here, a fallen Sovereign gone Eternal)');
   const shownIds = (...cs) => m.achievementsShown(cs).map((a) => a.id);
-  ok(shownIds(fresh).length === 19 && !shownIds(fresh).some((id) => hidden.includes(id)), 'a mimic with no branch: only the nineteen ordinary ones are listed');
-  ok(shownIds({ ...fresh, branchTier: 'Primordial' }).length === 20 && shownIds({ ...fresh, branchTier: 'Primordial' }).includes('primordial'), 'once one is earned, it is listed too, and only that one');
+  ok(shownIds(fresh).length === 20 && !shownIds(fresh).some((id) => hidden.includes(id)), 'a mimic with no branch: only the twenty ordinary ones are listed');
+  ok(shownIds({ ...fresh, branchTier: 'Primordial' }).length === 21 && shownIds({ ...fresh, branchTier: 'Primordial' }).includes('primordial'), 'once one is earned, it is listed too, and only that one');
   ok(shownIds(fresh, { ...fresh, sovereignReached: true }).includes('rulerOfAllMimics'), '…as it is for the Codex, if any of the mimics read for has earned it');
 
   // Connoisseur: one of every adventurer
   const allNames = m.ADVENTURER_TEMPLATES.map((t) => t.name);
   ok(!earned({ ...fresh, adventurersEaten: allNames.slice(1) }).includes('connoisseur'), 'Connoisseur needs every adventurer — one missing is not enough');
   ok(earned({ ...fresh, adventurersEaten: allNames }).includes('connoisseur'), 'eating every adventurer earns Connoisseur');
+  const pets = m.CURIOSITY_COMPANIONS;
+  ok(pets.length === 21 && pets.includes("Mimic Hunter's Bloodhound") && pets.includes("Giant's Goose-Keeper's Golden Goose") && pets.every((n) => m.COMPANION_NAMES.has(n)),
+    'Curiosity Killed the Cat asks for every companion (21 of them)…');
+  ok(!pets.includes("Cave Hunter's Wolf") && !pets.includes("Jungle Guide's Capuchin"), '…but not the hidden adventurers\' (only one branch can meet them)');
+  ok(!earned({ ...fresh, adventurersEaten: allNames }).includes('curiosityKilledTheCat'), 'eating every adventurer is not enough for it');
+  ok(!earned({ ...fresh, adventurersEaten: pets.slice(1) }).includes('curiosityKilledTheCat') && earned({ ...fresh, adventurersEaten: [...pets] }).includes('curiosityKilledTheCat'),
+    'eating every companion earns Curiosity Killed the Cat; one missing does not');
+  ok(m.ACHIEVEMENTS.find((a) => a.id === 'curiosityKilledTheCat').flavor('Testy').includes('Curiosity was a mimic'), 'Curiosity was a mimic all along');
+  ok(!m.ACHIEVEMENTS.find((a) => a.id === 'curiosityKilledTheCat').hidden && shownIds(fresh).includes('curiosityKilledTheCat'),
+    'listed and counted like any other, though nothing tracks progress toward it');
 
   // Master of Disguise: every material and every trait
   const { ALL_MATERIALS, LEARNABLE_TRAITS } = m;
