@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/use-toast";
 import type { Appearance, MimicCharacterInput } from "@/api/schemas/mimicCharacter";
 import {
   STARTING_STATS, STARTING_TYPES, STARTING_MATERIALS, STARTING_TRAITS, TIER_CONFIG, MASTER_FORMS, TIER_ORDER, isVariantForm,
-  canAddForm, nameFlavor, MAX_FORMS, MAX_FORMS_ABOVE_TIER, STARTING_FORMS, effectiveFormTier, getSeasonalForms, toggleChoice, today,
+  ACHIEVEMENTS, HIDDEN_FORM_SECRETS, MIRROR, startingHiddenForms, canAddForm, nameFlavor, MAX_FORMS, MAX_FORMS_ABOVE_TIER, STARTING_FORMS, effectiveFormTier, getSeasonalForms, toggleChoice, today,
   type Form, type Material, type StartingType,
 } from "@/data/gameData";
 import HolidayBadge, { holidayCardProps } from "../components/game/HolidayBadge";
@@ -124,6 +124,8 @@ export default function CharacterCreation() {
       activeFormIndex: 0,
       learnedMaterials: [...startingMats],
       learnedTraits: [],
+      // A name that reads the same both ways: the Mirror, a hidden form, from the start
+      unlockedForms: startingHiddenForms(name.trim()),
       currentAppearance: {
         primaryMaterials: appearance.primaryMaterials.length ? appearance.primaryMaterials : [startingMats[0]],
         secondaryMaterials: appearance.secondaryMaterials,
@@ -138,7 +140,14 @@ export default function CharacterCreation() {
       // A remark on certain names (Hatbox, Mimic, Tiny…). The toaster lives outside the
       // routes, so it stays on screen as the game page opens.
       const remark = nameFlavor(created.name);
-      if (remark) toast({ title: remark });
+      // A palindrome name finds the Mirror, and with it (its first hidden form) Hidden Depths
+      const depths = ACHIEVEMENTS.find(x => x.id === "hiddenDepths");
+      const mirror = created.unlockedForms?.includes(MIRROR)
+        ? `${HIDDEN_FORM_SECRETS[MIRROR]?.line ?? ""}${depths ? ` ${depths.icon} ${depths.name}! ${depths.flavor(created.name)}` : ""}`
+        : null;
+      // Both: the name's remark on top, the Mirror under it
+      if (remark) toast({ title: remark, ...(mirror ? { description: mirror } : {}) });
+      else if (mirror) toast({ title: mirror });
       navigate(createPageUrl(`Game?characterId=${created.id}`));
     } catch (err) {
       console.error("Failed to create character:", err);

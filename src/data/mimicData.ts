@@ -192,6 +192,18 @@ const FORM_DATA = {
         { type: "structure", description: "It refolds itself along the same creases, every time" },
       ],
     },
+    {
+      // An ordinary form, but carry it aboard the Sinking Ship and you'll find the Ship in a Bottle
+      id: "minor_bottle", name: "Bottle", tier: "Minor", baseMassRange: [1, 4],
+      builtInTraits: ["Minimalist"],
+      baseAllureModifier: 1, plausibilityModifier: 1, utilityTags: ["Dining", "Hospitality"],
+      materialSlots: 1, digestCapacityRequired: 1, description: "There's always one more bottle. Nobody counts them.",
+      flawProfiles: [
+        { type: "acoustic", description: "Whatever's inside doesn't slosh" },
+        { type: "structure", description: "The cork is part of the glass" },
+        { type: "light", description: "Light passes through it, but not through what's inside" },
+      ],
+    },
   ],
 
   Lesser: [
@@ -320,6 +332,18 @@ const FORM_DATA = {
         { type: "weight", description: "Does not shift slightly when leaned against" },
       ],
     },
+    {
+      // Hidden: finish a Sinking Ship hunt with the Bottle among your forms (see SHIP_IN_A_BOTTLE)
+      id: "lesser_ship_in_a_bottle", name: "Ship in a Bottle", tier: "Lesser", baseMassRange: [5, 8], hidden: true,
+      builtInTraits: ["Ornate"],
+      baseAllureModifier: 2, plausibilityModifier: 0, utilityTags: ["Decor", "Coastal"],
+      materialSlots: 2, digestCapacityRequired: 2, description: "A whole ship, rigging and all, somehow inside the glass. Nobody can resist a closer look.",
+      flawProfiles: [
+        { type: "structure", description: "There's no way that ship fit through the neck" },
+        { type: "visual", description: "The tiny sails fill with a wind that isn't there" },
+        { type: "presence", description: "The tiny crew on deck are all looking the same way: at you" },
+      ],
+    },
   ],
 
   Standard: [
@@ -399,6 +423,18 @@ const FORM_DATA = {
         { type: "presence", description: "The visor seems to follow you across the room" },
         { type: "acoustic", description: "Something inside it breathes, very slowly" },
         { type: "structure", description: "The joints are rusted shut, yet it's standing differently than this morning" },
+      ],
+    },
+    {
+      // Hidden: a mimic named with a palindrome starts with it (see isPalindromeName)
+      id: "standard_mirror", name: "Mirror", tier: "Standard", baseMassRange: [9, 12], hidden: true,
+      builtInTraits: ["Ornate", "Carved", "Cold to Touch"],
+      baseAllureModifier: 2, plausibilityModifier: 0, utilityTags: ["Decor", "Bedroom"],
+      materialSlots: 2, digestCapacityRequired: 4, description: "Everyone stops to look. Nobody looks at what's looking back.",
+      flawProfiles: [
+        { type: "visual", description: "The reflection moves a moment after you do" },
+        { type: "presence", description: "It shows the whole room, except whoever stands in front of it" },
+        { type: "light", description: "The glass gives back a little more light than falls on it" },
       ],
     },
   ],

@@ -22,7 +22,7 @@ import { notices } from "./movement";
 import type { SmallCreature } from "./mealPrep";
 import { PLAGUE_SICKNESSES, TIER_CONFIG, type Sickness } from "./mimicData";
 import { PLAYING_WITH_FIRE_BURNS, effectiveStats, getActiveForm, withBiggestMeal } from "./stats";
-import { effectiveTier } from "./forms";
+import { BOTTLE, SHIP_IN_A_BOTTLE, effectiveTier, unlockHiddenForm } from "./forms";
 import { stepToward } from "./movement";
 import type { GameEventType } from "./vocabulary";
 import type { HuntEnding } from "./huntReportData";
@@ -341,6 +341,15 @@ export class Turn {
     if (outcome === "survived" && this.hunt.location.fire && (this.hunt.burns ?? 0) >= PLAYING_WITH_FIRE_BURNS && !c.playedWithFire) {
       this.update({ playedWithFire: true });
       this.evolve(`🧯 Playing with Fire! Burned ${this.hunt.burns} times, and you walked out of the Gull anyway.`);
+    }
+    // The Sinking Ship, with the Bottle among the mimic's forms (worn or not, by the end): now it
+    // can be a ship in a bottle (a hidden form)
+    if (outcome === "survived" && this.hunt.location.sinkingTurns && c.forms.some(f => f.formId === BOTTLE)) {
+      const found = unlockHiddenForm(c, SHIP_IN_A_BOTTLE);
+      if (found) {
+        this.update({ unlockedForms: found.unlockedForms });
+        this.evolve(found.line);
+      }
     }
     this.update(outcome === "survived"
       ? { huntsSurvived: c.huntsSurvived + 1, closestCall: Math.max(c.closestCall, this.hunt.peakSuspicion, this.hunt.suspicion) }

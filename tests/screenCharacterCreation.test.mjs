@@ -136,6 +136,28 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
       && made.currentAppearance.surfaceTraits.join() === 'Polished' && made.currentAppearance.conditionTraits.join() === 'Worn', '…knowing its starting materials, and wearing the look chosen');
     ok(made && has(`In the game: ?characterId=${made.id}`), '…then goes to the game, with that mimic');
     ok(has(m.nameFlavor('Hatbox')), 'a name with a remark gets one');
+    ok(made && (made.unlockedForms ?? []).length === 0, '…and no hidden forms to start with');
+
+    // ---------- a name that reads the same both ways: the Mirror ----------
+    const makeNamed = async (name) => {
+      s.show(App);
+      await user.click(origin('Minor'));
+      await user.click(next());
+      await user.type(screen.getByPlaceholderText("Enter your mimic's name..."), name);
+      await user.click(next());
+      await user.click(heading(minorA.name));
+      await user.click(heading(minorB.name));
+      await user.click(next());
+      await user.click(button('Pine'));
+      await user.click(next());
+      await user.click(button('Begin the Hunt'));
+      return (await db.entities.MimicCharacter.list()).find((c) => c.name === name);
+    };
+    const otto = await makeNamed('Otto');
+    ok(otto?.unlockedForms?.join() === m.MIRROR && has('you know a new shape, the Mirror') && has('Hidden Depths'),
+      'named Otto: it starts with the Mirror, and says so (Hidden Depths too)');
+    const bob = await makeNamed('Bob');
+    ok(bob?.unlockedForms?.join() === m.MIRROR && has(m.nameFlavor('Bob')), '…a palindrome with a remark of its own gets both');
 
     // ---------- when saving fails ----------
     const create = db.entities.MimicCharacter.create;

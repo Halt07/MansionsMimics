@@ -130,11 +130,39 @@ export const HIDDEN_FORM_SECRETS: Readonly<Partial<Record<FormId, { readonly how
     how: "Highlight 'Cold to Touch' on the Codex's traits page",
     line: "🛡️ Cold to the touch, and empty inside. You know a new shape: the Suit of Armor! (Choose it next time you pick your forms.)",
   },
+  lesser_ship_in_a_bottle: {
+    how: "Finish a hunt aboard the Sinking Ship with the Bottle among your chosen forms",
+    line: "🍾 You were a bottle in a ship. Now you can be a ship in a bottle. You know a new shape: the Ship in a Bottle! (Choose it next time you pick your forms.)",
+  },
+  standard_mirror: {
+    how: "Give a new mimic a name that reads the same both ways",
+    line: "🪞 A name that reads the same both ways. Look closely, and something looks back: you know a new shape, the Mirror!",
+  },
   greater_iron_safe: {
     how: "Highlight 'Locked' on the Codex's traits page",
     line: "🔐 Something clicks, deep inside, like a dial finding its number. You know a new shape: the Iron Safe! (Choose it next time you pick your forms.)",
   },
 };
+
+/** The Bottle, an ordinary form: finish a Sinking Ship hunt with it among your forms and find the Ship in a Bottle. */
+export const BOTTLE: FormId = "minor_bottle";
+export const SHIP_IN_A_BOTTLE: FormId = "lesser_ship_in_a_bottle";
+/** The Mirror: a mimic named with a palindrome starts with it (see isPalindromeName). */
+export const MIRROR: FormId = "standard_mirror";
+
+/**
+ * A name that reads the same both ways: at least 3 letters, ignoring case, spaces and anything
+ * that isn't a letter ("Otto", "Anna", "Hannah"; not "A", nor "Ab").
+ */
+export function isPalindromeName(name: string): boolean {
+  const letters = [...name.toLowerCase()].filter(ch => /\p{L}/u.test(ch));
+  return letters.length >= 3 && letters.join("") === [...letters].reverse().join("");
+}
+
+/** The hidden forms a new mimic starts with: the Mirror, for a palindrome name. */
+export function startingHiddenForms(name: string): FormId[] {
+  return isPalindromeName(name) ? [MIRROR] : [];
+}
 
 /** Built-in traits that, highlighted on the Codex's traits page, give the mimic picked there a hidden form. */
 export const HIDDEN_FORM_TRAITS: Readonly<Partial<Record<Trait, FormId>>> = {

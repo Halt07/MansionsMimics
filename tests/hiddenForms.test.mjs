@@ -33,6 +33,54 @@ export default async function ({ gameData: m, ok }) {
   ok(m.getValidForms('Standard', 10, knows(['standard_suit_of_armor'])).some((f) => f.id === 'standard_suit_of_armor') && !m.getValidForms('Standard', 10, knows()).some((f) => f.hidden),
     'found, the Suit of Armor is offered like any Standard form; not before');
 
+  // ---------- the Bottle, and the Ship in a Bottle ----------
+  const bottle = m.ALL_FORMS.find((f) => f.id === m.BOTTLE);
+  const ship = m.ALL_FORMS.find((f) => f.id === m.SHIP_IN_A_BOTTLE);
+  ok(bottle && !bottle.hidden && bottle.tier === 'Minor' && m.getValidForms('Minor', 3).some((f) => f.id === m.BOTTLE), 'the Bottle: an ordinary Minor form, offered to anyone (at creation too)');
+  ok(ship?.hidden && ship.tier === 'Lesser' && ship.utilityTags.includes('Coastal'), 'the Ship in a Bottle: a hidden Lesser form');
+  const sinking = m.LOCATIONS.find((l) => l.id === 'sinking_ship');
+  const ref = (f) => ({ formId: f.id, name: f.name, tier: f.tier, learned: true });
+  const sailor = (form, over = {}) => ({
+    id: 'mimic', name: 'Testy', startingType: 'Minor', tier: 'Lesser', mass: 6, branchTier: null, timeTearCounter: 0,
+    plausibility: 4, adhesion: 4, patience: 4, baseAllure: 4, digestiveCapacity: 8, assimilationPoints: 0, forms: [ref(form)], activeFormIndex: 0,
+    currentAppearance: { primaryMaterials: ['Pine'] }, learnedMaterials: [], learnedTraits: [], rareLocation: { id: 'sinking_ship', huntsLeft: 2 }, burnedLocations: [], burnedForms: [],
+    adventurersMet: [], adventurersEaten: [], formsUsed: [], formHuntCounts: {}, locationHuntCounts: {}, huntsSurvived: 0, huntsFailed: 0, closestCall: 0,
+    conversions: 0, mimicsConsumed: 0, partyMembersEaten: 0, biggestMeal: null, giantsConsumedWhole: [], titanicFeastReached: false, downWithTheShipReached: false, lifetimeApEarned: 0,
+    unlockedForms: [], ...over,
+  });
+  const opts = { random: () => 0.99, now: new Date('2026-12-03T12:00:00Z') };
+  // Wait out the ship, aboard it, until it goes down (everyone takes to the lifeboats)
+  const voyage = (character, at = sinking) => {
+    let hunt = m.beginHunt(character, at, m.openRooms(at)[0], opts).hunt;
+    let last = null;
+    for (let i = 0; i < 40 && !m.huntCleared(hunt) && !hunt.ending; i++) { last = m.wait({ ...hunt, suspicion: 0 }, character, opts); hunt = last.hunt; }
+    return last;
+  };
+  const sailed = voyage(sailor(bottle));
+  ok(m.huntCleared(sailed.hunt) && sailed.changes.unlockedForms?.includes(m.SHIP_IN_A_BOTTLE) && sailed.log.some((l) => l.message.includes('a ship in a bottle')),
+    'the Bottle aboard the Sinking Ship, all the way to the end: now it can be a ship in a bottle');
+  const barrel = m.ALL_FORMS.find((f) => f.id === 'lesser_barrel');
+  ok(!voyage(sailor(barrel)).changes.unlockedForms, 'without the Bottle among its forms: nothing');
+  const carried = voyage(sailor(barrel, { forms: [ref(barrel), ref(bottle)], activeFormIndex: 0 }));
+  ok(carried.changes.unlockedForms?.includes(m.SHIP_IN_A_BOTTLE), 'carrying the Bottle, but wearing something else at the end: found all the same');
+  ok(!voyage(sailor(bottle, { unlockedForms: [m.SHIP_IN_A_BOTTLE] })).changes.unlockedForms, 'found already: nothing new');
+  const shore = m.LOCATIONS.find((l) => l.id === 'lonmouth');
+  const t = new m.Turn(m.beginHunt(sailor(bottle), shore, shore.rooms[0], opts).hunt, sailor(bottle), opts);
+  t.record('survived');
+  ok(!t.finish().changes.unlockedForms, 'a bottle anywhere else: nothing');
+  const caught = new m.Turn(m.beginHunt(sailor(bottle), sinking, m.openRooms(sinking)[0], opts).hunt, sailor(bottle), opts);
+  caught.raise(10);
+  ok(!caught.finish().changes.unlockedForms, 'found out aboard: nothing');
+
+  // ---------- the Mirror ----------
+  const mirror = m.ALL_FORMS.find((f) => f.id === m.MIRROR);
+  ok(mirror?.hidden && mirror.tier === 'Standard', 'the Mirror: a hidden Standard form');
+  ok(['Otto', 'anna', 'Hannah', 'Bob', 'Ada', 'Eve', 'Was It A Rat I Saw', "Ma'am", 'Racecar'].every(m.isPalindromeName), 'palindromes: case, spaces and punctuation ignored');
+  ok(!['A', 'Ab', 'Aa', 'Hatbox', 'Mimic', '', '!!!'].some(m.isPalindromeName), 'not palindromes, or too short (3 letters at least)');
+  ok(m.startingHiddenForms('Hannah').join() === m.MIRROR && m.startingHiddenForms('Hatbox').length === 0, 'a mimic named with a palindrome starts with the Mirror');
+  ok(m.getValidForms('Standard', 10, knows([m.MIRROR])).some((f) => f.id === m.MIRROR) && m.getValidForms('Lesser', 6, knows([m.MIRROR])).some((f) => f.id === m.MIRROR),
+    "…offered once it's a size the mimic can wear (Lesser to Greater)");
+
   const depths = m.ACHIEVEMENTS.find((a) => a.id === 'hiddenDepths');
   ok(depths && !depths.hidden && depths.isEarned({ unlockedForms: [m.TREASURE_MAP] }) && !depths.isEarned({ unlockedForms: [] }) && !depths.isEarned({}),
     'Hidden Depths: earned by finding any hidden form');

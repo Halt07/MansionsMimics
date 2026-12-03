@@ -102,9 +102,7 @@ Ideas for a location's twist (like the Lodge's cold or the Fair's fireworks), no
   - _The room itself:_ an object picks up the smell of where it sits after a few turns (Smoky by the hearth, Briny on the docks, Musty in the cellar), so standing still changes the disguise slowly.
   - Decided for all of these: the changes last only for the hunt (undone when it ends), and having a trait put on the mimic doesn't teach it (see DECISIONS.md).
 - **Wild magic surges.** Every few turns a random surge from a short table: two adventurers swap rooms, the mimic's material changes, likes and dislikes flip, everyone shrinks to Thimblewood size. Would suit a rare Wild Magic Rift.
-- **Hidden forms** (see DECISIONS.md, "Hidden forms"). Built: the Treasure Map, the Suit of Armor, the Iron Safe. Agreed, still to build:
-  - _The Mirror_ (Standard): a mimic named with a palindrome (3+ letters, ignoring case and spaces) starts with it, like the Hatbox easter egg.
-  - _A Bottle_ (Minor, an ordinary form), and _the Ship in a Bottle_ (Lesser, hidden): finish a Sinking Ship hunt wearing the Bottle. You were a bottle in a ship; now you can be a ship in a bottle.
+- **Hidden forms** (see DECISIONS.md, "Hidden forms"). Built: the Treasure Map, the Suit of Armor, the Iron Safe, the Bottle and Ship in a Bottle, the Mirror. Agreed, still to build:
   - _The Birdcage_ (Standard): eat the Caged Harpy at the Prison of the Damned, and keep her cage.
   - _The Coffin_ (Greater): eat an undead while wearing Gravecloth (which made it take you for one of its own).
   - _A secret rare location, not a form:_ found by clicking, or trying to drag, the Book on the Codex's Forms page, like pulling the right book to open a hidden room. It has to work for a tap too (dragging is awkward on a phone).
