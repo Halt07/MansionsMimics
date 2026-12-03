@@ -11,13 +11,8 @@ import {
   eatCreature, eatStar, eatRemains, changeForm, changeAppearance,
   type Hunt, type LogLine, type TurnResult,
   type Form, type GameEvent, type GameEventType, type HuntLocation, type RoomName,
-  // DEV ONLY (achievement-preview branch): the dev buttons below
-  ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS, CURIOSITY_COMPANIONS, HIDDEN_FORMS, PLAGUE_VICTIMS, PLAGUE_LOCATIONS, PLAGUE_HUNTS, plagueCandidates, shuffle,
-  TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, effectiveTier, TIER_ORDER, the, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, TIER_CONFIG, type Material, type HolidayId,
 } from "@/data/gameData";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import DiceRollDisplay from "../components/game/DiceRollDisplay";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Eye, Home, BookOpen } from "lucide-react";
@@ -26,6 +21,7 @@ import EventLogPanel from "../components/game/EventLogPanel";
 import CharacterSheet from "../components/game/CharacterSheet";
 import AppearanceEditor from "../components/game/AppearanceEditor";
 import FormSelector from "../components/game/FormSelector";
+import { DevSetupButtons, DevStatusTools, useDevTools } from "../components/game/DevButtons"; // DEV ONLY (achievement-preview)
 import StudyFormSelect from "../components/game/hunt/StudyFormSelect";
 import { buildHuntReport } from "@/data/huntReportData";
 import { AchievementBanners } from "../components/game/Achievements";
@@ -44,28 +40,6 @@ import { useLoadedMimic } from "../components/game/useLoadedMimic";
 
 // ── Game-screen state types ──
 type Phase = "setup" | "hunt" | "formSelect" | "evolve" | "gameover";
-
-/** TEMPORARY: a sample Strike for the dev dice preview (your Adhesion vs. the Elusive Captain's 5 dice). */
-interface DicePreview {
-  mimic: { rolls: number[]; total: number };
-  target: { rolls: number[]; total: number };
-}
-// DEV ONLY: main no longer has rollDiceVerbose, so the preview rolls its own
-const rollDiceVerbose = (n: number) => {
-  const rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6));
-  return { rolls, total: rolls.reduce((a, b) => a + b, 0) };
-};
-const rollDicePreview = (adhesion: number): DicePreview => ({
-  mimic: rollDiceVerbose(adhesion),
-  target: rollDiceVerbose(5),
-});
-
-/** DEV ONLY: how the dev buttons at the top of the hunting-ground screen look (as wide as their labels, side by side). */
-const DEV_BUTTON = "h-8 text-[10px] border-dashed border-amber-400/40 text-amber-400/80";
-
-/** DEV ONLY: the debug date (localStorage "mm.debugDate", month-day) that today() pretends it is. */
-const DEBUG_DATE_KEY = "mm.debugDate";
-const readDebugDate = (): string => { try { return localStorage.getItem(DEBUG_DATE_KEY) ?? ""; } catch { return ""; } };
 
 export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   /** How long each line of a Devotion ceremony waits (the tests shorten it). */
@@ -470,177 +444,8 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     },
     numbered: showMovePanel ? { choices: relocateTo, can: canRelocate, choose: doRelocate, close: () => setShowMovePanel(false) } : null,
   });
-
-  // ── DEV ONLY (achievement-preview branch) ──
-  // TEMPORARY dev preview: show banners and the sheet as if every achievement were earned.
-  // Only affects what's displayed (displayCharacter); the real character is never changed.
-  const [previewAchievements, setPreviewAchievements] = useState(false);
-  // TEMPORARY dev preview of DiceRollDisplay (see the button under the status panel)
-  const [dicePreview, setDicePreview] = useState<DicePreview | null>(null);
-
-  // Learn or unlearn a material for testing (saved). Used by the appearance editor's Thimblewood button.
-  const devToggleLearnedMaterial = (material: Material) => {
-    if (!character) return;
-    const knows = character.learnedMaterials.includes(material);
-    const learnedMaterials = knows
-      ? character.learnedMaterials.filter(x => x !== material)
-      : [...character.learnedMaterials, material];
-    setCharacter(prev => prev ? { ...prev, learnedMaterials } : prev);
-    persist({ learnedMaterials });
-    addEvent("system", `🛠 Dev: ${material} ${knows ? "removed" : "learned"}.`);
-  };
-
-  // Give or take away what opens the Tear in Time (saved), to check its card on the hunting-ground
-  // screen. Giving makes the mimic Apex with at least TIME_TEAR_MASS mass and TIME_TEAR_MAGIC_USERS
-  // magic users, on no branch; taking away clears the count (and Primordial, which keeps it open).
-  const devToggleTear = () => {
-    if (!character) return;
-    const open = tearInTimeOpen(character) || character.branchTier === "Primordial";
-    const updates: Partial<MimicCharacter> = open
-      ? { timeTearCounter: 0, ...(character.branchTier === "Primordial" ? { branchTier: null } : {}) }
-      : { tier: "Apex", mass: Math.max(character.mass, TIME_TEAR_MASS), timeTearCounter: Math.max(character.timeTearCounter, TIME_TEAR_MAGIC_USERS), branchTier: null };
-    setCharacter(prev => prev ? { ...prev, ...updates } : prev);
-    persist(updates);
-  };
-
-  // Give or take away Eternal (saved), to check the Long After and its card. Giving makes the mimic
-  // Apex with ETERNAL_DECAY_FREE_DAYS without decay, on no branch, then lets the real rule make it
-  // Eternal straight away (as opening the mimic would); taking away clears it and the stretch.
-  // Give or take away Sovereign (saved), to check the Hollow Court and its card. Giving makes the
-  // mimic Apex with at least SOVEREIGN_MASS, on no branch, then lets the real rule crown it (as
-  // growing there would); taking away clears it and drops it just below, so the next growth
-  // doesn't crown it again. Ruler of All Mimics stays earned, as it would in play.
-  const devToggleSovereign = () => {
-    if (!character) return;
-    if (character.branchTier === "Sovereign") {
-      const updates: Partial<MimicCharacter> = { branchTier: null, mass: Math.min(character.mass, SOVEREIGN_MASS - 1) };
-      setCharacter(prev => prev ? { ...prev, ...updates } : prev);
-      persist(updates);
-      return;
-    }
-    const ready: Partial<MimicCharacter> = { tier: "Apex", branchTier: null, mass: Math.max(character.mass, SOVEREIGN_MASS) };
-    const updates = { ...ready, ...sovereignOnGrowth({ ...character, ...ready }, ready.mass ?? SOVEREIGN_MASS)?.changes };
-    setCharacter(prev => prev ? { ...prev, ...updates } : prev);
-    persist(updates);
-  };
-
-  const devToggleEternal = () => {
-    if (!character) return;
-    const now = new Date();
-    if (character.branchTier === "Eternal") {
-      const updates: Partial<MimicCharacter> = { branchTier: null, decayFreeDate: now.toISOString() };
-      setCharacter(prev => prev ? { ...prev, ...updates } : prev);
-      persist(updates);
-      return;
-    }
-    const days = (ETERNAL_DECAY_FREE_DAYS + 1) * 24 * 60 * 60 * 1000;
-    const ready: Partial<MimicCharacter> = { tier: "Apex", branchTier: null, decayFreeDate: new Date(now.getTime() - days).toISOString() };
-    const updates = { ...ready, ...branchOnOpening({ ...character, ...ready }, now)?.changes };
-    setCharacter(prev => prev ? { ...prev, ...updates } : prev);
-    persist(updates);
-  };
-
-  // Open or close a rare location for this mimic (saved), to try it without waiting for it to turn
-  // up (or, for the Burning Gull, for its lead). Opening it replaces whatever rare location was
-  // open, for the usual RARE_LOCATION_HUNTS. A mimic too small for it is made its smallest tier
-  // (with at least that tier's smallest mass); one too big (an Apex mimic at the Gull) can't go
-  // unless Thimblewood makes it small enough, so the button says so instead.
-  const RELIQUARY = LOCATIONS.find(l => l.id === "hollow_reliquary")!;
-  const NEST = LOCATIONS.find(l => l.id === "mimic_nest")!;
-  const SHIP = LOCATIONS.find(l => l.id === "sinking_ship")!;
-  const MARKET = LOCATIONS.find(l => l.id === "feywild_market")!;
-  const CARAVAN = LOCATIONS.find(l => l.id === "traveling_caravan")!;
-  const LIBRARY = LOCATIONS.find(l => l.id === "endless_library")!;
-  const GULL = LOCATIONS.find(l => l.id === "burning_gull")!;
-  const devRareFit = (loc: HuntLocation): "fits" | "tooSmall" | "tooBig" => {
-    if (!character) return "fits";
-    if (meetsLocationRequirements(loc, character.tier, character.mass, effectiveTier(character))) return "fits";
-    return TIER_ORDER.indexOf(character.tier) < TIER_ORDER.indexOf(loc.minTier) || character.mass < (loc.minMass ?? 0) ? "tooSmall" : "tooBig";
-  };
-  // Start a plague now, or end it (saved): it breaks out at PLAGUE_LOCATIONS of this mimic's
-  // ordinary hunting grounds for the usual PLAGUE_HUNTS, rather than waiting on the roll (see advancePlague)
-  const devTogglePlague = () => {
-    if (!character) return;
-    const plague = character.plague ? null
-      : { locations: shuffle(plagueCandidates(character.tier, character.mass, effectiveTier(character))).slice(0, PLAGUE_LOCATIONS).map(l => l.id), huntsLeft: PLAGUE_HUNTS };
-    setCharacter(prev => prev ? { ...prev, plague } : prev);
-    persist({ plague });
-  };
-  const devToggleRare = (loc: HuntLocation) => {
-    if (!character) return;
-    if (character.rareLocation?.id === loc.id) {
-      setCharacter(prev => prev ? { ...prev, rareLocation: null } : prev);
-      persist({ rareLocation: null });
-      return;
-    }
-    const fit = devRareFit(loc);
-    if (fit === "tooBig") return;
-    const updates: Partial<MimicCharacter> = {
-      rareLocation: { id: loc.id, huntsLeft: RARE_LOCATION_HUNTS },
-      ...(fit === "tooSmall" ? { tier: loc.minTier, mass: Math.max(character.mass, TIER_CONFIG[loc.minTier].massRange[0], loc.minMass ?? 0) } : {}),
-    };
-    setCharacter(prev => prev ? { ...prev, ...updates } : prev);
-    persist(updates);
-  };
-  /** The dev button for opening or closing a rare location (see devToggleRare). */
-  const devRareButton = (loc: HuntLocation) => {
-    const open = character?.rareLocation?.id === loc.id;
-    const fit = devRareFit(loc);
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className={DEV_BUTTON}
-        onClick={() => devToggleRare(loc)}
-        disabled={!open && fit === "tooBig"}
-        title={!open && fit === "tooBig" ? `${loc.name} runs to ${loc.maxTier} at most: wear Thimblewood to fit` : undefined}
-      >
-        🛠 Dev: {open
-          ? `close ${the(loc.name)} (saved)`
-          : fit === "fits" ? `open ${the(loc.name)} (saved)`
-          : fit === "tooSmall" ? `open ${the(loc.name)}: ${loc.minTier}, ${Math.max(TIER_CONFIG[loc.minTier].massRange[0], loc.minMass ?? 0)}+ mass (saved)`
-          : `${the(loc.name, true)}: too big (${loc.maxTier} at most, or Thimblewood)`}
-      </Button>
-    );
-  };
-
-  const displayCharacter = character && previewAchievements
-    ? {
-        ...character,
-        hatboxToLegendReached: true, apexPeakReached: true, titanicFeastReached: true, downWithTheShipReached: true,
-        conversions: Math.max(character.conversions, CULT_CONVERSIONS),
-        mimicsConsumed: Math.max(character.mimicsConsumed, CANNIBAL_MIMICS),
-        // Connoisseur and Under Lock and Key; Curiosity Killed the Cat (the companions)
-        adventurersEaten: [...ADVENTURER_TEMPLATES.map(t => t.name), ...CURIOSITY_COMPANIONS],
-        learnedMaterials: [...ALL_MATERIALS],                                                // Master of Disguise
-        learnedTraits: [...LEARNABLE_TRAITS],
-        formsUsed: [...new Set([
-          ...character.formsUsed,
-          ...VARIANT_FORMS.map(f => f.id),   // Curiosity Cabinet
-          ...SEASONAL_FORMS.map(f => f.id),  // Festive, A Mimic for All Seasons
-        ])],
-        // Seasonal Traveler: a hunt at every seasonal location
-        locationHuntCounts: {
-          ...character.locationHuntCounts,
-          ...Object.fromEntries(LOCATIONS.filter(l => l.holiday).map(l => [l.id, Math.max(character.locationHuntCounts[l.id] ?? 0, 1)])),
-        },
-        // The hidden ones. A mimic is only ever on one branch, so this shows Primordial (Eternal's
-        // entry can't be earned alongside it; its banner still shows, see AchievementBanners showAll)
-        branchTier: "Primordial" as const, sovereignReached: true, timeCasterEaten: true, curatorEaten: true, championEaten: true,
-        // The rare locations' own
-        caravanArrived: true, soldToMerchant: true, soldToHaggler: true, warlockEaten: true,
-        playedWithFire: true, carriedFromFire: true,
-        // Ring Around the Rosy, Hidden Depths, Burn Out and Trial by Fire
-        plagueVictimsEaten: Math.max(character.plagueVictimsEaten ?? 0, PLAGUE_VICTIMS),
-        unlockedForms: [...new Set([...(character.unlockedForms ?? []), ...HIDDEN_FORMS.map(f => f.id)])],
-        burnedOut: true, trialByFire: true,
-      }
-    : character;
-  // If a new achievement is added and the preview above doesn't earn it, say so (Eternal can't be: see above)
-  if (import.meta.env.DEV && previewAchievements && displayCharacter) {
-    const missed = ACHIEVEMENTS.filter(a => a.id !== "eternal" && !a.isEarned(displayCharacter)).map(a => a.name);
-    if (missed.length) console.warn(`Dev achievement preview doesn't cover: ${missed.join(", ")}`);
-  }
+  // DEV ONLY (achievement-preview branch): every dev button and preview lives in DevButtons
+  const dev = useDevTools(character, { setCharacter, persist, addEvent });
 
   if (loading) {
     return (
@@ -745,7 +550,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
                 className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 focus:outline-none"
               >
                 <Dialog.Title className="sr-only">{character.name}&apos;s character sheet</Dialog.Title>
-                <CharacterSheet character={displayCharacter ?? character} onClose={() => setShowSheet(false)} />
+                <CharacterSheet character={dev.displayCharacter ?? character} onClose={() => setShowSheet(false)} />
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
@@ -766,48 +571,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
         {/* Left: Status */}
         <div className="space-y-4">
           <StatusPanel />
-
-          {/* TEMPORARY (dev builds only): preview every achievement's banner and sheet entry.
-              Display only — nothing is saved. Remove once the banners have been reviewed. */}
-          {import.meta.env.DEV && phase === "hunt" && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
-              onClick={() => setPreviewAchievements(p => !p)}
-            >
-              🛠 Dev: {previewAchievements ? "stop previewing achievements" : "preview all achievements (not saved)"}
-            </Button>
-          )}
-          {/* TEMPORARY (dev builds only): preview the unused DiceRollDisplay component with a sample
-              Strike, to decide whether to show rolls in the hunt. Remove once decided. */}
-          {import.meta.env.DEV && (
-            <div className="space-y-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full text-[10px] border-dashed border-amber-400/40 text-amber-400/80"
-                onClick={() => setDicePreview(p => p ? null : rollDicePreview(character.adhesion))}
-              >
-                🛠 Dev: {dicePreview ? "hide dice preview" : "preview dice"}
-              </Button>
-              {dicePreview && (
-                <Card className="bg-card border-dashed border-amber-400/40">
-                  <CardContent className="p-3 space-y-3">
-                    <DiceRollDisplay rolls={dicePreview.mimic.rolls} label={`Your Strike (Adhesion ${dicePreview.mimic.rolls.length}d6)`} animate />
-                    <DiceRollDisplay rolls={dicePreview.target.rolls} label="Captain resists (4d6 + 1 Elusive die)" color="text-destructive" animate />
-                    <p className="text-xs text-muted-foreground">
-                      {dicePreview.mimic.total >= dicePreview.target.total ? "✓ The Strike lands." : "✗ The Captain slips free."}
-                    </p>
-                    <Button variant="outline" size="sm" className="w-full text-[10px]"
-                      onClick={() => setDicePreview(rollDicePreview(character.adhesion))}>
-                      Re-roll
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          )}
+          {import.meta.env.DEV && <DevStatusTools dev={dev} character={character} hunting={phase === "hunt"} />}
 
           {phase === "hunt" && <LocationBanners />}
 
@@ -817,66 +581,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
 
         {/* Center: Main action area */}
         <div className="lg:col-span-2 space-y-4">
-          {/* DEV ONLY (achievement-preview branch): the dev controls, side by side (each only as wide
-              as its label), wrapping onto more rows as needed */}
-          {import.meta.env.DEV && phase === "setup" && !roomSelecting && !studyPick && (
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Pretend it's a holiday, to try seasonal forms and locations out of season. Sets
-                  localStorage "mm.debugDate" (see today()) and reloads. */}
-              <label className="flex items-center gap-2 text-[10px] h-8 px-3 rounded-md border border-dashed border-amber-400/40 text-amber-400/80">
-                🛠 Dev: pretend it's
-                <select
-                  value={readDebugDate()}
-                  onChange={(e) => {
-                    try {
-                      if (e.target.value) localStorage.setItem(DEBUG_DATE_KEY, e.target.value);
-                      else localStorage.removeItem(DEBUG_DATE_KEY);
-                    } catch { /* storage unavailable */ }
-                    window.location.reload();
-                  }}
-                  className="bg-transparent border border-amber-400/30 rounded px-1 py-0.5 text-amber-400"
-                >
-                  <option value="">today (real date)</option>
-                  {(Object.keys(HOLIDAYS) as HolidayId[]).map(h => {
-                    const { start, name, icon } = HOLIDAYS[h];
-                    const value = `${start[0]}-${start[1]}`;
-                    return <option key={h} value={value}>{icon} {name} ({value})</option>;
-                  })}
-                </select>
-              </label>
-              {/* Open or close the Tear in Time for this mimic, to check its card. Saved, like the Thimblewood button. */}
-              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleTear}>
-                🛠 Dev: {tearInTimeOpen(character) || character.branchTier === "Primordial"
-                  ? "take away the Tear in Time (saved)"
-                  : `give the Tear in Time: Apex, ${TIME_TEAR_MASS}+ mass, ${TIME_TEAR_MAGIC_USERS} magic users (saved)`}
-              </Button>
-              {/* Open or close a rare location for this mimic (see devToggleRare): the ones that come
-                  up at random, and the Burning Gull, whose lead is down to luck */}
-              {devRareButton(RELIQUARY)}
-              {devRareButton(NEST)}
-              {devRareButton(SHIP)}
-              {devRareButton(MARKET)}
-              {devRareButton(CARAVAN)}
-              {devRareButton(LIBRARY)}
-              {devRareButton(GULL)}
-              {/* Start or end a plague for this mimic (see devTogglePlague) */}
-              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devTogglePlague}>
-                🛠 Dev: {character.plague ? "end the plague (saved)" : `start a plague: ${PLAGUE_LOCATIONS} places, ${PLAGUE_HUNTS} hunts (saved)`}
-              </Button>
-              {/* Make this mimic Eternal or not, to check the Long After and its card. Saved. */}
-              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleEternal}>
-                🛠 Dev: {character.branchTier === "Eternal"
-                  ? "take away Eternal (saved)"
-                  : `give Eternal: Apex, ${ETERNAL_DECAY_FREE_DAYS} days without decay (saved)`}
-              </Button>
-              {/* Make this mimic Sovereign or not, to check the Hollow Court and its card. Saved. */}
-              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleSovereign}>
-                🛠 Dev: {character.branchTier === "Sovereign"
-                  ? "take away Sovereign (saved)"
-                  : `give Sovereign: Apex, ${SOVEREIGN_MASS} mass (saved)`}
-              </Button>
-            </div>
-          )}
+          {import.meta.env.DEV && phase === "setup" && !roomSelecting && !studyPick && <DevSetupButtons dev={dev} character={character} />}
           {phase === "setup" && !roomSelecting && !studyPick && (
             <LocationSelect onChoose={chooseLocation} onChooseForms={() => startFormSelection("setup")} />
           )}
@@ -906,7 +611,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
                   character={character}
                   onSave={doUpdateAppearance}
                   onClose={() => setShowAppearancePanel(false)}
-                  onDevToggleLearnedMaterial={import.meta.env.DEV ? devToggleLearnedMaterial : undefined}
+                  onDevToggleLearnedMaterial={import.meta.env.DEV ? dev.toggleLearnedMaterial : undefined}
                 />
               )}
               {showMovePanel && canRelocate && location && mimicRoom && <RelocatePanel rooms={relocateTo} onRelocate={doRelocate} />}
@@ -969,13 +674,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
           )}
 
           {/* Achievement banners */}
-          {displayCharacter && (
-            <AchievementBanners
-              character={displayCharacter}
-              huntingAt={phase === "hunt" ? location?.id ?? null : null}
-              showAll={previewAchievements}
-            />
-          )}
+          {dev.displayCharacter && <AchievementBanners character={dev.displayCharacter} huntingAt={phase === "hunt" ? location?.id ?? null : null} showAll={dev.previewing} />}
 
           {/* Event log */}
           {phase !== "setup" && (
