@@ -530,6 +530,18 @@ const FORM_DATA = {
         { type: "structure", description: "There's no keyhole, no hinge pins, and no seam around the door" },
       ],
     },
+    {
+      // Hidden: eat one of the undead while wearing Gravecloth, which had it take you for its own (see COFFIN)
+      id: "greater_coffin", name: "Coffin", tier: "Greater", baseMassRange: [13, 16], hidden: true,
+      builtInTraits: ["Heavy-Lidded", "Carved", "Cold to Touch"],
+      baseAllureModifier: 2, plausibilityModifier: 1, utilityTags: ["Religious", "Storage"],
+      materialSlots: 2, digestCapacityRequired: 5, description: "Everyone keeps a respectful distance. Nobody wants to know who's inside.",
+      flawProfiles: [
+        { type: "structure", description: "The nails holding the lid down are on the inside" },
+        { type: "temperature", description: "It's warmer inside than the crypt around it" },
+        { type: "weight", description: "It takes six bearers to lift, and there's nobody in it" },
+      ],
+    },
   ],
 
   Grand: [
@@ -628,6 +640,18 @@ const FORM_DATA = {
         { type: "structure", description: "Door swings with unnatural silence" },
         { type: "grounding", description: "Structure casts a shadow inconsistent with its roof pitch" },
         { type: "presence", description: "Interior warmth persists even in winter conditions" },
+      ],
+    },
+    {
+      // Hidden: eat the Caged Harpy at the Prison of the Damned, and keep her cage (see AVIARY)
+      id: "grand_aviary", name: "Aviary", tier: "Grand", baseMassRange: [17, 25], hidden: true,
+      builtInTraits: ["Arched", "Iron-Banded", "Ornate"],
+      baseAllureModifier: 3, plausibilityModifier: 0, utilityTags: ["Decor", "Structural"],
+      materialSlots: 5, digestCapacityRequired: 6, description: "A glass-and-iron house of cages, its doors all standing open. Everyone wants to see what lives inside.",
+      flawProfiles: [
+        { type: "acoustic", description: "Something in it is singing, though every cage is empty" },
+        { type: "visual", description: "Long grey feathers drift down inside it, now and then" },
+        { type: "structure", description: "Every cage door is fastened from the inside" },
       ],
     },
   ],

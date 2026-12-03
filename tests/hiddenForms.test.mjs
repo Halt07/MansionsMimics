@@ -81,6 +81,37 @@ export default async function ({ gameData: m, ok }) {
   ok(m.getValidForms('Standard', 10, knows([m.MIRROR])).some((f) => f.id === m.MIRROR) && m.getValidForms('Lesser', 6, knows([m.MIRROR])).some((f) => f.id === m.MIRROR),
     "…offered once it's a size the mimic can wear (Lesser to Greater)");
 
+  // ---------- eaten: the Aviary and the Coffin ----------
+  const aviary = m.ALL_FORMS.find((f) => f.id === m.AVIARY);
+  const coffin = m.ALL_FORMS.find((f) => f.id === m.COFFIN);
+  ok(aviary?.hidden && aviary.tier === 'Grand' && coffin?.hidden && coffin.tier === 'Greater', 'the Aviary (Grand) and the Coffin (Greater): hidden forms');
+  const harpyT = m.ADVENTURER_TEMPLATES.find((x) => x.name === 'Caged Harpy');
+  ok(['Grand', 'Apex'].every((t) => m.getValidForms(t, t === 'Grand' ? 20 : 30, knows([m.AVIARY])).some((f) => f.id === m.AVIARY)) && m.TIER_ORDER.indexOf(harpyT.minTier) >= m.TIER_ORDER.indexOf('Grand'),
+    'every mimic that can meet the Caged Harpy (Grand and up) can wear the Aviary');
+  ok(m.ROOM_FORM_IDS.has(m.AVIARY), 'a building: the Aviary counts as a room-shaped form');
+  const manor = m.LOCATIONS.find((l) => l.id === 'manor');
+  const hunter = (over = {}) => sailor(bottle, { tier: 'Greater', mass: 14, adhesion: 6, rareLocation: null, ...over });
+  // A Strike that eats `name`, lured into the mimic's room: the first seed that lands it
+  const eat = (name, character) => {
+    const base = m.beginHunt(character, manor, manor.rooms[0], opts).hunt;
+    const prey = { ...m.ADVENTURER_TEMPLATES.find((x) => x.name === name), id: 'prey', suspicion: 0, isAlive: true, isConsumed: false, isAttracted: true, location: base.mimicRoom };
+    for (let i = 0; i < 60; i++) {
+      let n = i * 7919 + 13; const random = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+      const r = m.strike({ ...base, party: [prey], creatures: [], rivals: [], suspicion: 0 }, character, { ...opts, random });
+      if (r.hunt.party[0].isConsumed) return r;
+    }
+    return null;
+  };
+  const harpy = eat('Caged Harpy', hunter());
+  ok(harpy?.changes.unlockedForms?.includes(m.AVIARY) && harpy.log.some((l) => l.message.includes('her cage is yours')), 'eat the Caged Harpy: her cage is yours. But why stop at one? Why not a whole aviary?');
+  const undead = m.ADVENTURER_TEMPLATES.find((x) => x.type === 'Undead' && !x.tiny).name;
+  const shrouded = { currentAppearance: { primaryMaterials: ['Gravecloth'] } };
+  const ghoul = eat(undead, hunter(shrouded));
+  ok(ghoul?.changes.unlockedForms?.includes(m.COFFIN) && ghoul.log.some((l) => l.message.includes('one of its own')), `eat one of the undead (${undead}) in Gravecloth: the Coffin`);
+  ok(!eat(undead, hunter())?.changes.unlockedForms, '…without Gravecloth: nothing');
+  ok(!eat('Naive Bard', hunter(shrouded))?.changes.unlockedForms, '…Gravecloth, but not undead: nothing');
+  ok(!eat('Caged Harpy', hunter({ unlockedForms: [m.AVIARY] }))?.changes.unlockedForms, 'found already: nothing new');
+
   const depths = m.ACHIEVEMENTS.find((a) => a.id === 'hiddenDepths');
   ok(depths && !depths.hidden && depths.isEarned({ unlockedForms: [m.TREASURE_MAP] }) && !depths.isEarned({ unlockedForms: [] }) && !depths.isEarned({}),
     'Hidden Depths: earned by finding any hidden form');

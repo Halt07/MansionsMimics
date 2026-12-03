@@ -585,6 +585,7 @@ function strikeBite(t: Turn, target: PartyMember, form: Form, dice: number, seen
       biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, meal),
       ...branchMealRecords(character, unmask(target)),
       ...t.catchPlague(target),
+      ...t.mealSecrets(unmask(target)),
     };
     t.patchMember(target.id, () => ({ isConsumed: true, isAlive: false }));
   } else {
@@ -700,6 +701,7 @@ function strikeSwallow(t: Turn, target: PartyMember, form: Form, dice: number, s
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, total),
     ...branchMealRecords(character, unmask(target)),
     ...t.catchPlague(target),
+    ...t.mealSecrets(unmask(target)),
   });
 }
 
@@ -846,6 +848,7 @@ export function eatRemains(hunt: Hunt, character: MimicCharacter, id: string, op
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(body).name, ap),
     ...branchMealRecords(character, unmask(body)),
+    ...t.mealSecrets(unmask(body)),
   });
   return t.finish();
 }

@@ -138,6 +138,14 @@ export const HIDDEN_FORM_SECRETS: Readonly<Partial<Record<FormId, { readonly how
     how: "Give a new mimic a name that reads the same both ways",
     line: "🪞 A name that reads the same both ways. Look closely, and something looks back: you know a new shape, the Mirror!",
   },
+  grand_aviary: {
+    how: "Eat the Caged Harpy at the Prison of the Damned",
+    line: "🦜 The Caged Harpy is gone, and her cage is yours. But why stop at one? Why not a whole aviary? You know a new shape: the Aviary! (Choose it next time you pick your forms.)",
+  },
+  greater_coffin: {
+    how: "Eat one of the undead while wearing Gravecloth",
+    line: "⚰️ It took you for one of its own, right up to the end. You know a new shape: the Coffin! (Choose it next time you pick your forms.)",
+  },
   greater_iron_safe: {
     how: "Highlight 'Locked' on the Codex's traits page",
     line: "🔐 Something clicks, deep inside, like a dial finding its number. You know a new shape: the Iron Safe! (Choose it next time you pick your forms.)",
@@ -163,6 +171,14 @@ export function isPalindromeName(name: string): boolean {
 export function startingHiddenForms(name: string): FormId[] {
   return isPalindromeName(name) ? [MIRROR] : [];
 }
+
+/**
+ * The Aviary: eat the Caged Harpy, and keep her cage. Grand, so the mimics who meet her (Grand
+ * and Apex, at the prison) can wear it.
+ */
+export const AVIARY: FormId = "grand_aviary";
+/** The Coffin: eat one of the undead while wearing Gravecloth (it took you for one of its own). */
+export const COFFIN: FormId = "greater_coffin";
 
 /** Built-in traits that, highlighted on the Codex's traits page, give the mimic picked there a hidden form. */
 export const HIDDEN_FORM_TRAITS: Readonly<Partial<Record<Trait, FormId>>> = {

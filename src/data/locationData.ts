@@ -1446,7 +1446,7 @@ export const LOCATIONS: readonly HuntLocation[] = LOCATION_DATA;
 
 // Forms that ARE a room (Grand/Apex tier) — used for duplicate-room plausibility check
 export const ROOM_FORM_IDS: ReadonlySet<FormId> = new Set<FormId>([
-  "grand_personal_library", "grand_parlor", "grand_small_outhouse",
+  "grand_personal_library", "grand_parlor", "grand_small_outhouse", "grand_aviary",
   "apex_roadside_inn", "apex_stable", "apex_chapel", "apex_watchtower", "apex_abandoned_cottage",
   "apex_castle_gate", "apex_lighthouse",
 ]);
@@ -1456,6 +1456,7 @@ export const FORM_ROOM_TYPE: Partial<Record<FormId, string>> = {
   grand_personal_library: "library",
   grand_parlor: "parlor",
   grand_small_outhouse: "outhouse",
+  grand_aviary: "aviary",
   apex_roadside_inn: "inn",
   apex_stable: "stable",
   apex_chapel: "chapel",
@@ -1556,9 +1557,11 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
   // ── Cursed Chapel · all mimics · wearable forms: Minor–Apex ──
   cursed_chapel: {
     "Nave":                { "greater_statue":          { plausibility: 1, allure: 1, note: "Religious statues belong in a nave." },
+                             "greater_coffin":          { plausibility: 1, note: "A coffin before the altar, waiting for a funeral that never came." },
                              "lesser_statuette":        { plausibility: 1, note: "Statuettes fit in chapels." },
                              "lesser_chest":            { plausibility: -1, note: "A treasure chest in the nave seems wrong." } },
     "Crypt":               { "lesser_chest":            { plausibility: 1, note: "Crypts sometimes hold burial chests." },
+                             "greater_coffin":          { plausibility: 2, note: "One more coffin in the crypt. Nobody counts them." },
                              "grand_vault":             { plausibility: 1, note: "A sealed vault in a crypt is not unusual." },
                              "greater_statue":          { plausibility: 1, note: "Funerary statues are expected in crypts." } },
     "Vestry":              { "minor_jewelry_box":       { plausibility: 1, allure: 1, note: "Reliquary boxes are kept in vestries." },
@@ -1566,6 +1569,7 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
   },
   // ── Noble Estate · all mimics · wearable forms: Minor–Apex ──
   noble_estate: {
+    "Gardens":             { "grand_aviary":            { plausibility: 2, allure: 1, note: "A glass aviary in the gardens, the lord's pride. The birds are long gone." } },
     "Dining Room":         { "standard_dining_table":   { plausibility: 1, note: "A dining table in a dining room. Natural." },
                              "lesser_chair":            { plausibility: 1, note: "Chairs around a dining table." },
                              "standard_bookshelf":      { plausibility: -1, note: "Bookshelves don't belong at dinner." } },
@@ -1732,7 +1736,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                          "standard_writing_desk":   { plausibility: 1, note: "Where the Warden signs the sentences." },
                          "standard_bookshelf":      { plausibility: 1, note: "The prison's ledgers: every name, every crime." } },
     "Condemned Cell":  { "greater_bed":             { plausibility: 1, note: "A plank bed for a last night's sleep." } },
-    "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." } },
+    "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." },
+                         "grand_aviary":            { plausibility: 1, note: "A great iron cage, for the things in the pit that fly." } },
     "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." },
                          "standard_grand_chair":    { plausibility: -1, note: "Whatever this debtor owned was sold long ago, the good chair too." } },
     "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },

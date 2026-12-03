@@ -10,7 +10,7 @@ import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { LOCATIONS, type HuntLocation, type RoomName } from "./locationData";
 import { getBehaviorReactions, type BehaviorContext, type BehaviorTrigger } from "./behaviors";
-import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, getRoomDistance, meetsLocationRequirements } from "./core";
+import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, getRoomDistance, hasMagic, meetsLocationRequirements } from "./core";
 import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
@@ -22,11 +22,14 @@ import { notices } from "./movement";
 import type { SmallCreature } from "./mealPrep";
 import { PLAGUE_SICKNESSES, TIER_CONFIG, type Sickness } from "./mimicData";
 import { PLAYING_WITH_FIRE_BURNS, effectiveStats, getActiveForm, withBiggestMeal } from "./stats";
-import { BOTTLE, SHIP_IN_A_BOTTLE, effectiveTier, unlockHiddenForm } from "./forms";
+import { AVIARY, BOTTLE, COFFIN, SHIP_IN_A_BOTTLE, effectiveTier, unlockHiddenForm } from "./forms";
 import { stepToward } from "./movement";
 import type { GameEventType } from "./vocabulary";
 import type { HuntEnding } from "./huntReportData";
 import { plural, the } from "./text";
+
+/** The Prison of the Damned's harpy: eating her finds the Aviary (see Turn.mealSecrets). */
+export const CAGED_HARPY = "Caged Harpy";
 
 /** A hunt with this many actions and no meal ends: the party gets bored and leaves. */
 export const ACTION_LIMIT = 50;
@@ -1129,6 +1132,25 @@ export class Turn {
       }
     }
     this.stealth(this.hunt.party.filter(a => arrived.includes(a.id) && notices(a) && a.location === mimicRoom));
+  }
+
+  /**
+   * Hidden forms found by eating someone (pass them unmasked): the Caged Harpy's cage (the
+   * Aviary), or one of the undead while wearing Gravecloth (the Coffin). The changes to save.
+   */
+  mealSecrets(member: Pick<PartyMember, "name" | "type">): Partial<MimicCharacter> {
+    const found = [
+      ...(member.name === CAGED_HARPY ? [AVIARY] : []),
+      ...(member.type === "Undead" && hasMagic(this.character.currentAppearance, "Gravecloth") ? [COFFIN] : []),
+    ];
+    let unlockedForms = this.character.unlockedForms ?? [];
+    for (const formId of found) {
+      const unlocked = unlockHiddenForm({ unlockedForms }, formId);
+      if (!unlocked) continue;
+      unlockedForms = unlocked.unlockedForms;
+      this.evolve(unlocked.line);
+    }
+    return unlockedForms === (this.character.unlockedForms ?? []) ? {} : { unlockedForms };
   }
 
   /**
