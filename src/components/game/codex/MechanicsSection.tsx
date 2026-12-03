@@ -206,7 +206,7 @@ export default function MechanicsSection({ knowers }: Pick<CodexReader, "knowers
             <p>High-mass Apex mimics unlock additional locations and forms gated by raw mass rather than just tier:</p>
             <ul className="space-y-1 ml-4 text-xs">
               <li>• <span className="text-foreground">Ruined City Quarter</span> — unlocks at mass 30</li>
-              <li>• <span className="text-foreground">Border Guardhouse</span> — unlocks at mass 33</li>
+              <li>• <span className="text-foreground">Hidden Grove</span> — unlocks at mass 33</li>
               <li>• <span className="text-foreground">Abandoned Castle</span> / <span className="text-foreground">Castle Gate form</span> — unlocks at mass 35</li>
               <li>• <span className="text-foreground">Lighthouse form</span> — unlocks at mass 38</li>
             </ul>
