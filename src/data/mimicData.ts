@@ -46,6 +46,14 @@ interface FormDef {
   readonly branches?: readonly BranchTier[];
   /** A branch form shared across branches: how each branch tells it (see formDescription). */
   readonly branchDescriptions?: Readonly<Partial<Record<BranchTier, string>>>;
+  /**
+   * A hidden form: never offered, and kept out of the Codex, until the mimic finds the secret
+   * that unlocks it (see HIDDEN_FORMS in ./forms); then it's offered like any form of its tier. The
+   * mimic keeps a list of the ones it has found (`unlockedForms`).
+   */
+  readonly hidden?: boolean;
+  /** Worn in the Author's Study: counts as the wearer's own tier (see effectiveFormTier). Set by getActiveForm, never in the data. */
+  readonly anySize?: boolean;
 }
 
 /**
@@ -172,6 +180,30 @@ const FORM_DATA = {
         { type: "material", description: "Surface texture slightly smoother than surrounding bricks" },
         { type: "structure", description: "Mortar seam does not perfectly align" },
         { type: "weight", description: "Shifts slightly when pressure is applied" },
+      ],
+    },
+    {
+      // Hidden: found by tapping at the room map, quickly, three times (see TREASURE_MAP_TAPS)
+      id: "minor_treasure_map", name: "Treasure Map", tier: "Minor", baseMassRange: [1, 4], hidden: true,
+      builtInTraits: ["Rustic"],
+      baseAllureModifier: 2, plausibilityModifier: 0, utilityTags: ["Valuable", "Knowledge"],
+      materialSlots: 1, digestCapacityRequired: 1, description: "X marks the spot. Nobody can resist finding out what's there.",
+      flawProfiles: [
+        { type: "text", description: "The coastline doesn't match any coast that exists" },
+        { type: "material", description: "The parchment is warm, and faintly damp" },
+        { type: "structure", description: "It refolds itself along the same creases, every time" },
+      ],
+    },
+    {
+      // An ordinary form, but carry it aboard the Sinking Ship and you'll find the Ship in a Bottle
+      id: "minor_bottle", name: "Bottle", tier: "Minor", baseMassRange: [1, 4],
+      builtInTraits: ["Minimalist"],
+      baseAllureModifier: 1, plausibilityModifier: 1, utilityTags: ["Dining", "Hospitality"],
+      materialSlots: 1, digestCapacityRequired: 1, description: "There's always one more bottle. Nobody counts them.",
+      flawProfiles: [
+        { type: "acoustic", description: "Whatever's inside doesn't slosh" },
+        { type: "structure", description: "The cork is part of the glass" },
+        { type: "light", description: "Light passes through it, but not through what's inside" },
       ],
     },
   ],
@@ -302,6 +334,18 @@ const FORM_DATA = {
         { type: "weight", description: "Does not shift slightly when leaned against" },
       ],
     },
+    {
+      // Hidden: finish a Sinking Ship hunt with the Bottle among your forms (see SHIP_IN_A_BOTTLE)
+      id: "lesser_ship_in_a_bottle", name: "Ship in a Bottle", tier: "Lesser", baseMassRange: [5, 8], hidden: true,
+      builtInTraits: ["Ornate"],
+      baseAllureModifier: 2, plausibilityModifier: 0, utilityTags: ["Decor", "Coastal"],
+      materialSlots: 2, digestCapacityRequired: 2, description: "A whole ship, rigging and all, somehow inside the glass. Nobody can resist a closer look.",
+      flawProfiles: [
+        { type: "structure", description: "There's no way that ship fit through the neck" },
+        { type: "visual", description: "The tiny sails fill with a wind that isn't there" },
+        { type: "presence", description: "The tiny crew on deck are all looking the same way: at you" },
+      ],
+    },
   ],
 
   Standard: [
@@ -369,6 +413,30 @@ const FORM_DATA = {
         { type: "structure", description: "Ornamental carvings repeat in identical patterns" },
         { type: "material", description: "Cushion fabric feels slightly warm to the touch" },
         { type: "weight", description: "Does not creak under significant seated weight" },
+      ],
+    },
+    {
+      // Hidden: found by highlighting "Cold to Touch" among the built-in traits in the Codex (see HIDDEN_FORM_SECRETS)
+      id: "standard_suit_of_armor", name: "Suit of Armor", tier: "Standard", baseMassRange: [9, 12], hidden: true,
+      builtInTraits: ["Cold to Touch", "Reinforced"],
+      baseAllureModifier: 1, plausibilityModifier: 1, utilityTags: ["Defensive", "Decor"],
+      materialSlots: 2, digestCapacityRequired: 4, description: "Every hall has one. Nobody ever checks who's inside.",
+      flawProfiles: [
+        { type: "presence", description: "The visor seems to follow you across the room" },
+        { type: "acoustic", description: "Something inside it breathes, very slowly" },
+        { type: "structure", description: "The joints are rusted shut, yet it's standing differently than this morning" },
+      ],
+    },
+    {
+      // Hidden: a mimic named with a palindrome starts with it (see isPalindromeName)
+      id: "standard_mirror", name: "Mirror", tier: "Standard", baseMassRange: [9, 12], hidden: true,
+      builtInTraits: ["Ornate", "Carved", "Cold to Touch"],
+      baseAllureModifier: 2, plausibilityModifier: 0, utilityTags: ["Decor", "Bedroom"],
+      materialSlots: 2, digestCapacityRequired: 4, description: "Everyone stops to look. Nobody looks at what's looking back.",
+      flawProfiles: [
+        { type: "visual", description: "The reflection moves a moment after you do" },
+        { type: "presence", description: "It shows the whole room, except whoever stands in front of it" },
+        { type: "light", description: "The glass gives back a little more light than falls on it" },
       ],
     },
   ],
@@ -450,6 +518,30 @@ const FORM_DATA = {
         { type: "acoustic", description: "The tick falls a fraction behind the swing of the pendulum" },
         { type: "presence", description: "It keeps perfect time, though no one has wound it in years" },
         { type: "structure", description: "The weights never descend" },
+      ],
+    },
+    {
+      // Hidden: found by highlighting "Locked" among the built-in traits in the Codex (see HIDDEN_FORM_SECRETS)
+      id: "greater_iron_safe", name: "Iron Safe", tier: "Greater", baseMassRange: [13, 16], hidden: true,
+      builtInTraits: ["Locked", "Heavy-Lidded", "Iron-Banded", "Cold to Touch"],
+      baseAllureModifier: 3, plausibilityModifier: 0, utilityTags: ["Valuable", "Storage"],
+      materialSlots: 2, digestCapacityRequired: 5, description: "Whatever's inside must be worth it. Everyone wants to know the combination.",
+      flawProfiles: [
+        { type: "acoustic", description: "The tumblers click when nobody is turning the dial" },
+        { type: "weight", description: "It's lighter than a safe that size has any right to be" },
+        { type: "structure", description: "There's no keyhole, no hinge pins, and no seam around the door" },
+      ],
+    },
+    {
+      // Hidden: eat one of the undead while wearing Gravecloth, which had it take you for its own (see COFFIN)
+      id: "greater_coffin", name: "Coffin", tier: "Greater", baseMassRange: [13, 16], hidden: true,
+      builtInTraits: ["Heavy-Lidded", "Carved", "Cold to Touch"],
+      baseAllureModifier: 2, plausibilityModifier: 1, utilityTags: ["Religious", "Storage"],
+      materialSlots: 2, digestCapacityRequired: 5, description: "Everyone keeps a respectful distance. Nobody wants to know who's inside.",
+      flawProfiles: [
+        { type: "structure", description: "The nails holding the lid down are on the inside" },
+        { type: "temperature", description: "It's warmer inside than the crypt around it" },
+        { type: "weight", description: "It takes six bearers to lift, and there's nobody in it" },
       ],
     },
   ],
@@ -550,6 +642,18 @@ const FORM_DATA = {
         { type: "structure", description: "Door swings with unnatural silence" },
         { type: "grounding", description: "Structure casts a shadow inconsistent with its roof pitch" },
         { type: "presence", description: "Interior warmth persists even in winter conditions" },
+      ],
+    },
+    {
+      // Hidden: eat the Caged Harpy at the Prison of the Damned, and keep her cage (see AVIARY)
+      id: "grand_aviary", name: "Aviary", tier: "Grand", baseMassRange: [17, 25], hidden: true,
+      builtInTraits: ["Arched", "Iron-Banded", "Ornate"],
+      baseAllureModifier: 3, plausibilityModifier: 0, utilityTags: ["Decor", "Structural"],
+      materialSlots: 5, digestCapacityRequired: 6, description: "A glass-and-iron house of cages, its doors all standing open. Everyone wants to see what lives inside.",
+      flawProfiles: [
+        { type: "acoustic", description: "Something in it is singing, though every cage is empty" },
+        { type: "visual", description: "Long grey feathers drift down inside it, now and then" },
+        { type: "structure", description: "Every cage door is fastened from the inside" },
       ],
     },
   ],

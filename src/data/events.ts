@@ -25,6 +25,22 @@ export const COSTUMES = [
 ] as const;
 
 /**
+ * What each costume shows in its circle on the room map, in place of initials (the costume is all
+ * anyone knows them by). A real monster in its own costume shows the same, so it gives nothing away.
+ */
+export const COSTUME_ICONS: Readonly<Record<(typeof COSTUMES)[number], string>> = {
+  "Dracula": "🧛", "Bugbear": "🐻", "Bedsheet Ghost": "👻", "Pumpkin-Head": "🎃", "Witch": "🧙", "Mummy": "🧻",
+  "Skeleton": "💀", "Werewolf": "🐺", "Headless Horseman": "🏇", "Goblin King": "👑", "Black Cat": "🐈‍⬛",
+  "Lich": "🔮", "Banshee": "😱", "Swamp Hag": "🐸", "Plague Doctor": "🎭", "Gorgon": "🐍",
+};
+
+/** A costume's icon ("Witch 2", a second witch, is still a witch), or null for one with none. */
+export function costumeIcon(costume: string): string | null {
+  const base = costume.replace(/ \d+$/, "");
+  return (COSTUME_ICONS as Readonly<Record<string, string>>)[base] ?? null;
+}
+
+/**
  * The party in costume: each one gets a different costume, which becomes the only name anyone
  * sees. Anyone whose name is already a costume (a real Werewolf) wears that, which is to say
  * nothing at all, and nobody else wears that costume.

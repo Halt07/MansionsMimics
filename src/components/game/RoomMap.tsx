@@ -1,6 +1,6 @@
 import {
   LOCATIONS,
-  creatureEmoji, fireFront, floorPlan, getRoomDistance, RIVAL_STATS,
+  costumeIcon, creatureEmoji, fireFront, floorPlan, getRoomDistance, RIVAL_STATS,
   type HuntLocation, type PartyMember, type RivalMimic, type RoomName,
 } from "@/data/gameData";
 
@@ -107,7 +107,11 @@ export default function RoomMap({
                   data-sick={a.sick !== undefined || undefined}
                   title={`${a.costume ? `Someone dressed as a ${a.costume}` : `${a.name} (${a.type})`}${a.isAttracted ? " — attracted" : ""}${a.tarStuck !== undefined ? " — stuck in the tar" : ""}${a.sick !== undefined ? ` — sick with the plague (${a.sick} ${a.sick === 1 ? "turn" : "turns"} left)` : ""}`}
                 >
-                  {initials(a.name)}
+                  {(() => {
+                    // In costume, the costume's icon (all anyone knows them by); otherwise their own marker, if any
+                    const icon = a.costume ? costumeIcon(a.costume) : a.marker;
+                    return icon ? <span className="occupant-icon" aria-hidden>{icon}</span> : initials(a.name);
+                  })()}
                 </span>
               ))}
               {markers.filter(m => m.room === cell.room).map(m => (

@@ -11,7 +11,7 @@ import { LOCATIONS, type HuntLocation, type LocationId } from "./locationData";
 import { HOLIDAYS, today, type HolidayId } from "./holidays";
 import { hasMagic, knowsTrait } from "./core";
 import {
-  VARIANT_FORMS, branchAllows, dropExpiredSeasonalForms, effectiveFormTier, formsStillAllowed, effectiveTier, getFormTierPenalties,
+  HIDDEN_FORMS, VARIANT_FORMS, branchAllows, dropExpiredSeasonalForms, effectiveFormTier, formsStillAllowed, effectiveTier, getFormTierPenalties,
 } from "./forms";
 
 // ============================================================
@@ -25,7 +25,9 @@ export const STAT_CAP = 6;
 /** The form the mimic is wearing, if any. */
 export function getActiveForm(character: Pick<MimicCharacter, "forms" | "activeFormIndex"> | null | undefined): Form | null {
   const ref = character?.forms[character.activeFormIndex];
-  return ref ? ALL_FORMS.find(f => f.id === ref.formId) ?? null : null;
+  const form = ref ? ALL_FORMS.find(f => f.id === ref.formId) ?? null : null;
+  // Borrowed for the Author's Study: worn at the mimic's own tier
+  return form && ref?.anySize ? { ...form, anySize: true } : form;
 }
 
 /**
@@ -339,10 +341,10 @@ export const CURIOSITY_COMPANIONS: readonly string[] = ADVENTURER_TEMPLATES
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat" | "ringAroundTheRosy";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat" | "ringAroundTheRosy" | "hiddenDepths" | "burnOut" | "trialByFire";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" | "plagueVictimsEaten" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" | "plagueVictimsEaten" | "unlockedForms" | "burnedOut" | "trialByFire" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -449,6 +451,18 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     bannerLocation: "prison_of_the_damned",
   },
   {
+    id: "burnOut", name: "Burn Out", icon: "🫠",
+    description: "Hunt somewhere that's still burned, in a form that's still burned, and get found out again without changing out of it.",
+    flavor: (n) => `${n} went back to the scene of the crime, in a shape they were already watching for. Nobody there will ever trust it again.`,
+    isEarned: (c) => c.burnedOut,
+  },
+  {
+    id: "trialByFire", name: "Trial by Fire", icon: "🛡️",
+    description: "Hunt somewhere that's still burned, in a form that's still burned, and get away with it this time.",
+    flavor: (n) => `They were watching for that shape, in that place. ${n} walked right back in wearing it, and walked out again.`,
+    isEarned: (c) => c.trialByFire,
+  },
+  {
     id: "forbiddenKnowledge", name: "Forbidden Knowledge", icon: "📖",
     description: "At the Endless Library, find your way into the Warlock's study and eat him. Its rooms keep moving: you'll have to learn their pattern.",
     flavor: (n) => `The Warlock spent a lifetime hiding what he knew in the one room nobody could find. ${n} found it.`,
@@ -502,6 +516,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     description: `Eat ${PLAGUE_VICTIMS} people sick with the plague, over any number of hunts. The plague comes and goes, and you may catch it.`,
     flavor: (n) => `A pocket full of posies, and ${n} full of everyone who carried them. Ashes, ashes: the doctors burned the rest.`,
     isEarned: (c) => (c.plagueVictimsEaten ?? 0) >= PLAGUE_VICTIMS,
+  },
+  {
+    id: "hiddenDepths", name: "Hidden Depths", icon: "🗺️",
+    description: "Find a hidden form: a shape that's never offered until you stumble on its secret. Nobody will tell you where to look.",
+    flavor: (n) => `${n} found a shape nobody else knew was there. There are more, if you know where to look.`,
+    isEarned: (c) => HIDDEN_FORMS.some(f => (c.unlockedForms ?? []).includes(f.id)),
   },
   {
     id: "masterOfDisguise", name: "Master of Disguise", icon: "🎭",

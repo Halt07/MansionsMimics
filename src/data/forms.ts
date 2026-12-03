@@ -6,7 +6,7 @@
 // ============================================================
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { ALL_MATERIALS, TIER_ORDER, type BranchTier, type Material, type Tier, type Trait } from "./vocabulary";
-import { MASTER_FORMS, SEASONAL_FORMS, TIER_CONFIG, type Form, type SeasonalForm } from "./mimicData";
+import { MASTER_FORMS, SEASONAL_FORMS, TIER_CONFIG, type Form, type FormId, type SeasonalForm } from "./mimicData";
 import { HOLIDAYS, isInSeason, seasonStart } from "./holidays";
 import { plural } from "./text";
 import { hasMagic, knowsTrait, type AppearanceLike } from "./core";
@@ -65,13 +65,15 @@ export const MAX_FORMS = 3;
 export const STARTING_FORMS = 2;
 
 /** The parts of a form that decide which tier it counts as. */
-type TieredForm = Pick<Form, "tier" | "holidayTiers">;
+type TieredForm = Pick<Form, "tier" | "holidayTiers" | "anySize">;
 
 /**
  * The tier a form counts as for a mimic of `mimicTier`: a seasonal form open to that tier
  * counts as the mimic's own (no penalty, never "above"); any other form, its own tier.
  */
 export function effectiveFormTier(form: TieredForm, mimicTier: Tier): Tier {
+  // In the Author's Study, everything is the size the Author wants it: no form is above or below you
+  if (form.anySize) return mimicTier;
   return form.holidayTiers?.includes(mimicTier) ? mimicTier : form.tier;
 }
 
@@ -98,8 +100,116 @@ export function isVariantForm(form: Pick<Form, "variantOf">): boolean {
   return !!form.variantOf;
 }
 
-/** What a mimic knows, for unlocking variant forms, and its branch tier, for branch forms. */
-export type FormKnowledge = Pick<MimicCharacter, "learnedMaterials" | "learnedTraits"> & Partial<Pick<MimicCharacter, "branchTier">>;
+/**
+ * What a mimic knows, for unlocking variant forms; its branch tier, for branch forms; and the
+ * hidden forms it has found.
+ */
+export type FormKnowledge = Pick<MimicCharacter, "learnedMaterials" | "learnedTraits"> & Partial<Pick<MimicCharacter, "branchTier" | "unlockedForms">>;
+
+// ---------- hidden forms ----------
+// Never offered, and kept out of the Codex, until a mimic finds the secret that unlocks one (any
+// mimic can find it, whatever its tier; it's offered like any form of its tier from then on). Each
+// mimic keeps the list of the ones it has found (`unlockedForms`, by form id). Finding the first
+// earns Hidden Depths.
+
+/** Every hidden form. */
+export const HIDDEN_FORMS: readonly Form[] = TIER_ORDER.flatMap(t => MASTER_FORMS[t]).filter(f => f.hidden);
+
+/** The Treasure Map: tap at the room map three times, quickly, during a hunt. */
+export const TREASURE_MAP: FormId = "minor_treasure_map";
+
+/**
+ * How each hidden form is found, and what's said when it is. (The Codex's traits page says the
+ * traits every mimic starts with are "highlighted": highlighting a built-in trait there, which no
+ * mimic can choose, gives the mimic picked in the Codex a form built around it. See HIDDEN_FORM_TRAITS.)
+ */
+export const HIDDEN_FORM_SECRETS: Readonly<Partial<Record<FormId, { readonly how: string; readonly line: string }>>> = {
+  minor_treasure_map: {
+    how: "Tap the room map three times, quickly, during a hunt",
+    line: "🗺️ Something in the scribbles on the map catches your eye. You know a new shape: the Treasure Map! (Choose it next time you pick your forms.)",
+  },
+  standard_suit_of_armor: {
+    how: "Highlight 'Cold to Touch' on the Codex's traits page",
+    line: "🛡️ Cold to the touch, and empty inside. You know a new shape: the Suit of Armor! (Choose it next time you pick your forms.)",
+  },
+  lesser_ship_in_a_bottle: {
+    how: "Finish a hunt aboard the Sinking Ship with the Bottle among your chosen forms",
+    line: "🍾 You were a bottle in a ship. Now you can be a ship in a bottle. You know a new shape: the Ship in a Bottle! (Choose it next time you pick your forms.)",
+  },
+  standard_mirror: {
+    how: "Give a new mimic a name that reads the same both ways",
+    line: "🪞 A name that reads the same both ways. Look closely, and something looks back: you know a new shape, the Mirror!",
+  },
+  grand_aviary: {
+    how: "Eat the Caged Harpy at the Prison of the Damned",
+    line: "🦜 The Caged Harpy is gone, and her cage is yours. But why stop at one? Why not a whole aviary? You know a new shape: the Aviary! (Choose it next time you pick your forms.)",
+  },
+  greater_coffin: {
+    how: "Eat one of the undead while wearing Gravecloth",
+    line: "⚰️ It took you for one of its own, right up to the end. You know a new shape: the Coffin! (Choose it next time you pick your forms.)",
+  },
+  greater_iron_safe: {
+    how: "Highlight 'Locked' on the Codex's traits page",
+    line: "🔐 Something clicks, deep inside, like a dial finding its number. You know a new shape: the Iron Safe! (Choose it next time you pick your forms.)",
+  },
+};
+
+/** The Bottle, an ordinary form: finish a Sinking Ship hunt with it among your forms and find the Ship in a Bottle. */
+export const BOTTLE: FormId = "minor_bottle";
+export const SHIP_IN_A_BOTTLE: FormId = "lesser_ship_in_a_bottle";
+/** The Mirror: a mimic named with a palindrome starts with it (see isPalindromeName). */
+export const MIRROR: FormId = "standard_mirror";
+
+/**
+ * A name that reads the same both ways: at least 3 letters, ignoring case, spaces and anything
+ * that isn't a letter ("Otto", "Anna", "Hannah"; not "A", nor "Ab").
+ */
+export function isPalindromeName(name: string): boolean {
+  const letters = [...name.toLowerCase()].filter(ch => /\p{L}/u.test(ch));
+  return letters.length >= 3 && letters.join("") === [...letters].reverse().join("");
+}
+
+/** The hidden forms a new mimic starts with: the Mirror, for a palindrome name. */
+export function startingHiddenForms(name: string): FormId[] {
+  return isPalindromeName(name) ? [MIRROR] : [];
+}
+
+/**
+ * The Aviary: eat the Caged Harpy, and keep her cage. Grand, so the mimics who meet her (Grand
+ * and Apex, at the prison) can wear it.
+ */
+export const AVIARY: FormId = "grand_aviary";
+/** The Coffin: eat one of the undead while wearing Gravecloth (it took you for one of its own). */
+export const COFFIN: FormId = "greater_coffin";
+
+/** Built-in traits that, highlighted on the Codex's traits page, give the mimic picked there a hidden form. */
+export const HIDDEN_FORM_TRAITS: Readonly<Partial<Record<Trait, FormId>>> = {
+  "Cold to Touch": "standard_suit_of_armor",
+  "Locked": "greater_iron_safe",
+};
+/** How many taps, and within how long, unlock the Treasure Map. */
+export const TREASURE_MAP_TAPS = { count: 3, withinMs: 1000 } as const;
+
+/** Whether a mimic has found this hidden form (any other form: always true). */
+export function isHiddenFormUnlocked(form: Pick<Form, "id" | "hidden">, knowledge?: Pick<FormKnowledge, "unlockedForms">): boolean {
+  return !form.hidden || !!knowledge?.unlockedForms?.includes(form.id);
+}
+
+/**
+ * A mimic finds a hidden form: its new list of hidden forms (by id), and the line to show; null
+ * if it had already found it.
+ */
+export function unlockHiddenForm(
+  character: Pick<MimicCharacter, "unlockedForms">, formId: FormId,
+): { unlockedForms: FormId[]; line: string } | null {
+  const form = HIDDEN_FORMS.find(f => f.id === formId);
+  const have = character.unlockedForms ?? [];
+  if (!form || have.includes(formId)) return null;
+  return {
+    unlockedForms: [...have, formId],
+    line: HIDDEN_FORM_SECRETS[formId]?.line ?? `You know a new shape: the ${form.name}! (Choose it next time you pick your forms.)`,
+  };
+}
 
 /** Whether a branch tier's own form (see Form.branches). */
 export function isBranchForm(form: Pick<Form, "branches">): boolean {
@@ -124,8 +234,11 @@ export function isVariantUnlocked(form: Pick<Form, "unlockedBy">, knowledge: For
       : knowsTrait(knowledge, x as Trait));
 }
 
-/** Ordinary forms whose tier and mass rules (and branch, for branch forms) allow them, ignoring variant unlocks. */
-function formsInRange(tierStr: Tier, massVal: number, branch?: BranchTier | null): Form[] {
+/**
+ * Ordinary forms whose tier and mass rules (and branch, for branch forms) allow them, ignoring
+ * variant unlocks. Hidden forms only once found (`knowledge.unlockedForms`).
+ */
+function formsInRange(tierStr: Tier, massVal: number, knowledge?: Partial<Pick<FormKnowledge, "branchTier" | "unlockedForms">>): Form[] {
   const currentTierIndex = TIER_ORDER.indexOf(tierStr);
   if (currentTierIndex === -1) return [];
   const forms: Form[] = [];
@@ -133,7 +246,8 @@ function formsInRange(tierStr: Tier, massVal: number, branch?: BranchTier | null
     if (Math.abs(tierIndex - currentTierIndex) > 1) return;
     MASTER_FORMS[tier].forEach((form) => {
       if (isFormMassGated(form) && massVal < form.baseMassRange[0]) return;
-      if (!branchAllows(form, branch)) return;
+      if (!branchAllows(form, knowledge?.branchTier)) return;
+      if (!isHiddenFormUnlocked(form, knowledge)) return;
       forms.push(form);
     });
   });
@@ -191,7 +305,7 @@ export function dropExpiredSeasonalForms<T extends { formId: string }>(
  */
 export function getValidForms(tierStr: Tier, massVal: number, knowledge?: FormKnowledge, date?: Date): Form[] {
   return [
-    ...formsInRange(tierStr, massVal, knowledge?.branchTier).filter(f =>
+    ...formsInRange(tierStr, massVal, knowledge).filter(f =>
       !isVariantForm(f) || (knowledge !== undefined && isVariantUnlocked(f, knowledge))),
     ...getSeasonalForms(tierStr, date),
   ];
@@ -199,7 +313,7 @@ export function getValidForms(tierStr: Tier, massVal: number, knowledge?: FormKn
 
 /** Variants whose base form is in range but which the mimic hasn't unlocked yet (shown locked). */
 export function getLockedVariants(tierStr: Tier, massVal: number, knowledge: FormKnowledge): Form[] {
-  return formsInRange(tierStr, massVal, knowledge.branchTier).filter(f => isVariantForm(f) && !isVariantUnlocked(f, knowledge));
+  return formsInRange(tierStr, massVal, knowledge).filter(f => isVariantForm(f) && !isVariantUnlocked(f, knowledge));
 }
 
 // ---------- form tier penalties ----------
@@ -214,4 +328,59 @@ export function getFormTierPenalties(formTier: Tier, mimicTier: Tier): { plausib
     plausibility: delta === 1 ? 2 : 0,
     patience: delta === -1 ? 1 : 0,
   };
+}
+
+// ---------- the Author's Study ----------
+// A pocket dimension where everything is the size the Author wants it (see `study` on the
+// location). The mimic chooses up to STUDY_FORMS of the forms it has worn before, Minor to
+// Greater (the study can't hold a room, let alone a building), and wears them at its own tier, for
+// that hunt only. The Author knows its favourites: a form it has rarely hunted in fools him more
+// easily (studyObscurity).
+
+/** How many forms the mimic takes into the Study. */
+export const STUDY_FORMS = MAX_FORMS;
+/** The tiers of form the Study can hold. */
+export const STUDY_TIERS: readonly Tier[] = ["Minor", "Lesser", "Standard", "Greater"];
+/** The Book: always on offer in the Study (it's the book you pulled to get there). */
+export const STUDY_BOOK: FormId = "minor_book";
+
+/**
+ * The forms a mimic can take into the Study: every form it has worn (or carries now) that the
+ * Study can hold (Minor to Greater; no seasonal or branch forms), and always the Book.
+ */
+export function studyFormChoices(character: Pick<MimicCharacter, "formsUsed" | "forms">): Form[] {
+  const ids = new Set<string>([...(character.formsUsed ?? []), ...character.forms.map(f => f.formId), STUDY_BOOK]);
+  return TIER_ORDER.flatMap(t => MASTER_FORMS[t])
+    .filter(f => ids.has(f.id) && STUDY_TIERS.includes(f.tier) && !f.branches);
+}
+
+/**
+ * How much more easily a form fools the Author, who knows which shapes the mimic favours: +2 for
+ * one it has hunted in a quarter as often as its favourite (or less), +1 for half as often, else
+ * nothing. Counted among the forms it can take in; with none hunted in yet, he knows nothing.
+ */
+export function studyObscurity(
+  counts: Readonly<Partial<Record<string, number>>> | undefined, choices: readonly Pick<Form, "id">[], formId: string,
+): number {
+  const count = (id: string) => counts?.[id] ?? 0;
+  const favourite = Math.max(0, ...choices.map(f => count(f.id)));
+  const mine = count(formId);
+  if (mine <= favourite / 4) return 2;
+  if (mine <= favourite / 2) return 1;
+  return 0;
+}
+
+/** The chosen forms, as borrowed for the Study: worn at the mimic's own tier, never saved. */
+export function studyFormRefs(forms: readonly Form[]): MimicCharacter["forms"] {
+  return forms.slice(0, STUDY_FORMS).map(f => ({ formId: f.id, name: f.name, tier: f.tier, learned: true, anySize: true as const }));
+}
+
+/**
+ * The mimic as it plays a Study hunt: wearing the forms borrowed for it (see Hunt.studyForms) in
+ * place of its own. Any other hunt (or none): the mimic as it is.
+ */
+export function withStudyForms<C extends Pick<MimicCharacter, "forms" | "activeFormIndex">>(
+  character: C, hunt: { studyForms?: MimicCharacter["forms"]; studyFormIndex?: number } | null | undefined,
+): C {
+  return hunt?.studyForms ? { ...character, forms: hunt.studyForms, activeFormIndex: hunt.studyFormIndex ?? 0 } : character;
 }

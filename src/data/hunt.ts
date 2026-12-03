@@ -10,7 +10,7 @@ import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { LOCATIONS, type HuntLocation, type RoomName } from "./locationData";
 import { getBehaviorReactions, type BehaviorContext, type BehaviorTrigger } from "./behaviors";
-import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, getRoomDistance, meetsLocationRequirements } from "./core";
+import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, formBurn, getRoomDistance, hasMagic, meetsLocationRequirements } from "./core";
 import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
@@ -22,11 +22,14 @@ import { notices } from "./movement";
 import type { SmallCreature } from "./mealPrep";
 import { PLAGUE_SICKNESSES, TIER_CONFIG, type Sickness } from "./mimicData";
 import { PLAYING_WITH_FIRE_BURNS, effectiveStats, getActiveForm, withBiggestMeal } from "./stats";
-import { effectiveTier } from "./forms";
+import { AVIARY, BOTTLE, COFFIN, SHIP_IN_A_BOTTLE, effectiveTier, unlockHiddenForm } from "./forms";
 import { stepToward } from "./movement";
 import type { GameEventType } from "./vocabulary";
 import type { HuntEnding } from "./huntReportData";
 import { plural, the } from "./text";
+
+/** The Prison of the Damned's harpy: eating her finds the Aviary (see Turn.mealSecrets). */
+export const CAGED_HARPY = "Caged Harpy";
 
 /** A hunt with this many actions and no meal ends: the party gets bored and leaves. */
 export const ACTION_LIMIT = 50;
@@ -100,6 +103,22 @@ export interface Hunt {
   fireEnd?: "carriedOut" | "burnedDown";
   /** The plague is here this hunt (see advancePlague and Turn.plague). */
   plague?: boolean;
+  /**
+   * The hunt began somewhere still burned, in a form still burned (see burnAfterDiscovery): found
+   * out again, still in a burned form, is Burn Out; getting away with it is Trial by Fire.
+   */
+  returnToBurn?: boolean;
+  /**
+   * The Author's Study: the forms borrowed for this hunt (worn at the mimic's own tier) and which
+   * is worn. The mimic's own forms are untouched: the game plays the hunt with these in their
+   * place (see withStudyForms) and never saves them.
+   */
+  studyForms?: MimicCharacter["forms"];
+  studyFormIndex?: number;
+  /** The Author's Study: how much each borrowed form fools the Author (see studyObscurity), by form id. */
+  studyBonus?: Partial<Record<string, number>>;
+  /** The Author's Study: lines of the Author's entry on the mimic written so far (finished at `study.entryLines`). */
+  entry?: number;
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -304,6 +323,11 @@ export class Turn {
     // The survivors spread word of this place and of the shape you wore (see burnAfterDiscovery)
     const { location } = this.hunt;
     const form = this.form;
+    // Back to a burned place in a burned shape, still in it, and burned again: Burn Out
+    if (this.hunt.returnToBurn && form && formBurn(this.character, form.id) > 0 && !this.character.burnedOut) {
+      this.update({ burnedOut: true });
+      this.evolve(`🫠 Burn Out! Back where they'd already found you out, in a shape they're already watching for, and found out again. They knew you the moment they saw you.`);
+    }
     this.update(burnAfterDiscovery(this.character, location.id, form?.id ?? null));
     this.alert(`${the(location.name, true)} is burned${form ? `, and the survivors will describe your ${form.name} shape to anyone who listens` : ""}. For the next ${BURN_HUNTS} hunts, returning here${form ? " or wearing that form" : ""} means starting under suspicion.`);
     this.set({ ending: "discovered" });
@@ -341,6 +365,20 @@ export class Turn {
     if (outcome === "survived" && this.hunt.location.fire && (this.hunt.burns ?? 0) >= PLAYING_WITH_FIRE_BURNS && !c.playedWithFire) {
       this.update({ playedWithFire: true });
       this.evolve(`🧯 Playing with Fire! Burned ${this.hunt.burns} times, and you walked out of the Gull anyway.`);
+    }
+    // Back to a burned place in a burned shape, and you got away with it: Trial by Fire
+    if (outcome === "survived" && this.hunt.returnToBurn && !c.trialByFire) {
+      this.update({ trialByFire: true });
+      this.evolve(`🛡️ Trial by Fire! Back where they'd already found you out, in a shape they're watching for, and you got away with it.`);
+    }
+    // The Sinking Ship, with the Bottle among the mimic's forms (worn or not, by the end): now it
+    // can be a ship in a bottle (a hidden form)
+    if (outcome === "survived" && this.hunt.location.sinkingTurns && c.forms.some(f => f.formId === BOTTLE)) {
+      const found = unlockHiddenForm(c, SHIP_IN_A_BOTTLE);
+      if (found) {
+        this.update({ unlockedForms: found.unlockedForms });
+        this.evolve(found.line);
+      }
     }
     this.update(outcome === "survived"
       ? { huntsSurvived: c.huntsSurvived + 1, closestCall: Math.max(c.closestCall, this.hunt.peakSuspicion, this.hunt.suspicion) }
@@ -406,7 +444,7 @@ export class Turn {
     const { location, mimicRoom } = this.hunt;
     // A plague doctor knows the signs: a sick mimic is easier for them to see through
     const doctorSniff = this.hunt.sickness ? PLAGUE.doctorSniff : 0;
-    const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience, doctorSniff }, this.random);
+    const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience, doctorSniff, authorFooled: this.authorFooled }, this.random);
     const { roomMod } = stealth;
     if (roomMod.plausibility !== 0) {
       this.say(roomMod.plausibility > 0 ? "stealth" : "alert",
@@ -471,6 +509,7 @@ export class Turn {
     if (location.fire && !this.over) this.blaze();
     // The plague isn't the place's own: it's come to it (see advancePlague)
     if (this.hunt.plague && !this.over) this.plague();
+    if (location.study && !this.over) this.writeEntry();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -1120,6 +1159,53 @@ export class Turn {
       }
     }
     this.stealth(this.hunt.party.filter(a => arrived.includes(a.id) && notices(a) && a.location === mimicRoom));
+  }
+
+  /**
+   * The Author's Study: each turn the Author shares the mimic's room, they write another line of
+   * their Codex entry on it. Once it's written (`study.entryLines`), the mimic is found out.
+   */
+  private writeEntry() {
+    const study = this.hunt.location.study;
+    if (!study) return;
+    const author = this.hunt.party.find(a => a.name === study.author);
+    if (!author || !stillInHunt(author) || author.location !== this.hunt.mimicRoom) return;
+    const entry = (this.hunt.entry ?? 0) + 1;
+    this.set({ entry });
+    const form = this.form?.name.toLowerCase() ?? "you";
+    if (entry >= study.entryLines) {
+      this.alert(`✒️ ${the(author.name, true)} signs the entry with a flourish: "Mimic. Seen here as a ${form}. Do not sit on it." Now everyone will know what you are.`);
+      this.raise(MAX_SUSPICION);
+      return;
+    }
+    const left = study.entryLines - entry;
+    if (left <= 2) this.alert(`✒️ ${the(author.name, true)} is writing faster now. The entry on you is nearly finished. (${entry}/${study.entryLines})`);
+    else this.info(`✒️ ${the(author.name, true)} glances at the ${form} and writes another line. (Entry: ${entry}/${study.entryLines})`);
+  }
+
+  /** The Author's Study: how much the form worn fools the Author (see studyObscurity). */
+  get authorFooled(): number {
+    const id = this.form?.id;
+    return id ? this.hunt.studyBonus?.[id] ?? 0 : 0;
+  }
+
+  /**
+   * Hidden forms found by eating someone (pass them unmasked): the Caged Harpy's cage (the
+   * Aviary), or one of the undead while wearing Gravecloth (the Coffin). The changes to save.
+   */
+  mealSecrets(member: Pick<PartyMember, "name" | "type">): Partial<MimicCharacter> {
+    const found = [
+      ...(member.name === CAGED_HARPY ? [AVIARY] : []),
+      ...(member.type === "Undead" && hasMagic(this.character.currentAppearance, "Gravecloth") ? [COFFIN] : []),
+    ];
+    let unlockedForms = this.character.unlockedForms ?? [];
+    for (const formId of found) {
+      const unlocked = unlockHiddenForm({ unlockedForms }, formId);
+      if (!unlocked) continue;
+      unlockedForms = unlocked.unlockedForms;
+      this.evolve(unlocked.line);
+    }
+    return unlockedForms === (this.character.unlockedForms ?? []) ? {} : { unlockedForms };
   }
 
   /**

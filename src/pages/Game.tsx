@@ -4,7 +4,7 @@ import { createPageUrl } from "@/utils";
 import { db } from "@/api/db";
 import type { Appearance, FormRef, MimicCharacter, MimicCharacterInput } from "@/api/schemas/mimicCharacter";
 import {
-  ALL_FORMS, STAT_CAP, VARIANT_FORMS, ACHIEVEMENTS,
+  ALL_FORMS, STAT_CAP, VARIANT_FORMS, ACHIEVEMENTS, TREASURE_MAP, unlockHiddenForm, studyFormRefs, withStudyForms,
   notices, relocateRooms, minionRooms, placeMinion, today, dropExpiredSeasonalForms, isVariantUnlocked,
   getActiveForm, applyUpgrade, displayTier, type UpgradeChoice,
   activeAdventurers, huntCleared, beginHunt, relocate, lure, strike, canStrike, wait,
@@ -12,7 +12,7 @@ import {
   type Hunt, type LogLine, type TurnResult,
   type Form, type GameEvent, type GameEventType, type HuntLocation, type RoomName,
   // DEV ONLY (achievement-preview branch): the dev buttons below
-  ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS, CURIOSITY_COMPANIONS,
+  ADVENTURER_TEMPLATES, ALL_MATERIALS, LEARNABLE_TRAITS, LOCATIONS, SEASONAL_FORMS, HOLIDAYS, CULT_CONVERSIONS, CANNIBAL_MIMICS, CURIOSITY_COMPANIONS, HIDDEN_FORMS, PLAGUE_VICTIMS, PLAGUE_LOCATIONS, PLAGUE_HUNTS, plagueCandidates, shuffle,
   TIME_TEAR_MAGIC_USERS, TIME_TEAR_MASS, tearInTimeOpen, effectiveTier, TIER_ORDER, the, ETERNAL_DECAY_FREE_DAYS, branchOnOpening, SOVEREIGN_MASS, sovereignOnGrowth, RARE_LOCATION_HUNTS, meetsLocationRequirements, TIER_CONFIG, type Material, type HolidayId,
 } from "@/data/gameData";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import EventLogPanel from "../components/game/EventLogPanel";
 import CharacterSheet from "../components/game/CharacterSheet";
 import AppearanceEditor from "../components/game/AppearanceEditor";
 import FormSelector from "../components/game/FormSelector";
+import StudyFormSelect from "../components/game/hunt/StudyFormSelect";
 import { buildHuntReport } from "@/data/huntReportData";
 import { AchievementBanners } from "../components/game/Achievements";
 import { HuntContext, huntState } from "../components/game/hunt/HuntContext";
@@ -89,6 +90,8 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const [showFormPanel, setShowFormPanel] = useState(false);
   const [showAppearancePanel, setShowAppearancePanel] = useState(false);
   const [roomSelecting, setRoomSelecting] = useState(false);
+  // The Author's Study: the room chosen, while the mimic picks the forms to take in (see StudyFormSelect)
+  const [studyPick, setStudyPick] = useState<{ room: RoomName; loc: HuntLocation } | null>(null);
   const [showMovePanel, setShowMovePanel] = useState(false);
   const [massDecayNotice, setMassDecayNotice] = useState<string | null>(null); // shown once on load
   const [seasonNotice, setSeasonNotice] = useState<string | null>(null); // a seasonal form was lost
@@ -165,9 +168,17 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const apply = (result: TurnResult) => {
     beginTurn();
     addLog(result.log);
-    setHunt(result.hunt);
-    setCharacter(result.character);
-    persist(result.changes);
+    if (result.hunt.studyForms) {
+      // The Author's Study: the hunt was played in borrowed forms (see withStudyForms). Which one is
+      // worn belongs to the hunt; the mimic keeps its own forms, and they're never saved over.
+      setHunt({ ...result.hunt, studyFormIndex: result.character.activeFormIndex });
+      setCharacter(prev => prev ? { ...result.character, forms: prev.forms, activeFormIndex: prev.activeFormIndex } : result.character);
+      persist(Object.fromEntries(Object.entries(result.changes).filter(([k]) => k !== "forms" && k !== "activeFormIndex")));
+    } else {
+      setHunt(result.hunt);
+      setCharacter(result.character);
+      persist(result.changes);
+    }
     // The move panel closes once you've moved, or once someone is in the room with you
     const crowded = activeAdventurers(result.hunt).some(a => a.location === result.hunt.mimicRoom);
     if (result.hunt.mimicRoom !== hunt?.mimicRoom || crowded) setShowMovePanel(false);
@@ -181,7 +192,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   // Only while the hunt is on: not once it's won or over, and not while a ceremony plays out
   const act = (action: (h: Hunt, c: MimicCharacter) => TurnResult) => {
     if (!hunt || !character || hunt.ending || huntCleared(hunt) || ceremonyRunning) return;
-    apply(action(hunt, character));
+    apply(action(hunt, withStudyForms(character, hunt)));
   };
 
   const chooseLocation = (loc: HuntLocation) => {
@@ -206,9 +217,24 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const confirmRoom = (room: RoomName, loc: HuntLocation) => {
     if (!character) return;
     setRoomSelecting(false);
+    // The Author's Study: choose the forms to take in first (see beginStudy)
+    if (loc.study) {
+      setStudyPick({ room, loc });
+      return;
+    }
     setPendingLocation(null);
     setPhase("hunt");
     apply(beginHunt(character, loc, room));
+  };
+
+  // The Author's Study: the forms chosen, borrowed for this hunt only (see withStudyForms)
+  const beginStudy = (chosen: Form[]) => {
+    if (!character || !studyPick) return;
+    const { room, loc } = studyPick;
+    setStudyPick(null);
+    setPendingLocation(null);
+    setPhase("hunt");
+    apply(beginHunt({ ...character, forms: studyFormRefs(chosen), activeFormIndex: 0 }, loc, room));
   };
 
   // Lifetime AP: every increase in current AP counts, whatever caused it (spending AP on
@@ -282,6 +308,17 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     persist({ sidebarView });
   };
 
+  // A secret: tapping at the room map three times, quickly, finds the Treasure Map (a hidden form;
+  // see unlockHiddenForm). Once per mimic.
+  const findTreasureMap = () => {
+    if (!character) return;
+    const found = unlockHiddenForm(character, TREASURE_MAP);
+    if (!found) return;
+    setCharacter(prev => prev ? { ...prev, unlockedForms: found.unlockedForms } : prev);
+    persist({ unlockedForms: found.unlockedForms });
+    addEvent("evolve", found.line);
+  };
+
   // Spend AP on one upgrade (see applyUpgrade), then return to the hunt. Only one choice per
   // visit: to upgrade again you have to reach the AP threshold again.
   const handleEvolution = (choice: UpgradeChoice) => {
@@ -348,7 +385,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     const earned = new Set(ACHIEVEMENTS.filter(a => a.isEarned(character)).map(a => a.id));
     if (earnedRef.current) {
       for (const a of ACHIEVEMENTS) {
-        const announced: readonly string[] = ["connoisseur", "masterOfDisguise", "curiosityCabinet", "festive", "forAllSeasons", "seasonedTraveler", "stitchInTime", "closingTime", "longLiveTheKing"];
+        const announced: readonly string[] = ["connoisseur", "masterOfDisguise", "curiosityCabinet", "festive", "forAllSeasons", "seasonedTraveler", "stitchInTime", "closingTime", "longLiveTheKing", "underLockAndKey", "curiosityKilledTheCat", "ringAroundTheRosy", "hiddenDepths"];
         if (announced.includes(a.id) && earned.has(a.id) && !earnedRef.current.has(a.id)) {
           addEvent("evolve", `${a.icon} ${a.name}! ${a.flavor(character.name)}`);
         }
@@ -362,7 +399,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const party = hunt?.party ?? [];
   const suspicion = hunt?.suspicion ?? 0;
   const active = hunt ? activeAdventurers(hunt) : [];
-  const activeForm = getActiveForm(character);
+  const activeForm = getActiveForm(character && withStudyForms(character, hunt));
   // Won, and any ceremony has finished playing out
   const huntOver = phase === "hunt" && !!hunt && !ceremonyRunning && huntCleared(hunt);
   const gameoverReason = hunt?.ending ?? "discovered";
@@ -390,6 +427,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     erupted: !!hunt.erupted,
     fire: hunt.fireEnd,
     plague: !!hunt.plague,
+    entry: hunt.entry,
   }) : null;
 
   // Screen effects for the latest turn (the CSS lives under HUNT EFFECTS in index.css):
@@ -519,6 +557,15 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     if (meetsLocationRequirements(loc, character.tier, character.mass, effectiveTier(character))) return "fits";
     return TIER_ORDER.indexOf(character.tier) < TIER_ORDER.indexOf(loc.minTier) || character.mass < (loc.minMass ?? 0) ? "tooSmall" : "tooBig";
   };
+  // Start a plague now, or end it (saved): it breaks out at PLAGUE_LOCATIONS of this mimic's
+  // ordinary hunting grounds for the usual PLAGUE_HUNTS, rather than waiting on the roll (see advancePlague)
+  const devTogglePlague = () => {
+    if (!character) return;
+    const plague = character.plague ? null
+      : { locations: shuffle(plagueCandidates(character.tier, character.mass, effectiveTier(character))).slice(0, PLAGUE_LOCATIONS).map(l => l.id), huntsLeft: PLAGUE_HUNTS };
+    setCharacter(prev => prev ? { ...prev, plague } : prev);
+    persist({ plague });
+  };
   const devToggleRare = (loc: HuntLocation) => {
     if (!character) return;
     if (character.rareLocation?.id === loc.id) {
@@ -583,6 +630,10 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
         // The rare locations' own
         caravanArrived: true, soldToMerchant: true, soldToHaggler: true, warlockEaten: true,
         playedWithFire: true, carriedFromFire: true,
+        // Ring Around the Rosy, Hidden Depths, Burn Out and Trial by Fire
+        plagueVictimsEaten: Math.max(character.plagueVictimsEaten ?? 0, PLAGUE_VICTIMS),
+        unlockedForms: [...new Set([...(character.unlockedForms ?? []), ...HIDDEN_FORMS.map(f => f.id)])],
+        burnedOut: true, trialByFire: true,
       }
     : character;
   // If a new achievement is added and the preview above doesn't earn it, say so (Eternal can't be: see above)
@@ -654,7 +705,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   ) : null;
 
   // What the screen's pieces read (see HuntContext); actions are passed to them as props
-  const huntView = huntState(character, hunt, { location: pendingLocation, huntOver, acting });
+  const huntView = huntState(withStudyForms(character, hunt), hunt, { location: pendingLocation, huntOver, acting });
 
   return (
     <HuntContext.Provider value={huntView}>
@@ -761,14 +812,14 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
           {phase === "hunt" && <LocationBanners />}
 
           {/* Party list or room map: one card, click it to switch (remembered per mimic) */}
-          {phase !== "setup" && party.length > 0 && <PartyCard onToggle={toggleSidebarView} />}
+          {phase !== "setup" && party.length > 0 && <PartyCard onToggle={toggleSidebarView} onTreasureTaps={findTreasureMap} />}
         </div>
 
         {/* Center: Main action area */}
         <div className="lg:col-span-2 space-y-4">
           {/* DEV ONLY (achievement-preview branch): the dev controls, side by side (each only as wide
               as its label), wrapping onto more rows as needed */}
-          {import.meta.env.DEV && phase === "setup" && !roomSelecting && (
+          {import.meta.env.DEV && phase === "setup" && !roomSelecting && !studyPick && (
             <div className="flex flex-wrap items-center gap-2">
               {/* Pretend it's a holiday, to try seasonal forms and locations out of season. Sets
                   localStorage "mm.debugDate" (see today()) and reloads. */}
@@ -808,6 +859,10 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
               {devRareButton(CARAVAN)}
               {devRareButton(LIBRARY)}
               {devRareButton(GULL)}
+              {/* Start or end a plague for this mimic (see devTogglePlague) */}
+              <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devTogglePlague}>
+                🛠 Dev: {character.plague ? "end the plague (saved)" : `start a plague: ${PLAGUE_LOCATIONS} places, ${PLAGUE_HUNTS} hunts (saved)`}
+              </Button>
               {/* Make this mimic Eternal or not, to check the Long After and its card. Saved. */}
               <Button variant="outline" size="sm" className={DEV_BUTTON} onClick={devToggleEternal}>
                 🛠 Dev: {character.branchTier === "Eternal"
@@ -822,11 +877,19 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
               </Button>
             </div>
           )}
-          {phase === "setup" && !roomSelecting && (
+          {phase === "setup" && !roomSelecting && !studyPick && (
             <LocationSelect onChoose={chooseLocation} onChooseForms={() => startFormSelection("setup")} />
           )}
 
           {roomSelecting && <RoomSelect onConfirm={confirmRoom} onBack={() => { setRoomSelecting(false); setPendingLocation(null); }} />}
+
+          {studyPick && (
+            <StudyFormSelect
+              character={character}
+              onConfirm={beginStudy}
+              onBack={() => { setStudyPick(null); setRoomSelecting(true); }}
+            />
+          )}
 
           {phase === "hunt" && (
             <div className="space-y-4">

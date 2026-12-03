@@ -1,11 +1,16 @@
 // Small helpers for writing names and numbers into sentences.
 
+/** Names that are someone's own name, not what they are, so they never take "the": Anansi. */
+export const PROPER_NAMES: ReadonlySet<string> = new Set(["Anansi"]);
+
 /**
  * "the Abandoned Manor", "the Warrior": a name with "the" in front, unless it already has its
- * own ("The Sinking Ship", "The Princess"), which just reads "the Sinking Ship", "the Princess".
+ * own ("The Sinking Ship", "The Princess"), which just reads "the Sinking Ship", "the Princess",
+ * or is someone's own name (PROPER_NAMES: "Anansi"), which never takes one.
  * Pass caps for the start of a sentence: "The Warrior", "The Princess".
  */
 export function the(name: string, caps = false): string {
+  if (PROPER_NAMES.has(name)) return name;
   const s = /^the\s/i.test(name) ? name.replace(/^The/, "the") : `the ${name}`;
   return caps ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }

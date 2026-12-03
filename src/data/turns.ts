@@ -14,7 +14,7 @@ import {
   FIRE, PLAGUE, nextSpreadTurn, PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
   caravanView, initiallySealed, isBuyer, libraryView, nextLibraryShift, pickSideRooms, placeRivals, prisonView, sealedView, unmask, type RivalMimic,
 } from "./events";
-import { formsStillAllowed, effectiveTier } from "./forms";
+import { formsStillAllowed, effectiveTier, studyFormChoices, studyObscurity } from "./forms";
 import { minionRooms, skyward, Turn, type Hunt, type TurnOptions, type TurnResult } from "./hunt";
 import { LOCATIONS, type HuntLocation, type MarketVisitor, type RoomName } from "./locationData";
 import { resolveLure } from "./lure";
@@ -55,6 +55,14 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
     location, mimicRoom: room, party: start.party, creatures: start.creatures, rivals: start.rivals,
     suspicion: start.suspicion, bounty: start.bounty, sickness: start.sickness,
     ...(start.plague ? { plague: true } : {}),
+    // Somewhere still burned, in a form still burned (Burn Out, Trial by Fire)
+    ...(start.burned.location && start.burned.form ? { returnToBurn: true } : {}),
+    // The Author's Study: the forms borrowed for it (the character passed in is wearing them), how
+    // much each fools the Author (by how rarely the mimic has hunted in it before now), and his entry
+    ...(whole.study ? {
+      studyForms: character.forms, studyFormIndex: character.activeFormIndex, entry: 0,
+      studyBonus: Object.fromEntries(character.forms.map(f => [f.formId, studyObscurity(character.formHuntCounts, studyFormChoices(character), f.formId)])),
+    } : {}),
     actionCount: 0, turn: 0, starFragment: null, fireworksRoom: null, eruptionTurn: start.eruptionTurn, ending: null,
     ...(sealedRooms.length ? { sealedRooms } : {}),
     ...(caravanRooms ? { caravanRooms } : {}),
@@ -94,6 +102,10 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   if (start.plague) {
     const sick = party.filter(a => a.sick !== undefined).length;
     t.alert(`☣️ The plague is here. ${sick} of them ${plural(sick, "is", "are")} already sick, coughing and slow (−${PLAGUE.sickDiscipline} Discipline), and it will kill them in the end: the dead are nothing you'd want to eat. It spreads to whoever shares a room with the sick. Eat someone sick, and you may catch it too. A plague doctor has come; while you're sick, they'll be quicker to see through your disguise.`);
+  }
+  if (location.study) {
+    const author = the(location.study.author, true);
+    t.alert(`📖 Everything in here is the size the Author wants it, even you: your forms count as your own size. ${author} is writing a Codex entry about you, a line for every turn you share a room. If it's finished (${location.study.entryLines} lines), everyone will know what you are. ${author} knows the shapes you favour: one you've rarely worn fools them more easily.`);
   }
   if (location.library) {
     t.alert(`📚 The library's rooms never stay put: every few turns, without warning, they turn and slide into new places. Somewhere in here is the Warlock's study. Watch the map.`);
@@ -204,7 +216,7 @@ export function lure(hunt: Hunt, character: MimicCharacter, opts: TurnOptions = 
   if (t.over) return t.finish();
   const { location, mimicRoom } = hunt;
   const range = lureRange(character);
-  const outcome = resolveLure(hunt.party, { location, mimicRoom, range, form, mimic: character, plausibility: t.stats.plausibility }, t.random);
+  const outcome = resolveLure(hunt.party, { location, mimicRoom, range, form, mimic: character, plausibility: t.stats.plausibility, authorFooled: t.authorFooled }, t.random);
 
   if (outcome.roomMod.allure !== 0) {
     t.say(outcome.roomMod.allure > 0 ? "allure" : "alert",
@@ -585,6 +597,7 @@ function strikeBite(t: Turn, target: PartyMember, form: Form, dice: number, seen
       biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, meal),
       ...branchMealRecords(character, unmask(target)),
       ...t.catchPlague(target),
+      ...t.mealSecrets(unmask(target)),
     };
     t.patchMember(target.id, () => ({ isConsumed: true, isAlive: false }));
   } else {
@@ -700,6 +713,7 @@ function strikeSwallow(t: Turn, target: PartyMember, form: Form, dice: number, s
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, total),
     ...branchMealRecords(character, unmask(target)),
     ...t.catchPlague(target),
+    ...t.mealSecrets(unmask(target)),
   });
 }
 
@@ -846,6 +860,7 @@ export function eatRemains(hunt: Hunt, character: MimicCharacter, id: string, op
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(body).name, ap),
     ...branchMealRecords(character, unmask(body)),
+    ...t.mealSecrets(unmask(body)),
   });
   return t.finish();
 }

@@ -67,6 +67,12 @@ const ROOM_LAYOUTS: { readonly [L in LocationId]: Readonly<Record<RoomOf<L>, Cel
     "Kitchen": [0, 1], "Taproom": [1, 1], "Snug": [2, 1],
     "Cellar": [0, 2], "Street Door": [1, 2], "Stable Yard": [2, 2],
   },
+  // Behind the bookcase at the top left; the Author writes in the middle, the specimens beyond
+  authors_study: {
+    "Behind the Bookcase": [0, 0], "Reading Nook": [1, 0],
+    "Archive Stacks": [0, 1], "Writing Room": [1, 1],
+    "Copying Room": [0, 2], "Specimen Cabinet": [1, 2],
+  },
   prison_of_the_damned: {
     "Condemned Cell": [0, 0], "Guardroom": [1, 0], "Debtors' Cell": [2, 0],
     "West Block": [0, 1], "Yard": [1, 1], "East Block": [2, 1],

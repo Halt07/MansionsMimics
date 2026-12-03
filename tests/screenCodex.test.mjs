@@ -101,16 +101,67 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
       await user.click(section('Apex'));
       await user.selectOptions(pill(), scout.id);
       ok(!screen.queryByRole('heading', { level: 3, name: 'Volcano' }) && !screen.queryByRole('heading', { level: 3, name: 'Colossus' }), '…not for a mimic on no branch');
+
+      // ---------- a secret: highlighting a built-in trait finds a hidden form ----------
+      const highlight = (text) => {
+        const range = document.createRange();
+        range.selectNodeContents(screen.getByText(text, { exact: true }));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+      };
+      const saved = async (who) => (await db.entities.MimicCharacter.get(who.id)).unlockedForms ?? [];
+      await user.selectOptions(pill(), 'all');
+      await user.click(section('Traits'));
+      highlight('Locked');
+      await new Promise((r) => setTimeout(r, 20));
+      ok(!screen.queryByRole('status') && (await saved(scout)).length === 0, 'reading for all mimics: highlighting a trait finds nothing (whose would it be?)');
+      await user.selectOptions(pill(), scout.id);
+      highlight('Smooth');
+      await new Promise((r) => setTimeout(r, 20));
+      ok(!screen.queryByRole('status'), 'highlighting a trait a mimic can learn: nothing');
+      highlight('Locked');
+      await waitFor(() => { if (!screen.queryByRole('status')) throw new Error('waiting'); });
+      ok(screen.getByRole('status').textContent.includes('Iron Safe') && screen.getByRole('status').textContent.includes('Hidden Depths'),
+        'highlighting Locked: the mimic picked finds the Iron Safe (and, its first hidden form, Hidden Depths)');
+      ok((await saved(scout)).join() === 'greater_iron_safe' && (await saved(glutton)).length === 0, '…saved on that mimic only');
+      highlight('Cold to Touch');
+      await waitFor(async () => { if ((await saved(scout)).length < 2) throw new Error('waiting'); });
+      ok((await saved(scout)).includes('standard_suit_of_armor') && screen.getByRole('status').textContent.includes('Suit of Armor') && !screen.getByRole('status').textContent.includes('Hidden Depths'),
+        'highlighting Cold to Touch: the Suit of Armor (Hidden Depths only the first time)');
+      window.getSelection().removeAllRanges();
+      await user.click(section('Forms'));
+      await user.click(section('Greater'));
+      ok(screen.getByRole('heading', { level: 3, name: 'Iron Safe' }) && reads('A hidden form: you found it'), 'the Codex now lists the Iron Safe, for that mimic');
+      await user.selectOptions(pill(), glutton.id);
+      ok(!screen.queryByRole('heading', { level: 3, name: 'Iron Safe' }), '…and not for one that hasn\'t found it');
+
+      // ---------- a secret: pull the Book, and the Author's Study opens ----------
+      const bookCard = () => screen.getByRole('heading', { level: 3, name: 'Book' }).closest('.codex-book');
+      await user.selectOptions(pill(), 'all');
+      await user.click(section('Minor'));
+      ok(bookCard()?.getAttribute('draggable') === 'true', 'the Book can be pulled (or dragged): it shifts on its shelf when hovered');
+      await user.click(bookCard());
+      ok(!screen.queryByRole('status') && (await db.entities.MimicCharacter.get(scout.id)).rareLocation?.id !== 'authors_study', 'reading for all mimics: nothing gives');
+      await user.selectOptions(pill(), scout.id);
+      await user.click(bookCard());
+      await waitFor(async () => { if ((await db.entities.MimicCharacter.get(scout.id)).rareLocation?.id !== 'authors_study') throw new Error('waiting'); });
+      const studyOpen = (await db.entities.MimicCharacter.get(scout.id)).rareLocation;
+      ok(studyOpen.huntsLeft === m.RARE_LOCATION_HUNTS && screen.getByRole('status').textContent.includes("the Author's Study is within reach"),
+        "pulling it for one mimic: a bookcase swings open, and the Author's Study is open to it for the usual hunts");
+      ok((await db.entities.MimicCharacter.get(glutton.id)).rareLocation?.id !== 'authors_study', '…that mimic only');
     });
 
     // ---------- the season's forms ----------
     await open();
     await user.click(section('Forms'));
     ok(!screen.queryByRole('button', { name: /Current Season/ }), 'out of season: no seasonal tab (the forms stay a surprise)');
-    ok(m.MASTER_FORMS.Minor.every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'Minor forms to begin with');
+    ok(m.MASTER_FORMS.Minor.filter((f) => !f.hidden).every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'Minor forms to begin with');
+    ok(!screen.queryByRole('heading', { level: 3, name: 'Treasure Map' }), "a hidden form isn't listed until a mimic has found it");
     await user.click(section('Lesser'));
     ok(section('Lesser').getAttribute('aria-pressed') === 'true' && section('Minor').getAttribute('aria-pressed') === 'false', 'the tier shown is announced as pressed');
-    ok(m.MASTER_FORMS.Lesser.every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'each tier shows its forms');
+    ok(m.MASTER_FORMS.Lesser.filter((f) => !f.hidden).every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'each tier shows its forms');
     onDate(storage, '10-31');
     await open();
     await user.click(section('Forms'));

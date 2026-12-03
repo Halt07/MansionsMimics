@@ -84,4 +84,24 @@ export default async function ({ gameData: m, load, ok }) {
   const real = masked.party.findIndex((a) => a.costume);
   show('party', patch(masked, real, { trueName: masked.party[real].costume, name: masked.party[real].costume, isAlive: false, isConsumed: true }));
   ok(has(`${masked.party[real].costume} (a real one!)`), 'a costume that was the real thing says so');
+
+  // ---------- the secret: tap at the map, quickly ----------
+  const tapped = spy();
+  const tapCard = (view) => { s.showInHunt(PartyCard, { onToggle: spy(), onTreasureTaps: tapped }, s.huntState(mimic({ sidebarView: view }), hunt)); return screen.getByRole('button', { name: /Show the/ }); };
+  const onMap = tapCard('map');
+  await user.click(onMap); await user.click(onMap);
+  ok(tapped.calls.length === 0, 'two quick taps on the map: nothing');
+  await user.click(onMap);
+  ok(tapped.calls.length === 1, 'three quick taps on the map: the Treasure Map is found');
+  const onList = tapCard('party');
+  await user.click(onList); await user.click(onList); await user.click(onList);
+  ok(tapped.calls.length === 1, '…but not starting on the list');
+  const slow = tapCard('map');
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  try {
+    for (let i = 0; i < 3; i++) { await user.click(slow); clock += m.TREASURE_MAP_TAPS.withinMs * 0.6; }
+  } finally { Date.now = realNow; }
+  ok(tapped.calls.length === 1, '…and not tapping slowly');
 }

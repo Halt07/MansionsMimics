@@ -1,4 +1,7 @@
-import { achievementsShown, BURN_HUNTS, BURN_SUSPICION, ACTION_WARNING, ACTION_LIMIT, MAX_FORMS_ABOVE_TIER, plural } from "@/data/gameData";
+import {
+  achievementsShown, BURN_HUNTS, BURN_SUSPICION, ACTION_WARNING, ACTION_LIMIT, MAX_FORMS_ABOVE_TIER, plural,
+  PLAGUE, PLAGUE_CHANCE, PLAGUE_HUNTS, PLAGUE_LOCATIONS, PLAGUE_MIN_TIER, PLAGUE_SICKNESSES,
+} from "@/data/gameData";
 import { ACHIEVEMENT_STYLES } from "@/components/game/Achievements";
 import Collapsible from "./Collapsible";
 import type { CodexReader } from "./CodexReader";
@@ -117,6 +120,7 @@ export default function MechanicsSection({ knowers }: Pick<CodexReader, "knowers
             </ul>
             <p>Bounty hunts spawn an entirely hunter party of mimic specialists — they know your kind intimately. <span className="text-red-400">Suspicion starts at 4</span> because they know you are already there. They are much harder to deceive than ordinary adventurers.</p>
             <p>Hunter types include Gnomish Tinkerer-Hunters (acoustic/material specialists), Draconic Bounty Hunters (environmental/magical), Orcish Trackers (scent-based), and the rare Tiefling Hexblade (Apex only, magical presence expert).</p>
+            <p>No bounty hunters hunt in plague areas.</p>
           </div>
         </Collapsible>
         <Collapsible title="Rival Mimic Encounters">
@@ -132,6 +136,25 @@ export default function MechanicsSection({ knowers }: Pick<CodexReader, "knowers
             </ol>
             <p>A rival indicator appears in the left panel once you have received a clue.</p>
             <p>If you consume all the adventurers before finding your rival <span className="text-foreground">the hunt will end</span> and you will lose your chance.</p>
+            <p>Rival mimics avoid plague areas.</p>
+          </div>
+        </Collapsible>
+        <Collapsible title="The Plague">
+          <div className="text-sm text-muted-foreground space-y-2">
+            <p>From <span className="text-foreground">{PLAGUE_MIN_TIER}</span> tier, there's a <span className="text-foreground">{Math.round(PLAGUE_CHANCE * 100)}% chance</span> each time you set out that word comes of a plague (as long as none is already going). It breaks out at <span className="text-foreground">{PLAGUE_LOCATIONS} of your ordinary hunting grounds</span>, never a rare, seasonal or branch one, and stays for <span className="text-foreground">{PLAGUE_HUNTS} hunts</span>, wherever you go. Plagued places have a <span className="plague-badge">☣️ green haze</span> on their cards, so going there is your choice. No bounty hunters or rival mimics come to a plague.</p>
+            <ul className="space-y-1 ml-4 text-xs">
+              <li>• <span className="text-foreground">The sick:</span> {Math.round(PLAGUE.sickShare * 100)}% of those there (rounded up) are already sick when you arrive. They have <span className="text-green-400">{PLAGUE.sickDiscipline} less Discipline</span>, and {PLAGUE.turnsToLive[0]}–{PLAGUE.turnsToLive[1]} turns to live. On the map, a green ring marks the sick, and a haze hangs over any room they're in.</li>
+              <li>• <span className="text-foreground">It spreads:</span> each turn, any healthy individual who shares a room with someone sick has a {Math.round(PLAGUE.spread * 100)}% chance of catching it. The undead and constructs never do.</li>
+              <li>• <span className="text-foreground">The dead</span> are nothing you'd want to eat, so get to the sick before the plague does. A ☠️ marks each body on the map.</li>
+              <li>• <span className="text-foreground">A Plague Doctor</span> has come. Doctors never catch it; they walk amongst the bodies and burn them. Their beaked masks are stuffed with herbs, so no scent will lure them.</li>
+              <li>• <span className="text-foreground">Eating someone sick</span> gives you a <span className="text-red-400">{Math.round(PLAGUE.catchChance * 100)}% chance</span> of catching it yourself (never on top of another sickness), for the rest of the hunt. While you're sick, a plague doctor gets <span className="text-red-400">+{PLAGUE.doctorSniff} dice</span> on its stealth checks against you.</li>
+            </ul>
+            <p>The plague's sicknesses are milder than the ordinary ones:</p>
+            <ul className="space-y-1 ml-4 text-xs">
+              {PLAGUE_SICKNESSES.map(s => (
+                <li key={s.id}>• <span className="text-foreground">{s.name}</span> — <span className="text-red-400">{Object.entries(s.penalties).map(([k, v]) => `–${v} ${k.charAt(0).toUpperCase() + k.slice(1)}`).join(", ")}</span>: {s.description}</li>
+              ))}
+            </ul>
           </div>
         </Collapsible>
         <Collapsible title="Low-Mass Plausibility Penalty">
@@ -183,7 +206,7 @@ export default function MechanicsSection({ knowers }: Pick<CodexReader, "knowers
             <p>High-mass Apex mimics unlock additional locations and forms gated by raw mass rather than just tier:</p>
             <ul className="space-y-1 ml-4 text-xs">
               <li>• <span className="text-foreground">Ruined City Quarter</span> — unlocks at mass 30</li>
-              <li>• <span className="text-foreground">Border Guardhouse</span> — unlocks at mass 33</li>
+              <li>• <span className="text-foreground">Hidden Grove</span> — unlocks at mass 33</li>
               <li>• <span className="text-foreground">Abandoned Castle</span> / <span className="text-foreground">Castle Gate form</span> — unlocks at mass 35</li>
               <li>• <span className="text-foreground">Lighthouse form</span> — unlocks at mass 38</li>
             </ul>

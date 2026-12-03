@@ -142,6 +142,11 @@ export interface AdventurerTemplate {
   readonly plagueDoctor?: boolean;
   /** More than one of them, where that isn't just the name plus "s" (two Night Watchmen), for the reports. */
   readonly pluralName?: string;
+  /**
+   * Shown in their circle on the room map in place of their initials: for someone who isn't what
+   * their name says, at a glance (Anansi is a spider). Still a circle, so never taken for a small creature.
+   */
+  readonly marker?: string;
 }
 
 // ============================================================
@@ -748,7 +753,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── The Endless Library's own: the Warlock in his study (see Library), and two who live among the stacks ──
   {
     name: "Warlock of the Stacks", pluralName: "Warlocks of the Stacks", type: "Wizard", discipline: 5, baseSuspicion: 4, constitution: 4, interactionStyle: "spell",
-    group: "common",
+    group: "common", marker: "📖",
     locations: ["endless_library"],
     stationary: true,
     quirks: ["Never leaves his study", "Made a pact with the library itself, and it keeps him hidden", "Reads three books at once, one of them out loud"],
@@ -953,6 +958,71 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     lootMaterials: ["Stained Glass", "Burlap"],
     lootTraits: ["Ward Sign"],
     partialLoot: ["the frayed hem of a sackcloth robe", "a tract on the end of days", "a candle stub"],
+  },
+  // ── The Author's Study (opened from the Codex): the Author, writing about you; their copyists;
+  //    a Book Imp; and now and then Anansi, come to see how the story ends ──
+  {
+    name: "The Author", type: "Wizard", discipline: 5, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
+    group: "common", marker: "✒️",
+    locations: ["authors_study"],
+    quirks: ["Has written about every kind of mimic there is but one: you", "Dips the quill twice, every time", "Talks to the furniture, just in case it answers"],
+    appliedQuirk: "{name} looks the {form} up and down, and makes a note.",
+    alluringQualities: { materials: ["Mahogany", "Linen"], traits: ["Inlaid", "Maker's Mark", "Arcane Sigil"], tags: ["Knowledge", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 1, text: 3, magical: 2, social: 1, spatial: 2, environmental: 1, acoustic: 1, presence: 3 },
+    lootMaterials: ["Mahogany", "Linen"],
+    lootTraits: ["Inlaid"],
+    partialLoot: ["an inkstained cuff", "a page of notes on you", "a quill, still wet"],
+  },
+  {
+    name: "Copyist", type: "Commoner", discipline: 2, baseSuspicion: 2, constitution: 2, interactionStyle: "sight",
+    group: "commoners",
+    locations: ["authors_study"],
+    quirks: ["Ink up to the elbows", "Copying the same page for the eleventh time", "Has never read a word of what they copy"],
+    appliedQuirk: "{name} sets a stack of pages down on the {form} without looking.",
+    alluringQualities: { materials: ["Linen", "Pine"], traits: ["Worn", "Dusty", "Smooth"], tags: ["Knowledge", "Seating"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 2, magical: 0, social: 1, spatial: 0, environmental: 0, acoustic: 1, presence: 1 },
+    lootMaterials: ["Linen", "Pine"],
+    lootTraits: ["Tally Marks"],
+    partialLoot: ["an ink-blotted sleeve", "half a copied page", "a chewed pen"],
+  },
+  {
+    name: "Apprentice Scribe", type: "Commoner", discipline: 2, baseSuspicion: 1, constitution: 2, interactionStyle: "touch",
+    group: "commoners",
+    locations: ["authors_study"],
+    quirks: ["Sharpens quills all day, and is very proud of it", "Reads the Author's notes when nobody's looking", "Jumps at every creak"],
+    appliedQuirk: "{name} runs a finger along the {form}, then checks it for dust.",
+    alluringQualities: { materials: ["Pine", "Goatskin"], traits: ["Polished", "Smooth", "Carved"], tags: ["Knowledge", "Storage"] },
+    perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 2, magical: 0, social: 1, spatial: 1, environmental: 0, acoustic: 2, presence: 1 },
+    lootMaterials: ["Goatskin", "Pine"],
+    lootTraits: ["Etched"],
+    partialLoot: ["a sharpened quill", "a scrap of vellum", "an apprentice's cap"],
+  },
+  {
+    name: "Book Imp", type: "Fey", discipline: 3, baseSuspicion: 2, constitution: 1, interactionStyle: "spell",
+    group: "supernatural",
+    locations: ["authors_study"],
+    tiny: true,
+    quirks: ["Lives in the margins", "Rewrites endings it doesn't like", "Eats full stops, and nobody can prove it"],
+    appliedQuirk: "{name} scribbles something rude on the {form} and giggles.",
+    alluringQualities: { materials: ["Spellweave Silk", "Linen"], traits: ["Runescript", "Arcane Sigil", "Faint Glow"], tags: ["Knowledge"] },
+    perceptionAffinity: { material: 1, structure: 0, weight: 0, text: 3, magical: 3, social: 0, spatial: 1, environmental: 0, acoustic: 1, presence: 2 },
+    lootMaterials: ["Spellweave Silk"],
+    lootTraits: ["Runescript"],
+    partialLoot: ["a stolen full stop", "an inky wing", "a torn-out ending"],
+  },
+  {
+    // Anansi of the old stories: the spider who won every story from the Sky God, and keeps them
+    name: "Anansi", type: "Fey", discipline: 6, baseSuspicion: 3, constitution: 4, interactionStyle: "sight",
+    group: "supernatural", marker: "🕷️",
+    locations: ["authors_study"],
+    behavior: "elusive",
+    quirks: ["Owns every story ever told, and has come to see how this one ends", "Has eight ways out of every room", "Laughs at the parts nobody else thinks are funny"],
+    appliedQuirk: "{name} taps the {form} with one long leg. \"Now there's a story.\"",
+    alluringQualities: { materials: ["Spellweave Silk", "Gold"], traits: ["Whispering", "Runescript", "Inlaid"], tags: ["Knowledge", "Entertainment"] },
+    perceptionAffinity: { material: 2, structure: 2, weight: 2, text: 3, magical: 2, social: 3, spatial: 3, environmental: 2, acoustic: 2, presence: 3 },
+    lootMaterials: ["Spellweave Silk", "Gold"],
+    lootTraits: ["Runescript"],
+    partialLoot: ["a strand of silver thread", "the end of a story", "one of eight shoes"],
   },
   // ── The Feywild Market: the tiny folk (prey, even for a Minor mimic), then the buyers (see Market) ──
   {
@@ -1441,7 +1511,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── The Sinking Ship (rare location) ──
   {
     name: "Ship's Captain", type: "Nobility", discipline: 4, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
-    group: "commoners",
+    group: "commoners", marker: "⚓",
     locations: ["sinking_ship"],
     behavior: "elusive",
     treasure: {
@@ -2264,7 +2334,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   {
     // Leads the siege's last wave. Seven dice, can't be lured, and rallies the crusade on a miss
     name: "The Siege Champion", type: "Paladin", discipline: 7, baseSuspicion: 4, constitution: 6, interactionStyle: "touch",
-    group: "beyondApex", locations: ["hollow_court"],
+    group: "beyondApex", marker: "⚔️", locations: ["hollow_court"],
     behavior: "unshakeable",
     repelledBy: { traits: ["Thieves' Mark", "Shadowed Presence"] },
     quirks: ["Will not be distracted", "Walks straight for the Throne Hall"],
@@ -2362,7 +2432,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     // Rare: oversees the dig only now and then (the Long After's realMonsters), and leaves once the
     // last room is open. Eating them first is Closing Time. Absurdly lucky: see the "lucky" behavior
     name: "The Curator", type: "Nobility", discipline: 5, baseSuspicion: 2, constitution: 2, interactionStyle: "sight",
-    group: "beyondApex", locations: ["the_long_after"],
+    group: "beyondApex", marker: "🏛️", locations: ["the_long_after"],
     behavior: "lucky",
     repelledBy: { traits: ["Polished"] },
     quirks: ["Never looks where they're going", "Narrates the dig to nobody in particular"],
@@ -2457,7 +2527,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   {
     // Rare: joins only now and then (the Tear in Time's realMonsters); eating it is A Stitch in Time
     name: "Time Caster", type: "Wizard", discipline: 6, baseSuspicion: 5, constitution: 3, interactionStyle: "spell",
-    group: "beyondApex", locations: ["tear_in_time"],
+    group: "beyondApex", marker: "🕰️", locations: ["tear_in_time"],
     quirks: ["Checks a pocket watch that runs backwards", "Keeps muttering about the way home"],
     appliedQuirk: "{name} frowns at the {form}: \"You weren't here yesterday. Or tomorrow.\"",
     alluringQualities: { materials: ["Brass", "Aether Crystal"], traits: ["Runescript", "Arcane Sigil", "Faint Glow"], tags: ["Knowledge"] },

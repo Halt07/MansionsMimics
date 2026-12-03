@@ -209,6 +209,8 @@ export interface LureContext {
   mimic: Pick<MimicCharacter, "baseAllure" | "currentAppearance" | "branchTier">;
   /** Effective Plausibility: it caps how much an adventurer's liking can help. */
   plausibility: number;
+  /** The Author's Study: Discipline the Author loses against a form the mimic has rarely worn (see studyObscurity). */
+  authorFooled?: number;
 }
 
 /**
@@ -228,7 +230,9 @@ export function resolveLure(party: readonly PartyMember[], ctx: LureContext, ran
     // The Siege Champion can't be lured at all
     if (adv.behavior === "unshakeable") return adv;
     // The Feywild Market: nobody there is easy to impress
-    const result = allureCheck(ctx.mimic.baseAllure + (ctx.location.market?.allure ?? 0), ctx.plausibility, ctx.form, ctx.mimic.currentAppearance || {}, adv, roomMod, random, innateFear(adv, ctx.mimic.branchTier, ctx.location));
+    // The Author's Study: a form he's rarely seen the mimic in fools the Author more easily
+    const fooled = ctx.authorFooled && adv.name === ctx.location.study?.author ? ctx.authorFooled : 0;
+    const result = allureCheck(ctx.mimic.baseAllure + (ctx.location.market?.allure ?? 0), ctx.plausibility, ctx.form, ctx.mimic.currentAppearance || {}, adv, roomMod, random, innateFear(adv, ctx.mimic.branchTier, ctx.location) + fooled);
     suspicion += result.suspicionChange;
     const drawnIn = result.success && adv.location !== ctx.mimicRoom;
     attempts.push({ member: adv, result, drawnIn });
@@ -275,6 +279,18 @@ export interface StealthContext {
   patience: number;
   /** Extra Discipline a plague doctor has in the check, against a mimic that's sick (see PLAGUE.doctorSniff). */
   doctorSniff?: number;
+  /** The Author's Study: Discipline the Author loses, against a form the mimic has rarely worn (see studyObscurity). */
+  authorFooled?: number;
+}
+
+/**
+ * Whoever's checking, with their Discipline as it stands against this mimic here: a plague doctor
+ * sharper against a sick one, the Author duller against a form he hasn't seen it in much.
+ */
+function withDisciplineFor(member: PartyMember, ctx: Pick<StealthContext, "location" | "doctorSniff" | "authorFooled">): PartyMember {
+  if (member.plagueDoctor && ctx.doctorSniff) return { ...member, discipline: member.discipline + ctx.doctorSniff };
+  if (ctx.authorFooled && member.name === ctx.location.study?.author) return { ...member, discipline: Math.max(1, member.discipline - ctx.authorFooled) };
+  return member;
 }
 
 /** Stealth checks for everyone who just came into the mimic's room (nothing happens if nobody did). */
@@ -287,7 +303,7 @@ export function resolveStealth(arrivals: readonly PartyMember[], ctx: StealthCon
     member,
     quirk: quirkLine(member, ctx.form.name, random),
     result: stealthCheck(ctx.plausibility, ctx.patience, effectiveFormTier(ctx.form, ownTier), ownTier, ctx.form,
-      member.plagueDoctor && ctx.doctorSniff ? { ...member, discipline: member.discipline + ctx.doctorSniff } : member, roomMod, ctx.mimic.currentAppearance, random),
+      withDisciplineFor(member, ctx), roomMod, ctx.mimic.currentAppearance, random),
   }));
   let suspicion = checks.reduce((sum, c) => sum + (c.result.success ? 0 : c.result.suspicionChange), 0);
 

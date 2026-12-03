@@ -102,6 +102,13 @@ Ideas for a location's twist (like the Lodge's cold or the Fair's fireworks), no
   - _The room itself:_ an object picks up the smell of where it sits after a few turns (Smoky by the hearth, Briny on the docks, Musty in the cellar), so standing still changes the disguise slowly.
   - Decided for all of these: the changes last only for the hunt (undone when it ends), and having a trait put on the mimic doesn't teach it (see DECISIONS.md).
 - **Wild magic surges.** Every few turns a random surge from a short table: two adventurers swap rooms, the mimic's material changes, likes and dislikes flip, everyone shrinks to Thimblewood size. Would suit a rare Wild Magic Rift.
+- **Hidden forms** (see DECISIONS.md, "Hidden forms"). Built: the Treasure Map, the Suit of Armor, the Iron Safe, the Bottle and Ship in a Bottle, the Mirror, the Aviary, the Coffin. Agreed, still to build:
+  - _The secret location behind the Book_ is built: the Author's Study (see DECISIONS.md, "Rare locations"). Still open there: its own end-of-hunt reports (the Author's entry on you, finished or not), and an achievement; and eating the Author could leave a souvenir for the trophy shelf (his notes on you).
+  - More, for later (Grand buildings, each found by something a Grand mimic can do):
+    - _Wayside Shrine_ (Grand): convert your first devotee at the Hollow Reliquary. A little roadside shrine, a home for the god they've decided you are.
+    - _Ice House_ (Grand): at the Snowbound Lodge, eat three frozen adventurers in one hunt. The outbuilding where winter ice is kept; Cold to Touch. (The Lodge is open to every tier in season.)
+    - _Smokehouse_ (Grand): at the Burning Gull, survive a hunt in which a room you're standing in burns out completely. Smoke-blackened, and been through fire. (The Gull runs up to Grand.)
+  - Considered and dropped: the Puzzle Box (a key sequence is hard on a phone), the Crown (only a Lesser mimic can swallow The King whole, too big a gap to wear a Minor form), the Wanted Poster and Notice Board (bounty hunts only start at mass 30), the Doormat, the Hourglass (already a seasonal form), the Wishing Well (already a seasonal form), the Birdcage (replaced by the Aviary: only Grand and Apex mimics meet the harpy), and the Garden Folly.
 - **Plague doctors.** _Built_, as the plague event (see DECISIONS.md, "The plague"). Its end-of-hunt reports are built too. Still open: a special plague event at a rare or seasonal place.
 - **Stakeout (Patience).** A prize (a meal, a material, a way into a room) is only reachable after a number of turns standing perfectly still in one room. Any action resets the count; higher Patience shortens it.
 

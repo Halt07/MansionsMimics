@@ -160,9 +160,19 @@ interface LocationDef {
    * Salted Gull at Lonmouth: see Turn.missedStrike).
    */
   readonly lead?: {
-    readonly from: string; readonly on: "foundOut" | "missedStrike"; readonly room?: string;
+    readonly from: string; readonly on: "foundOut" | "missedStrike" | "codex"; readonly room?: string;
     readonly line: string; readonly codex: string;
   };
+  /**
+   * The Author's Study: a pocket dimension where everything is the size the Author wants it. The
+   * mimic chooses 3 of the forms it has worn before (Minor to Greater: the study can't hold a room,
+   * let alone a building) and wears them with no tier penalty, for this hunt only (see
+   * studyFormChoices). The `author` is writing a Codex entry about the mimic: a line each turn
+   * they share its room, and at `entryLines` it's written, and the mimic is found out. A form the
+   * mimic has rarely worn fools the Author more easily (see studyObscurity). Opened from the Codex
+   * (`lead.on: "codex"`), by pulling the Book.
+   */
+  readonly study?: { readonly author: string; readonly entryLines: number };
   /**
    * The Burning Gull: the place is on fire. It starts in `start` and spreads to a room next to the
    * flames every 2 or 3 turns (see FIRE in ./events); people get out through the `exits`. See
@@ -1033,6 +1043,40 @@ const LOCATION_DATA = [
     },
     fire: { start: "Taproom", exits: ["Street Door", "Stable Yard"] },
   },
+  {
+    // Opened from the Codex itself: pull the Book on its Forms page (see the Codex's FormsSection)
+    id: "authors_study", name: "The Author's Study", minTier: "Minor", maxTier: "Apex",
+    description: "The hidden study of the scholar who wrote the Codex of Forms, behind a bookcase that swings open if you pull the right book. Inside, everything is the size the Author wants it to be: even you.",
+    flavorText: "Ink, candle smoke and a hundred half-finished pages. Somewhere a quill is scratching. Someone is writing about you.",
+    rooms: ["Behind the Bookcase", "Reading Nook", "Archive Stacks", "Writing Room", "Copying Room", "Specimen Cabinet"],
+    roomGraph: {
+      "Behind the Bookcase": ["Reading Nook", "Archive Stacks"],
+      "Reading Nook":        ["Behind the Bookcase", "Writing Room"],
+      "Archive Stacks":      ["Behind the Bookcase", "Writing Room", "Copying Room"],
+      "Writing Room":        ["Reading Nook", "Archive Stacks", "Specimen Cabinet"],
+      "Copying Room":        ["Archive Stacks"],
+      "Specimen Cabinet":    ["Writing Room"],
+    },
+    partySize: [4, 4], suspicionGrowthRate: 2,
+    advantageTags: ["Knowledge", "Storage", "Decor"],
+    imageHint: "a cramped, candlelit scholar's study behind a swung-open bookcase, piles of manuscripts, specimen jars, a quill mid-sentence",
+    locationCreatures: [
+      { id: "authors_cat", name: "The Author's Cat", ap: 2, discipline: 3, description: "Sleeps on whatever the Author is writing. Watches everything else.", max: 1 },
+      { id: "bookworm", name: "Bookworm", ap: 1, discipline: 1, description: "Has eaten its way through three volumes of the Codex.", rooms: ["Archive Stacks", "Reading Nook"] },
+      { id: "paper_moth", name: "Paper Moth", ap: 1, discipline: 1, description: "Folded from a discarded page. It flutters toward the candles." },
+    ],
+    rare: true,
+    exclusiveRoster: true,
+    alwaysIncludes: ["The Author"],
+    // Anansi, who owns every story ever told, comes now and then to see how this one ends
+    realMonsters: { chance: 1 / 4, names: ["Anansi"] },
+    lead: {
+      from: "codex", on: "codex",
+      line: "📚 The Book doesn't come off the shelf. It tilts, and somewhere a bookcase swings open: the Author's Study is within reach.",
+      codex: "Pull the right book in the Codex. Some of them aren't just for reading",
+    },
+    study: { author: "The Author", entryLines: 8 },
+  },
   // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
   {
     id: "curio_shop", name: "The Curio Shop", minTier: "Minor", carriedFrom: "feywild_market",
@@ -1446,7 +1490,7 @@ export const LOCATIONS: readonly HuntLocation[] = LOCATION_DATA;
 
 // Forms that ARE a room (Grand/Apex tier) — used for duplicate-room plausibility check
 export const ROOM_FORM_IDS: ReadonlySet<FormId> = new Set<FormId>([
-  "grand_personal_library", "grand_parlor", "grand_small_outhouse",
+  "grand_personal_library", "grand_parlor", "grand_small_outhouse", "grand_aviary",
   "apex_roadside_inn", "apex_stable", "apex_chapel", "apex_watchtower", "apex_abandoned_cottage",
   "apex_castle_gate", "apex_lighthouse",
 ]);
@@ -1456,6 +1500,7 @@ export const FORM_ROOM_TYPE: Partial<Record<FormId, string>> = {
   grand_personal_library: "library",
   grand_parlor: "parlor",
   grand_small_outhouse: "outhouse",
+  grand_aviary: "aviary",
   apex_roadside_inn: "inn",
   apex_stable: "stable",
   apex_chapel: "chapel",
@@ -1513,10 +1558,12 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "minor_jewelry_box":       { plausibility: 1, allure: 1, note: "Jewelry boxes are natural and enticing here." },
                              "standard_bookshelf":      { plausibility: -1, note: "An odd place for a full bookshelf." } },
     "Wine Cellar":         { "lesser_barrel":           { plausibility: 1, allure: 1, note: "Barrels are completely expected in a cellar." },
+                             "minor_bottle":            { plausibility: 2, note: "Racks and racks of bottles. Who'd notice one more?" },
                              "lesser_crate":            { plausibility: 1, note: "Crates fit naturally in a cellar." },
                              "lesser_chest":            { plausibility: 1, note: "Chests are plausible storage in cellars." },
                              "standard_bookshelf":      { plausibility: -2, note: "A bookshelf in a cellar is deeply suspicious." } },
     "Trophy Hall":         { "greater_statue":          { plausibility: 1, allure: 1, note: "Statues are expected in trophy halls." },
+                             "standard_suit_of_armor":  { plausibility: 2, note: "A suit of armor among the trophies. Every trophy hall has one." },
                              "lesser_statuette":        { plausibility: 1, note: "Statuettes fit trophy display rooms." },
                              "lesser_chest":            { plausibility: -1, note: "Chests seem out of place among trophies." } },
   },
@@ -1530,12 +1577,14 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "minor_goblet":            { plausibility: 1, note: "Beakers and goblets go unquestioned." },
                              "lesser_chest":            { plausibility: -1, note: "A treasure chest in a lab is odd." } },
     "Vault":               { "lesser_chest":            { plausibility: 1, allure: 1, note: "Chests are exactly what you'd expect in a vault." },
+                             "greater_iron_safe":       { plausibility: 2, allure: 1, note: "A safe inside the vault. Whatever's in it must be worth even more." },
                              "grand_vault":             { plausibility: 1, allure: 1, note: "A vault within a vault — perfectly natural." },
                              "standard_bookshelf":      { plausibility: -1, note: "Books don't belong in a vault." } },
   },
   // ── Haunted Inn · all mimics · wearable forms: Minor–Apex ──
   haunted_inn: {
     "Cellar":              { "lesser_barrel":           { plausibility: 1, allure: 1, note: "Barrels are the natural currency of cellars." },
+                             "minor_bottle":            { plausibility: 1, note: "A dusty bottle the innkeeper forgot about." },
                              "lesser_rum_cask":         { plausibility: 1, allure: 2, note: "Rum Barrels are particularly loved." },
                              "lesser_crate":            { plausibility: 1, note: "Crates are expected down here." },
                              "lesser_chest":            { plausibility: 1, note: "A storage chest fits in a cellar." },
@@ -1552,9 +1601,11 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
   // ── Cursed Chapel · all mimics · wearable forms: Minor–Apex ──
   cursed_chapel: {
     "Nave":                { "greater_statue":          { plausibility: 1, allure: 1, note: "Religious statues belong in a nave." },
+                             "greater_coffin":          { plausibility: 1, note: "A coffin before the altar, waiting for a funeral that never came." },
                              "lesser_statuette":        { plausibility: 1, note: "Statuettes fit in chapels." },
                              "lesser_chest":            { plausibility: -1, note: "A treasure chest in the nave seems wrong." } },
     "Crypt":               { "lesser_chest":            { plausibility: 1, note: "Crypts sometimes hold burial chests." },
+                             "greater_coffin":          { plausibility: 2, note: "One more coffin in the crypt. Nobody counts them." },
                              "grand_vault":             { plausibility: 1, note: "A sealed vault in a crypt is not unusual." },
                              "greater_statue":          { plausibility: 1, note: "Funerary statues are expected in crypts." } },
     "Vestry":              { "minor_jewelry_box":       { plausibility: 1, allure: 1, note: "Reliquary boxes are kept in vestries." },
@@ -1562,14 +1613,17 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
   },
   // ── Noble Estate · all mimics · wearable forms: Minor–Apex ──
   noble_estate: {
+    "Gardens":             { "grand_aviary":            { plausibility: 2, allure: 1, note: "A glass aviary in the gardens, the lord's pride. The birds are long gone." } },
     "Dining Room":         { "standard_dining_table":   { plausibility: 1, note: "A dining table in a dining room. Natural." },
                              "lesser_chair":            { plausibility: 1, note: "Chairs around a dining table." },
                              "standard_bookshelf":      { plausibility: -1, note: "Bookshelves don't belong at dinner." } },
     "Study":               { "standard_writing_desk":   { plausibility: 1, allure: 1, note: "A writing desk in a study is exactly right." },
+                             "greater_iron_safe":       { plausibility: 1, allure: 1, note: "The lord's safe, in the corner of his study. Nobody knows the combination." },
                              "standard_bookshelf":      { plausibility: 1, allure: 1, note: "One bookshelf in a private study is perfectly placed — and enticing." },
                              "lesser_bookshelf_small":  { plausibility: 1, allure: 1, note: "A small bookshelf fits a private study well." },
                              "minor_book":              { plausibility: 1, note: "Books are at home in a study." } },
     "Armory":              { "lesser_chest":            { plausibility: 1, note: "Armories often have storage chests." },
+                             "standard_suit_of_armor":  { plausibility: 2, note: "One more suit of armor on its stand in the armory." },
                              "lesser_crate":            { plausibility: 1, note: "Equipment crates are normal in armories." },
                              // Its own entry, so it doesn't inherit the Crate's bonus (it's a seasonal variant)
                              "lesser_firework_crate":   { plausibility: 0, note: "Fireworks stored with the weapons: nobody is sure that's allowed." },
@@ -1609,6 +1663,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                                "lesser_barrel":           { plausibility: 1, note: "Barrels of salt pork and pitch." },
                                "greater_bed":             { plausibility: -2, note: "A bed in a warehouse? Somebody would ask who sleeps there." } },
     "Harbormaster's Office": { "standard_writing_desk":   { plausibility: 2, note: "The harbormaster's desk, buried in manifests." },
+                               "lesser_ship_in_a_bottle": { plausibility: 2, note: "A ship in a bottle on the windowsill, a present from some captain." },
+                               "minor_treasure_map":      { plausibility: 1, note: "One more chart among the harbormaster's charts. Only this one has an X." },
                                "standard_bookshelf":      { plausibility: 1, note: "Shelves of ledgers and tide tables." },
                                "greater_grandfather_clock": { plausibility: 1, note: "The office clock, keeping time for the tides." },
                                "lesser_barrel":           { plausibility: -1, note: "Cargo has no business in the office." } },
@@ -1616,6 +1672,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                                "lesser_barrel":           { plausibility: 1, note: "A barrel of salted herring." },
                                "standard_writing_desk":   { plausibility: -1, note: "A writing desk among the fish stalls?" } },
     "The Salted Gull":       { "standard_dining_table":   { plausibility: 2, note: "The tavern's long table, sticky with ale." },
+                               "minor_bottle":            { plausibility: 1, note: "An empty on every table." },
+                               "lesser_ship_in_a_bottle": { plausibility: 1, allure: 1, note: "Every sailors' tavern has a ship in a bottle over the bar." },
                                "lesser_chair":            { plausibility: 1, note: "One more chair in a crowded tavern." },
                                "standard_grand_chair":    { plausibility: 1, note: "The landlord's own chair by the fire." },
                                "lesser_barrel":           { plausibility: 1, note: "An ale barrel behind the bar." },
@@ -1625,6 +1683,7 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                                "lesser_rum_cask":         { plausibility: 2, note: "Rum, straight off the boat." },
                                "greater_piano":           { plausibility: -2, note: "A piano on the docks, waiting for the tide?" } },
     "Smugglers' Cave":       { "lesser_chest":            { plausibility: 2, note: "Every smugglers' cave has a chest in it." },
+                               "minor_treasure_map":      { plausibility: 1, allure: 1, note: "A smuggler's map, tucked behind a rock. X marks the cache." },
                                "lesser_rum_cask":         { plausibility: 2, note: "Contraband rum, waiting for a dark night." },
                                "standard_wardrobe":       { plausibility: -2, note: "A wardrobe, in a sea cave?" } },
   },
@@ -1721,10 +1780,33 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                          "standard_writing_desk":   { plausibility: 1, note: "Where the Warden signs the sentences." },
                          "standard_bookshelf":      { plausibility: 1, note: "The prison's ledgers: every name, every crime." } },
     "Condemned Cell":  { "greater_bed":             { plausibility: 1, note: "A plank bed for a last night's sleep." } },
-    "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." } },
+    "Beast Pit":       { "apex_cave":               { plausibility: 1, note: "Dug deep into the mountain, for things too big for a cell." },
+                         "grand_aviary":            { plausibility: 1, note: "A great iron cage, for the things in the pit that fly." } },
     "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." },
                          "standard_grand_chair":    { plausibility: -1, note: "Whatever this debtor owned was sold long ago, the good chair too." } },
     "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },
+  },
+  // ── The Author's Study · rare, every tier, opened from the Codex · wearable forms: the mimic's own, Minor–Greater, at its own size ──
+  authors_study: {
+    "Behind the Bookcase": { "standard_bookshelf":      { plausibility: 2, note: "The back of the bookcase is just more bookcase." },
+                             "standard_door":           { plausibility: 1, note: "Every secret room has a second way out. Probably." } },
+    "Reading Nook":        { "standard_grand_chair":    { plausibility: 2, note: "The Author's reading chair, worn to the shape of the Author." },
+                             "minor_pillow":            { plausibility: 1, note: "A cushion for long nights of reading." },
+                             "minor_candlestick":       { plausibility: 1, note: "Read by candlelight, as all the best books are." } },
+    "Archive Stacks":      { "standard_bookshelf":      { plausibility: 2, note: "Shelf after shelf of notes on things that pretend." },
+                             "lesser_bookshelf_small":  { plausibility: 2, note: "One more shelf squeezed in among the stacks." },
+                             "minor_book":              { plausibility: 1, note: "A book among ten thousand books." },
+                             "greater_grandfather_clock": { plausibility: -1, note: "A clock in the stacks? The Author lost track of time years ago." } },
+    "Writing Room":        { "standard_writing_desk":   { plausibility: 2, allure: 1, note: "The desk the Codex was written at. The Author can't resist sitting at it." },
+                             "minor_candlestick":       { plausibility: 1, note: "The candle that has burned through every draft." },
+                             "minor_book":              { plausibility: 1, note: "A reference volume, left open." },
+                             "lesser_chair":            { plausibility: 1, note: "A spare chair for a visitor who never comes." } },
+    "Copying Room":        { "standard_dining_table":   { plausibility: 1, note: "The long copying table, ink-stained end to end." },
+                             "lesser_chair":            { plausibility: 1, note: "One more chair at the copying table." },
+                             "minor_book":              { plausibility: 1, note: "A finished copy, waiting to be bound." } },
+    "Specimen Cabinet":    { "lesser_statuette":        { plausibility: 1, note: "A specimen, pinned and labelled. Hopefully not a live one." },
+                             "minor_jewelry_box":       { plausibility: 1, note: "A specimen box, with something rattling inside." },
+                             "lesser_chest":            { plausibility: 1, allure: 1, note: "A chest the Author is sure was once a mimic." } },
   },
   // ── The Burning Gull · rare, Standard–Grand (or Apex in Thimblewood), opened by a lead from Lonmouth · wearable forms: Lesser–Apex (Minor with Thimblewood) ──
   burning_gull: {
@@ -2055,8 +2137,11 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "lesser_rum_cask":         { plausibility: 2, allure: 1, note: "The rum! Every sailor knows where it's kept." } },
     "Captain's Cabin":     { "lesser_chest":            { plausibility: 1, allure: 1, note: "The captain's own sea chest — surely there's something in it." },
                              "standard_writing_desk":   { plausibility: 1, note: "The captain keeps the log at this desk." },
-                             "minor_book":              { plausibility: 1, note: "Charts and logbooks fill the cabin." } },
+                             "minor_book":              { plausibility: 1, note: "Charts and logbooks fill the cabin." },
+                             "minor_treasure_map":      { plausibility: 2, allure: 1, note: "A chart with an X on it, pinned over the captain's bunk. Of course they'd keep it close." },
+                             "lesser_ship_in_a_bottle": { plausibility: 1, allure: 1, note: "The captain's pride: this very ship, in a bottle, on the shelf." } },
     "Galley":              { "minor_teapot":            { plausibility: 1, note: "The cook always has a pot on." },
+                             "minor_bottle":            { plausibility: 1, note: "A bottle rolling about the galley floor." },
                              "minor_goblet":            { plausibility: 1, note: "Cups and goblets rattle in the galley." },
                              "lesser_barrel":           { plausibility: 1, note: "Water and salt-pork barrels." },
                              "lesser_rum_cask":         { plausibility: 1, note: "The cook's own ration of rum." } },
@@ -2064,7 +2149,8 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
                              "lesser_crate":            { plausibility: 1, note: "Cargo waiting to go below." },
                              "standard_wardrobe":       { plausibility: -2, note: "A wardrobe on the open deck?" } },
     "Bilge":               { "minor_pillow":            { plausibility: -2, note: "Nothing soft survives the bilge." },
-                             "minor_book":              { plausibility: -2, note: "Soaked through — no book would be left down here." } },
+                             "minor_book":              { plausibility: -2, note: "Soaked through — no book would be left down here." },
+                             "minor_treasure_map":      { plausibility: -2, note: "A dry map, down in the bilge? It would be pulp by now." } },
   },
   // ── Spell or Sweet Street · all mimics, All Hallows' Eve only · wearable forms: Minor–Apex ──
   spell_or_sweet_street: {

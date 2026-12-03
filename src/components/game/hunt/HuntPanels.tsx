@@ -15,8 +15,10 @@ export function FormSwitcher({ onChange }: { onChange: (formIndex: number) => vo
     <div className="bg-muted/20 border border-border rounded-lg p-3 space-y-2">
       <p className="text-[11px] text-muted-foreground font-cinzel uppercase tracking-widest">Select Active Form (costs 1 suspicion)</p>
       {character.forms.map((ref, i) => {
-        const form = ALL_FORMS.find(f => f.id === ref.formId);
-        if (!form) return null;
+        const found = ALL_FORMS.find(f => f.id === ref.formId);
+        if (!found) return null;
+        // Borrowed for the Author's Study: worn at the mimic's own tier
+        const form = ref.anySize ? { ...found, anySize: true } : found;
         const isActive = i === (character.activeFormIndex ?? 0);
         return (
           <button
