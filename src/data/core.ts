@@ -260,3 +260,51 @@ export function advanceRareLocation(
   const opened = candidates[Math.floor(random() * candidates.length)];
   return { state: { id: opened.id, huntsLeft: RARE_LOCATION_HUNTS }, opened };
 }
+
+// ============================================================
+// THE PLAGUE
+// Drawn at the same time as the rare location: from Standard tier, a PLAGUE_CHANCE that a plague
+// breaks out at PLAGUE_LOCATIONS of the mimic's ordinary hunting grounds (never a rare, seasonal
+// or branch one), for PLAGUE_HUNTS hunts. They're marked on the hunting-ground screen, so it's
+// the player's choice to go. What a plague does to a hunt: see Turn.plague.
+// ============================================================
+export const PLAGUE_CHANCE = 0.15;
+export const PLAGUE_MIN_TIER: Tier = "Standard";
+export const PLAGUE_LOCATIONS = 3;
+export const PLAGUE_HUNTS = 2;
+
+/** Where the plague is, and for how many more hunts. */
+export interface PlagueState {
+  locations: LocationId[];
+  huntsLeft: number;
+}
+
+/** Hunting grounds a plague can break out at: ordinary ones the mimic can go to (not rare, seasonal, branch or carried-off). */
+export function plagueCandidates(tier: Tier, mass: number, sizeTier: Tier = tier): HuntLocation[] {
+  return LOCATIONS.filter(l => !l.rare && !l.holiday && !l.branch && !l.carriedFrom && meetsLocationRequirements(l, tier, mass, sizeTier));
+}
+
+/**
+ * The plague after a hunt starts: one already going lasts PLAGUE_HUNTS hunts, wherever the mimic
+ * hunts (going there doesn't end it); with none going, from PLAGUE_MIN_TIER there's a
+ * PLAGUE_CHANCE that one breaks out at PLAGUE_LOCATIONS places for the next hunts.
+ */
+export function advancePlague(
+  current: PlagueState | null | undefined, tier: Tier, mass: number, random: () => number = Math.random, sizeTier: Tier = tier,
+): { state: PlagueState | null; broke: boolean } {
+  if (current) {
+    const huntsLeft = current.huntsLeft - 1;
+    return { state: huntsLeft > 0 ? { ...current, huntsLeft } : null, broke: false };
+  }
+  if (TIER_ORDER.indexOf(tier) < TIER_ORDER.indexOf(PLAGUE_MIN_TIER)) return { state: null, broke: false };
+  if (random() >= PLAGUE_CHANCE) return { state: null, broke: false };
+  const candidates = plagueCandidates(tier, mass, sizeTier);
+  if (candidates.length === 0) return { state: null, broke: false };
+  const locations = shuffle(candidates, random).slice(0, PLAGUE_LOCATIONS).map(l => l.id);
+  return { state: { locations, huntsLeft: PLAGUE_HUNTS }, broke: true };
+}
+
+/** Whether the plague is at `locationId` for this mimic's next hunt. */
+export function isPlagued(plague: PlagueState | null | undefined, locationId: LocationId): boolean {
+  return !!plague?.locations.includes(locationId);
+}

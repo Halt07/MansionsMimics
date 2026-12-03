@@ -318,6 +318,8 @@ export const CULT_CONVERSIONS = 3;
 export const CANNIBAL_MIMICS = 10;
 /** Playing with Fire: burned this many times in one hunt at the Burning Gull, and survived it. */
 export const PLAYING_WITH_FIRE_BURNS = 3;
+/** Ring Around the Rosy: this many people sick with the plague eaten, in all. */
+export const PLAGUE_VICTIMS = 15;
 /**
  * Under Lock and Key: the Prison of the Damned's prisoners (everyone there who never leaves a
  * cell). Only 3 or 4 of them are locked up there in any one hunt, so it takes several visits.
@@ -337,10 +339,10 @@ export const CURIOSITY_COMPANIONS: readonly string[] = ADVENTURER_TEMPLATES
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat" | "ringAroundTheRosy";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" | "plagueVictimsEaten" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -494,6 +496,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     description: `Eat at least one of every companion: all ${CURIOSITY_COMPANIONS.length} of the pets, familiars and attendants that adventurers bring along.`,
     flavor: (n) => `Every hound, imp and lady-in-waiting that came sniffing round ${n} learned too late: curiosity killed the cat. Little did they know Curiosity was a mimic.`,
     isEarned: (c) => CURIOSITY_COMPANIONS.every(name => c.adventurersEaten.includes(name)),
+  },
+  {
+    id: "ringAroundTheRosy", name: "Ring Around the Rosy", icon: "🌹",
+    description: `Eat ${PLAGUE_VICTIMS} people sick with the plague, over any number of hunts. The plague comes and goes, and you may catch it.`,
+    flavor: (n) => `A pocket full of posies, and ${n} full of everyone who carried them. Ashes, ashes: the doctors burned the rest.`,
+    isEarned: (c) => (c.plagueVictimsEaten ?? 0) >= PLAGUE_VICTIMS,
   },
   {
     id: "masterOfDisguise", name: "Master of Disguise", icon: "🎭",

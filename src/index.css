@@ -458,6 +458,96 @@
   .room-cell[data-fire="front"] { box-shadow: inset 0 0 14px hsl(30 100% 55% / 0.5); }
 }
 
+/* The plague on the map: a room with someone sick in it has a faint haze drifting through it, like
+   the plague cards' but quieter and slower (several rooms may have it at once), as a layer of its
+   own under the room's name and occupants. */
+.room-cell[data-plague] { border-color: hsl(90 55% 42% / 0.55); }
+.room-cell[data-plague] > :not(.room-plague) { position: relative; z-index: 1; }
+.room-plague {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(160deg, hsl(90 55% 35% / 0.14), hsl(85 55% 35% / 0.1));
+}
+.room-plague::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 200%;
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  background-image:
+    radial-gradient(ellipse 32% 40% at 25% 60%, hsl(85 70% 42% / 0.38), transparent 70%),
+    radial-gradient(ellipse 28% 34% at 70% 35%, hsl(95 55% 40% / 0.32), transparent 70%);
+  filter: blur(6px);
+  animation: plague-drift 34s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-plague::before { animation: none; }
+}
+
+/* The plague (see advancePlague): a hunting ground with the plague in it has a sickly green haze
+   drifting across its card, behind the text. Hovered, its border turns gold like any other card's. */
+.plague-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: hsl(90 60% 45% / 0.6);
+  box-shadow: 0 0 16px hsl(90 70% 45% / 0.3), inset 0 0 36px hsl(95 60% 40% / 0.28);
+  /* A faint green over the whole card, under the drifting clouds */
+  background-image: linear-gradient(160deg, hsl(90 55% 35% / 0.16), hsl(95 50% 30% / 0.08) 60%, hsl(85 55% 35% / 0.14));
+}
+.plague-card:hover { border-color: hsl(var(--primary) / 0.4); }
+/* Two layers of cloud rolling across the card, at different speeds, so it reads like gas
+   drifting past. Each layer is twice the card's width, tiled with one card's width of clouds, and
+   slides left by exactly one tile, so the loop has no seam. */
+.plague-card::before,
+.plague-card::after {
+  content: "";
+  position: absolute;
+  top: -15%;
+  bottom: -15%;
+  left: 0;
+  width: 200%;
+  z-index: -1;
+  pointer-events: none;
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  filter: blur(10px);
+}
+.plague-card::before {
+  background-image:
+    radial-gradient(ellipse 30% 38% at 18% 65%, hsl(85 70% 42% / 0.55), transparent 70%),
+    radial-gradient(ellipse 26% 32% at 50% 28%, hsl(100 55% 38% / 0.48), transparent 70%),
+    radial-gradient(ellipse 28% 34% at 80% 72%, hsl(75 65% 45% / 0.45), transparent 70%),
+    radial-gradient(ellipse 22% 26% at 62% 90%, hsl(90 60% 40% / 0.38), transparent 70%);
+  animation: plague-drift 26s linear infinite;
+}
+.plague-card::after {
+  background-image:
+    radial-gradient(ellipse 24% 30% at 32% 40%, hsl(90 60% 40% / 0.42), transparent 70%),
+    radial-gradient(ellipse 30% 26% at 70% 50%, hsl(80 65% 44% / 0.38), transparent 70%),
+    radial-gradient(ellipse 20% 24% at 12% 15%, hsl(95 55% 40% / 0.32), transparent 70%);
+  animation: plague-drift 17s linear infinite, plague-bob 6s ease-in-out infinite alternate;
+}
+.plague-badge { color: hsl(88 65% 58%); }
+@keyframes plague-drift {
+  from { translate: 0 0; }
+  to   { translate: -50% 0; }
+}
+@keyframes plague-bob {
+  from { transform: translateY(-4%) scaleY(0.95); }
+  to   { transform: translateY(4%) scaleY(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plague-card::before, .plague-card::after { animation: none; }
+}
+
 /* Doors: a short passage across the gap to the next room */
 .room-cell[data-door-right]::before,
 .room-cell[data-door-down]::after {
@@ -553,6 +643,8 @@
   border-color: hsl(48 90% 55% / 0.6);
   color: hsl(48 90% 60%);
 }
+/* Sick with the plague: a sickly green ring round the marker (its colour still says its type) */
+.occupant-adventurer[data-sick] { box-shadow: 0 0 0 2px hsl(88 70% 48% / 0.85), 0 0 6px hsl(88 70% 48% / 0.5); }
 .occupant-rival {
   border: 1px solid hsl(25 90% 55% / 0.6);
   background: hsl(25 90% 55% / 0.12);

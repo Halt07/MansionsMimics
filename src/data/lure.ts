@@ -273,6 +273,8 @@ export interface StealthContext {
   /** Effective Plausibility and Patience (see effectiveStats). */
   plausibility: number;
   patience: number;
+  /** Extra Discipline a plague doctor has in the check, against a mimic that's sick (see PLAGUE.doctorSniff). */
+  doctorSniff?: number;
 }
 
 /** Stealth checks for everyone who just came into the mimic's room (nothing happens if nobody did). */
@@ -284,7 +286,8 @@ export function resolveStealth(arrivals: readonly PartyMember[], ctx: StealthCon
   const checks = arrivals.map(member => ({
     member,
     quirk: quirkLine(member, ctx.form.name, random),
-    result: stealthCheck(ctx.plausibility, ctx.patience, effectiveFormTier(ctx.form, ownTier), ownTier, ctx.form, member, roomMod, ctx.mimic.currentAppearance, random),
+    result: stealthCheck(ctx.plausibility, ctx.patience, effectiveFormTier(ctx.form, ownTier), ownTier, ctx.form,
+      member.plagueDoctor && ctx.doctorSniff ? { ...member, discipline: member.discipline + ctx.doctorSniff } : member, roomMod, ctx.mimic.currentAppearance, random),
   }));
   let suspicion = checks.reduce((sum, c) => sum + (c.result.success ? 0 : c.result.suspicionChange), 0);
 

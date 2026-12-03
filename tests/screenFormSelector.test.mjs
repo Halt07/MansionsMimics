@@ -16,7 +16,7 @@ export default async function ({ gameData: m, load, storage, ok }) {
   const cardFor = (name) => screen.getAllByRole('button').find((b) => b.querySelector('.font-cinzel')?.textContent === name);
   const cardNames = () => screen.getAllByRole('button').map((b) => b.querySelector('.font-cinzel')?.textContent).filter(Boolean);
   const chosen = (name) => cardFor(name).textContent.includes('✓');
-  const greyed = (name) => cardFor(name).className.includes('cursor-not-allowed');
+  const grayed = (name) => cardFor(name).className.includes('cursor-not-allowed');
   const selected = () => document.body.textContent.match(/Selected: (\d) \/ 3/)?.[1];
   const nothing = { learnedMaterials: [], learnedTraits: [] };
 
@@ -52,17 +52,17 @@ export default async function ({ gameData: m, load, storage, ok }) {
     ok(selected() === '1' && !chosen(lesser[0].name), 'clicking it again puts it back');
 
     await user.click(cardFor(standard[0].name));
-    ok(chosen(standard[0].name) && greyed(standard[1].name), 'one form from the tier above: the others there are greyed out');
+    ok(chosen(standard[0].name) && grayed(standard[1].name), 'one form from the tier above: the others there are grayed out');
     ok(cardFor(standard[0].name).getAttribute('aria-pressed') === 'true' && cardFor(lesser[1].name).getAttribute('aria-pressed') === 'false'
       && cardFor(standard[1].name).getAttribute('aria-disabled') === 'true' && !cardFor(lesser[1].name).hasAttribute('aria-disabled'),
       '…and screen readers hear it too: chosen (pressed), not chosen, and unavailable');
     ok(cardFor(standard[1].name).textContent.includes('You already have a form from the tier above.'), '…saying why');
     await user.click(cardFor(standard[1].name));
     ok(!chosen(standard[1].name) && selected() === '2', '…and clicking one does nothing');
-    ok(!greyed(lesser[0].name), '…the rest of the tiers are still open');
+    ok(!grayed(lesser[0].name), '…the rest of the tiers are still open');
 
     await user.click(cardFor(lesser[0].name));
-    ok(selected() === '3' && greyed(lesser[1].name), 'three chosen: everything else is greyed out');
+    ok(selected() === '3' && grayed(lesser[1].name), 'three chosen: everything else is grayed out');
     ok(!cardFor(standard[1].name).textContent.includes('already have a form from the tier above'), "…and with all three chosen, it's the limit in the way, so the tier-above rule isn't blamed");
     await user.click(cardFor(lesser[1].name));
     ok(selected() === '3' && !chosen(lesser[1].name), '…a fourth click does nothing');

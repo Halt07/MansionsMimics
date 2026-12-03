@@ -102,7 +102,7 @@ Ideas for a location's twist (like the Lodge's cold or the Fair's fireworks), no
   - _The room itself:_ an object picks up the smell of where it sits after a few turns (Smoky by the hearth, Briny on the docks, Musty in the cellar), so standing still changes the disguise slowly.
   - Decided for all of these: the changes last only for the hunt (undone when it ends), and having a trait put on the mimic doesn't teach it (see DECISIONS.md).
 - **Wild magic surges.** Every few turns a random surge from a short table: two adventurers swap rooms, the mimic's material changes, likes and dislikes flip, everyone shrinks to Thimblewood size. Would suit a rare Wild Magic Rift.
-- **Plague doctors.** Their beaked masks are stuffed with herbs, so scent traits do nothing on them. And some adventurers are sick: eating one can pass their sickness to the mimic, using the existing sickness system.
+- **Plague doctors.** _Built_, as the plague event (see DECISIONS.md, "The plague"). Its end-of-hunt reports are built too. Still open: a special plague event at a rare or seasonal place.
 - **Stakeout (Patience).** A prize (a meal, a material, a way into a room) is only reachable after a number of turns standing perfectly still in one room. Any action resets the count; higher Patience shortens it.
 
 ## Beyond Apex: Eternal, Primordial or Sovereign

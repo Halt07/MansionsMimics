@@ -11,7 +11,7 @@ export default async function ({ gameData: m, ok }) {
   const { ACHIEVEMENTS, CULT_CONVERSIONS, CANNIBAL_MIMICS } = m;
   const fresh = { hatboxToLegendReached: false, apexPeakReached: false, titanicFeastReached: false, downWithTheShipReached: false, conversions: 0, mimicsConsumed: 0, adventurersEaten: [], learnedMaterials: [], learnedTraits: [], formsUsed: [] };
   const earned = (c) => ACHIEVEMENTS.filter((a) => a.isEarned(c)).map((a) => a.id);
-  ok(ACHIEVEMENTS.length === 26 && new Set(ACHIEVEMENTS.map((a) => a.id)).size === 26, 'twenty-six distinct achievements…');
+  ok(ACHIEVEMENTS.length === 27 && new Set(ACHIEVEMENTS.map((a) => a.id)).size === 27, 'twenty-seven distinct achievements…');
   const hidden = ACHIEVEMENTS.filter((a) => a.hidden).map((a) => a.id);
   ok(hidden.join() === 'eternal,closingTime,primordial,stitchInTime,rulerOfAllMimics,longLiveTheKing', '…six of them hidden: one for each branch tier past Apex, and one for each branch\'s rare visitor');
   ok(earned(fresh).length === 0, 'a new mimic has none');
@@ -27,8 +27,8 @@ export default async function ({ gameData: m, ok }) {
   ok(earned({ ...fresh, branchTier: 'Sovereign', sovereignReached: true }).join() === 'rulerOfAllMimics', 'Ruler of All Mimics: earned by becoming Sovereign…');
   ok(earned({ ...fresh, branchTier: 'Eternal', sovereignReached: true }).join() === 'eternal,rulerOfAllMimics', '…and kept after losing it (here, a fallen Sovereign gone Eternal)');
   const shownIds = (...cs) => m.achievementsShown(cs).map((a) => a.id);
-  ok(shownIds(fresh).length === 20 && !shownIds(fresh).some((id) => hidden.includes(id)), 'a mimic with no branch: only the twenty ordinary ones are listed');
-  ok(shownIds({ ...fresh, branchTier: 'Primordial' }).length === 21 && shownIds({ ...fresh, branchTier: 'Primordial' }).includes('primordial'), 'once one is earned, it is listed too, and only that one');
+  ok(shownIds(fresh).length === 21 && !shownIds(fresh).some((id) => hidden.includes(id)), 'a mimic with no branch: only the twenty-one ordinary ones are listed');
+  ok(shownIds({ ...fresh, branchTier: 'Primordial' }).length === 22 && shownIds({ ...fresh, branchTier: 'Primordial' }).includes('primordial'), 'once one is earned, it is listed too, and only that one');
   ok(shownIds(fresh, { ...fresh, sovereignReached: true }).includes('rulerOfAllMimics'), '…as it is for the Codex, if any of the mimics read for has earned it');
 
   // Connoisseur: one of every adventurer

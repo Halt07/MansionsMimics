@@ -27,6 +27,8 @@ export interface ReportPartyMember {
   readonly isBurned?: boolean;
   /** Sank into the tar (the Tear in Time). */
   readonly isSunk?: boolean;
+  /** Died of the plague (nothing anyone would eat). */
+  readonly diedOfPlague?: boolean;
   /** AP bitten off them: if they were eaten, it was a bite at a time, not swallowed whole. */
   readonly biteAp?: number;
   /** In costume, `name` is the costume (all anyone knew them by); the same as trueName for a real monster. */
@@ -73,6 +75,8 @@ export interface HuntReportInput {
   readonly erupted?: boolean;
   /** The Burning Gull: how it ended (see Hunt.fireEnd): carried out of the fire, or the roof came down. */
   readonly fire?: "carriedOut" | "burnedDown";
+  /** The plague was here this hunt: the plague's own reports tell it (PLAGUE_REPORTS), not the Guild's. */
+  readonly plague?: boolean;
 }
 
 export type HuntReportKind = "incident" | "missing" | "verse" | "gossip";
@@ -180,9 +184,11 @@ export function buildHuntReport(input: HuntReportInput): HuntReport {
   // Lost to an eruption: burned up, or roasted and left uneaten
   // ...or sunk in the tar
   const erupted = people.filter(a => a.isBurned || a.isSunk || (a.isRoasted && !a.isConsumed));
-  const lost = devoured.length + vanished.length + frozen.length + erupted.length;
+  // Taken by the plague (see Turn.plague)
+  const plagueDead = people.filter(a => a.diedOfPlague && !a.isConsumed);
+  const lost = devoured.length + vanished.length + frozen.length + erupted.length + plagueDead.length;
   // Anyone not eaten, vanished, frozen, roasted, burned or converted walked (or ran) out
-  const survivors = people.filter(a => !a.isConsumed && !a.isDisappeared && !a.isConverted && !a.isFrozen && !a.isRoasted && !a.isBurned && !a.isSunk);
+  const survivors = people.filter(a => !a.isConsumed && !a.isDisappeared && !a.isConverted && !a.isFrozen && !a.isRoasted && !a.isBurned && !a.isSunk && !a.diedOfPlague);
   const witness = survivors.length ? pick(survivors).name : null;
 
   const form = input.formName ? input.formName.toLowerCase() : "furniture";
@@ -198,9 +204,9 @@ export function buildHuntReport(input: HuntReportInput): HuntReport {
   // Costumes that weren't (Spell or Sweet Street): a real werewolf among the party
   const realMonsters = people.filter(a => !!a.costume && a.costume === a.trueName);
 
-  const ctx = { input, rand, pick, people, devoured, vanished, frozen, converted, burned: erupted, lost, survivors, witness, form, place, tavern, room, meal, mealWasPerson, mealBitten, realMonsters };
+  const ctx = { input, rand, pick, people, devoured, vanished, frozen, converted, burned: erupted, plagueDead, lost, survivors, witness, form, place, tavern, room, meal, mealWasPerson, mealBitten, realMonsters };
 
-  const tell = (input.locationId && LOCATION_REPORTS[input.locationId]) || GUILD_REPORTS;
+  const tell = (input.locationId && LOCATION_REPORTS[input.locationId]) || (input.plague ? PLAGUE_REPORTS : GUILD_REPORTS);
   if (input.ending === "burnedUp" && tell.burnedUp) return tell.burnedUp(ctx);
   if (input.ending === "discovered") return tell.incident(ctx);
   if (input.ending === "abandoned") return tell.gossip(ctx);
@@ -229,7 +235,9 @@ type Ctx = {
   converted: readonly ReportPartyMember[];
   /** Lost to fire (an eruption, the Burning Gull) or the tar, and not eaten. */
   burned: readonly ReportPartyMember[];
-  /** Everyone who didn't come back: devoured, vanished or frozen. */
+  /** Died of the plague. */
+  plagueDead: readonly ReportPartyMember[];
+  /** Everyone who didn't come back: devoured, vanished, frozen, burned, sunk or dead of the plague. */
   lost: number;
   survivors: readonly ReportPartyMember[];
   witness: string | null;
@@ -245,11 +253,12 @@ type Ctx = {
   realMonsters: readonly ReportPartyMember[];
 };
 
-function casualtyLine({ devoured, vanished, frozen, converted }: Ctx): string {
+function casualtyLine({ devoured, vanished, frozen, converted, plagueDead }: Ctx): string {
   const parts: string[] = [];
   if (devoured.length) parts.push(`${numberWord(devoured.length)} devoured`);
   if (vanished.length) parts.push(`${numberWord(vanished.length)} missing`);
   if (frozen.length) parts.push(`${numberWord(frozen.length)} frozen solid`);
+  if (plagueDead.length) parts.push(`${numberWord(plagueDead.length)} taken by the plague`);
   if (converted.length) parts.push(`${numberWord(converted.length)} gone strange, praying to the furniture`);
   return parts.length ? listOf(parts.map((p, i) => (i ? lower(p) : p))) : "None, by the grace of the gods";
 }
@@ -436,6 +445,140 @@ function tavernGossip(c: Ctx): HuntReport {
 }
 
 const GUILD_REPORTS: ReportTeller = { incident: incidentNotice, missing: missingNotice, verse: bardsVerse, gossip: tavernGossip };
+
+// ---------- the plague: wherever it is, the plague tells the hunt, not the Guild ----------
+// The Board of Health's quarantine notice when the mimic is found out, the Bill of Mortality (the
+// week's dead; "Lord have mercy" was what they wrote on a plague house's door) when nobody's left, the children's rhyme when someone got
+// away, and talk at the town well when the party gave up. See Turn.plague.
+
+/** The plague doctors in the party (they never catch it). */
+const doctorsOf = (people: readonly ReportPartyMember[]) => people.filter(p => p.name === "Plague Doctor");
+
+/** Found out: the Board of Health has the place shut up, with something inside that isn't sick. */
+function plagueQuarantine(c: Ctx): HuntReport {
+  const { input, pick, form, place, room, witness, plagueDead, devoured, survivors, meal, mealWasPerson } = c;
+  const quotes = witness === "Plague Doctor" ? [
+    `I have seen every sign of the plague there is. A ${form} with a fever is not one of them.`,
+    `It sweated. Furniture does not sweat.`,
+    `I burned the dead, and it watched me do it.`,
+  ] : [
+    `Everyone in there was coughing. Except the ${form}. The ${form} was breathing.`,
+    `We thought it was the fever talking. Then the ${form} moved.`,
+    `The doctor said not to touch anything. I'm glad I listened.`,
+    ...(meal && mealWasPerson ? [`${the(meal, true)} was sick, aye. But the plague doesn't leave nothing behind.`] : []),
+  ];
+  return {
+    kind: "incident",
+    postedAt: `Nailed to the door of ${place}, under a red cross`,
+    heading: "By Order of the Board of Health",
+    title: pick(["Shut Up for the Plague", "Quarantine", "Something in the Plague House"]),
+    subtitle: "Shut up for the sickness, and for whatever is in there with it",
+    fields: [
+      { label: "Where", value: room ? `${place}, the ${room}` : place },
+      { label: "Seen as", value: input.formName ? `A ${form}. Not sick. Not a ${form} either` : "Unknown. It changed" },
+      { label: "Size", value: SIZE_BY_TIER[input.tier] },
+      { label: "Taken by the plague", value: plagueDead.length ? numberWord(plagueDead.length) : "None, this time" },
+      { label: "Taken by something else", value: devoured.length ? numberWord(devoured.length) : "None" },
+      { label: "Got out", value: survivors.length ? namesTogether(survivors) : "Nobody" },
+      { label: "Reward", value: `${REWARD_BY_TIER[input.tier].toLocaleString("en-US")} crowns, to whoever will go in` },
+    ],
+    body: [
+      `Nobody is to go in or come out until the Board says so. Anything carried out of ${place} is to be burned, furniture first.`,
+      pick([
+        `The plague doctors ask that anything which seems to be watching them be reported, and not approached.`,
+        `The Board reminds the town that the plague takes people. It does not take them whole.`,
+      ]),
+    ],
+    quote: witness ? { text: pick(quotes), by: the(witness) } : undefined,
+    signoff: "By order of the Board of Health",
+    stamp: "Quarantine",
+    seal: "✚",
+  };
+}
+
+/** Cleared, nobody left: the week's Bill of Mortality. Some of the dead were the plague's; some weren't. */
+function plagueBill(c: Ctx): HuntReport {
+  const { pick, place, plagueDead, devoured, people, form } = c;
+  const doctors = doctorsOf(people);
+  return {
+    kind: "missing",
+    postedAt: "Posted at the church door with the week's Bill of Mortality",
+    heading: "A Bill of Mortality",
+    title: `The Dead at ${place}`,
+    subtitle: `${numberWord(people.length)} in the house. None left`,
+    fields: [
+      { label: "Of the plague", value: countAndNames(plagueDead) },
+      { label: "Of causes unknown", value: countAndNames(devoured.filter(d => !doctors.includes(d))) },
+      ...(doctors.length ? [{ label: "Of the doctors", value: "Missing. Only the mask was found, empty" }] : []),
+    ],
+    body: [
+      `The bearers came with the cart at nightfall. ${plagueDead.length ? `What the plague took, the doctors had already burned.` : `There was nobody for the plague to take.`}${devoured.length ? ` Of the rest, there was nothing to carry out.` : ""}`,
+      pick([
+        `The house is shut up and marked. Its furniture is to be burned, the ${form} with it, when someone can be found to do it.`,
+        `The Board notes that the plague does not usually leave the beds empty and the doors bolted from inside.`,
+        `“Bring out your dead,” called the bearer. There were none left to bring.`,
+      ]),
+    ],
+    signoff: "Entered by the Parish Clerk",
+    stamp: "Lord have mercy",
+    seal: "✚",
+  };
+}
+
+/** Cleared, and someone got away: the children's rhyme about it (Ring Around the Rosy, near enough). */
+function plagueRhyme(c: Ctx): HuntReport {
+  const { pick, form, plagueDead, devoured, survivors } = c;
+  const stanzas = [
+    `Ring around the ${form},\na pocket full of posies;\na-tishoo! a-tishoo!\nwe all fall down.`,
+  ];
+  if (plagueDead.length) {
+    stanzas.push(`${numberWord(plagueDead.length)} fell down coughing\nand never got up again;\nthe doctor came with his torch at night\nand burned ${plural(plagueDead.length, "them", "them all")} to ash.`);
+  }
+  if (devoured.length) {
+    stanzas.push(`${numberWord(devoured.length)} fell down quiet,\nwithout a cough or sneeze;\nthe ${form} sat a little heavier\nand settled at its ease.`);
+  }
+  stanzas.push(pick([
+    `Ring around the ${form},\ndon't sit down and doze;\n${plural(survivors.length, "one of us", `${lower(numberWord(survivors.length))} of us`)} got away,\nand that's all anyone knows.`,
+    `Ring around the ${form},\nmind it when you pass;\nashes, ashes,\nwe all fall down.`,
+  ]));
+  return {
+    kind: "verse",
+    postedAt: "Sung by the children in the lane, holding hands in a ring",
+    heading: "A Children's Rhyme",
+    title: "Ring Around the Rosy",
+    fields: [],
+    body: stanzas,
+    signoff: "Their mothers would rather they sang something else.",
+  };
+}
+
+/** Abandoned: the party gave up and went home, plague and all. Talk at the town well. */
+function plagueGossip(c: Ctx): HuntReport {
+  const { input, pick, form, place, witness, plagueDead } = c;
+  const who = witness ? the(witness) : "one of them";
+  return {
+    kind: "gossip",
+    postedAt: "Overheard at the town well",
+    heading: "Talk at the Well",
+    title: "Back from the Plague House",
+    fields: [],
+    body: [
+      pick([
+        `“They came back from ${place} and nobody would stand near them. Can you blame us?”`,
+        `“Went in for treasure and came out coughing. Serves them right, my mother says.”`,
+      ]),
+      plagueDead.length
+        ? `“${numberWord(plagueDead.length)} didn't come back at all. The doctor burned them where they fell.”`
+        : `“All of them back, and only coughing. Lucky.”`,
+      input.peakSuspicion >= 6
+        ? `“${who.charAt(0).toUpperCase() + who.slice(1)} won't stop on about a ${form} that wasn't sick when everyone else was. Fever dreams, the doctor says.”`
+        : `“Burn the lot, I say. The house, the beds, that ${form}. Burn it all.”`,
+    ],
+    signoff: "Told at arm's length, with a cloth over the mouth",
+  };
+}
+
+const PLAGUE_REPORTS: ReportTeller = { incident: plagueQuarantine, missing: plagueBill, verse: plagueRhyme, gossip: plagueGossip };
 
 // ---------- Spell or Sweet Street ----------
 // The village tells this one, not the Guild: notices from the Mayor's door, a rhyme the children

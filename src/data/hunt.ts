@@ -15,12 +15,12 @@ import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
   RIVAL_STATS, chillParty, distractedRooms, fireworksDue, fireworksRummage, isNestCleared, sinkingWarning,
-  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, FIRE, FIREFIGHTING_TOOLS, fighterStep, flammableMaterials, guttedRooms, nearFire, nearestExit, nextRescuerTurn, nextSpreadTurn, rescuerArrives, spreadTarget, prisonCells, pickTransfer, prisonView, transferDue, unlockedCells, walkRounds, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
+  ERUPTION_PROOF_FORM, RIVAL_DISGUISES, breachedView, caravanLocals, caravanTimetable, caravanView, isCaravanMember, libraryView, marketVisitor, nearestWagon, nextLibraryShift, pickSideRooms, digDue, siegeWave, wallsToBreach, waveDue, eruptionToll, eruptionZone, nextOpened, FIRE, FIREFIGHTING_TOOLS, PLAGUE, canCatchPlague, fallSick, unburnedPlagueDead, fighterStep, flammableMaterials, guttedRooms, nearFire, nearestExit, nextRescuerTurn, nextSpreadTurn, rescuerArrives, spreadTarget, prisonCells, pickTransfer, prisonView, transferDue, unlockedCells, walkRounds, sealedView, starfallDue, tossRoom, uneatenRemains, type RivalMimic,
 } from "./events";
 import { DUPLICATE_ROOM_SUSPICION, resolveStealth } from "./lure";
 import { notices } from "./movement";
 import type { SmallCreature } from "./mealPrep";
-import { TIER_CONFIG, type Sickness } from "./mimicData";
+import { PLAGUE_SICKNESSES, TIER_CONFIG, type Sickness } from "./mimicData";
 import { PLAYING_WITH_FIRE_BURNS, effectiveStats, getActiveForm, withBiggestMeal } from "./stats";
 import { effectiveTier } from "./forms";
 import { stepToward } from "./movement";
@@ -98,6 +98,8 @@ export interface Hunt {
   burns?: number;
   /** The Burning Gull: how it ended, once it has: carried out by a rescuer (and eaten), or the place burned down. */
   fireEnd?: "carriedOut" | "burnedDown";
+  /** The plague is here this hunt (see advancePlague and Turn.plague). */
+  plague?: boolean;
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -402,7 +404,9 @@ export class Turn {
     if (!form || arrivals.length === 0 || this.over) return new Set();
     const { plausibility, patience } = this.stats;
     const { location, mimicRoom } = this.hunt;
-    const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience }, this.random);
+    // A plague doctor knows the signs: a sick mimic is easier for them to see through
+    const doctorSniff = this.hunt.sickness ? PLAGUE.doctorSniff : 0;
+    const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience, doctorSniff }, this.random);
     const { roomMod } = stealth;
     if (roomMod.plausibility !== 0) {
       this.say(roomMod.plausibility > 0 ? "stealth" : "alert",
@@ -465,6 +469,8 @@ export class Turn {
     if (location.library && !this.over) this.libraryShifts();
     if (location.prison && !this.over) this.prisonRounds();
     if (location.fire && !this.over) this.blaze();
+    // The plague isn't the place's own: it's come to it (see advancePlague)
+    if (this.hunt.plague && !this.over) this.plague();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -1055,6 +1061,79 @@ export class Turn {
     this.stealth(this.hunt.party.filter(a => arrived.includes(a.id) && notices(a) && a.location === mimicRoom));
     if (this.over) return;
     if (burning.length >= whole.rooms.length) this.burnedDown();
+  }
+
+  /**
+   * The plague, each turn (once everyone has moved): the sick get closer to dying of it, and the
+   * dead are nothing anyone would eat; it spreads to whoever shares a room with someone sick; and
+   * the plague doctors walk to the bodies, a room a turn, and burn them. A doctor walking into the
+   * mimic's room gets a stealth check.
+   */
+  private plague() {
+    const { mimicRoom, location } = this.hunt;
+    const sickRooms = new Set(this.hunt.party.filter(a => stillInHunt(a) && a.sick !== undefined).map(a => a.location));
+    const lines: string[] = [];
+    const party = this.hunt.party.map(a => {
+      if (!stillInHunt(a)) return a;
+      if (a.sick !== undefined) {
+        const sick = a.sick - 1;
+        if (sick <= 0) {
+          lines.push(a.location === mimicRoom
+            ? `☠️ ${a.name} sinks to the floor beside you, burning with fever, and doesn't get up.`
+            : `☠️ The coughing in the ${a.location} stops. The plague has taken ${a.name}.`);
+          return { ...a, sick: 0, isAlive: false, isAttracted: false, diedOfPlague: true };
+        }
+        if (sick === 2) lines.push(`${a.name} is gray and shaking. The plague will have them soon.`);
+        return { ...a, sick };
+      }
+      // Caught from someone sick in the same room (as things stood before anyone died this turn)
+      if (canCatchPlague(a) && sickRooms.has(a.location) && this.random() < PLAGUE.spread) {
+        lines.push(`${a.name} has started to cough. They've caught it.`);
+        return fallSick(a, this.random);
+      }
+      return a;
+    });
+    this.set({ party });
+    lines.forEach(l => this.info(l));
+
+    // The doctors see to the dead: each goes to the nearest body nobody's burning, and burns it
+    const arrived: string[] = [];
+    for (const doctor of this.hunt.party.filter(a => a.plagueDoctor && stillInHunt(a))) {
+      const bodies = unburnedPlagueDead(this.hunt.party);
+      const target = doctor.toPyre && bodies.some(b => b.location === doctor.toPyre) ? doctor.toPyre
+        : bodies.map(b => b.location).sort((x, y) => getRoomDistance(location, doctor.location, x) - getRoomDistance(location, doctor.location, y))[0];
+      if (!target) {
+        if (doctor.toPyre) this.patchMember(doctor.id, () => ({ toPyre: undefined }));
+        continue;
+      }
+      const room = doctor.location === target ? target : stepToward(location, doctor.location, target);
+      if (room !== doctor.location) arrived.push(doctor.id);
+      if (room === target) {
+        const body = bodies.find(b => b.location === target)!;
+        this.patchMember(body.id, () => ({ cremated: true }));
+        this.patchMember(doctor.id, () => ({ location: room, toPyre: undefined }));
+        this.info(room === mimicRoom
+          ? `🔥 ${doctor.name} drags ${body.name}'s body into a heap and burns it, right beside you. The smoke smells of cloves.`
+          : `🔥 Smoke rises from the ${room}: ${doctor.name} is burning ${body.name}'s body.`);
+      } else {
+        this.patchMember(doctor.id, () => ({ location: room, toPyre: target }));
+      }
+    }
+    this.stealth(this.hunt.party.filter(a => arrived.includes(a.id) && notices(a) && a.location === mimicRoom));
+  }
+
+  /**
+   * Eating someone sick with the plague: it counts toward Ring Around the Rosy (the changes to
+   * save), and may give the mimic a plague sickness, unless it's sick already (one at a time).
+   */
+  catchPlague(member: Pick<PartyMember, "sick" | "name">): Partial<MimicCharacter> {
+    if (member.sick === undefined) return {};
+    if (!this.hunt.sickness && this.random() < PLAGUE.catchChance) {
+      const sickness = PLAGUE_SICKNESSES[Math.floor(this.random() * PLAGUE_SICKNESSES.length)];
+      this.set({ sickness });
+      this.alert(`🤢 ${member.name} was sick, and now so are you: ${sickness.name}. ${sickness.description} ${Object.entries(sickness.penalties).map(([k, v]) => `–${v} ${k}`).join(", ")} for the rest of the hunt. The plague doctors will see it on you.`);
+    }
+    return { plagueVictimsEaten: (this.character.plagueVictimsEaten ?? 0) + 1 };
   }
 
   /**

@@ -135,6 +135,11 @@ export interface AdventurerTemplate {
    * Could be used in future locations as well
    */
   readonly rescuer?: boolean;
+  /**
+   * A plague doctor: comes only with a plague (see PLAGUE), never in the ordinary draw, and never
+   * catches it. Better at spotting a mimic that has caught something (see resolveStealth).
+   */
+  readonly plagueDoctor?: boolean;
   /** More than one of them, where that isn't just the name plus "s" (two Night Watchmen), for the reports. */
   readonly pluralName?: string;
 }
@@ -895,7 +900,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     perceptionAffinity: { material: 1, structure: 0, weight: 0, text: 0, magical: 1, social: 0, spatial: 3, environmental: 1, acoustic: 3, presence: 2 },
     lootMaterials: ["Horn", "Silver"],
     lootTraits: ["Foul"],
-    partialLoot: ["a long grey feather", "a stolen button", "a talon clipping"],
+    partialLoot: ["a long gray feather", "a stolen button", "a talon clipping"],
   },
   {
     name: "Bound Sorcerer", type: "Wizard", discipline: 5, baseSuspicion: 4, constitution: 2, interactionStyle: "spell",
@@ -1027,7 +1032,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     perceptionAffinity: { material: 1, structure: 0, weight: 0, text: 1, magical: 3, social: 1, spatial: 0, environmental: 1, acoustic: 1, presence: 3 },
     lootMaterials: ["Smoked Glass", "Gravecloth"],
     lootTraits: ["Arcane Sigil"],
-    partialLoot: ["a tarot card with your face on it", "a knucklebone charm", "a lock of grey hair"],
+    partialLoot: ["a tarot card with your face on it", "a knucklebone charm", "a lock of gray hair"],
   },
   {
     name: "Fey Noble", type: "Nobility", discipline: 5, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
@@ -1633,7 +1638,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     perceptionAffinity: { material: 2, structure: 1, weight: 2, text: 0, magical: 0, social: 0, spatial: 2, environmental: 4, acoustic: 2, presence: 2 },
     lootMaterials: ["Direwolf Pelt", "Boarhide"],
     lootTraits: ["Bloodstained"],
-    partialLoot: ["a tuft of coarse grey fur", "a cracked claw", "strip of torn, half-shifted hide"],
+    partialLoot: ["a tuft of coarse gray fur", "a cracked claw", "strip of torn, half-shifted hide"],
   },
 
   // ── Giant-kin (Apex only, minMass gated) ──
@@ -1729,17 +1734,17 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     perceptionAffinity: { material: 2, structure: 2, weight: 2, text: 0, magical: 1, social: 0, spatial: 4, environmental: 3, acoustic: 2, presence: 2 },
     lootMaterials: ["Cloud Fleece", "Beanstalk Leather"],
     lootTraits: ["Soft"],
-    partialLoot: ["a strip of saddle leather", "a long grey flight feather", "a wind-burned riding glove"],
+    partialLoot: ["a strip of saddle leather", "a long gray flight feather", "a wind-burned riding glove"],
     companion: {
       chance: 0.60,
       options: [
         {
           nameSuffix: "'s Roc", type: "AnimalCompanion", ap: 6, discipline: 4, constitution: 5,
-          description: "A storm-grey roc broad enough to carry a giant, circling the outpost's high places.",
+          description: "A storm-gray roc broad enough to carry a giant, circling the outpost's high places.",
           group: "giantKin", wholeMealMass: 40,
           perceptionAffinity: { material: 1, structure: 1, weight: 1, text: 0, magical: 0, social: 0, spatial: 3, environmental: 2, acoustic: 2, presence: 1 },
           lootMaterials: ["Cloud Fleece"],
-          partialLoot: ["a flight feather longer than a spear", "a hooked talon", "a tuft of storm-grey down"],
+          partialLoot: ["a flight feather longer than a spear", "a hooked talon", "a tuft of storm-gray down"],
         },
       ],
     },
@@ -1765,7 +1770,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
           group: "giantKin", wholeMealMass: 32, behavior: "keenHearing",
           perceptionAffinity: { material: 0, structure: 0, weight: 1, text: 0, magical: 0, social: 0, spatial: 1, environmental: 1, acoustic: 2, presence: 1 },
           lootTraits: ["Soft"],
-          partialLoot: ["a grey feather the size of a sword", "a tuft of giant down", "a flake of orange beak"],
+          partialLoot: ["a gray feather the size of a sword", "a tuft of giant down", "a flake of orange beak"],
         },
         {
           nameSuffix: "'s Golden Goose", type: "AnimalCompanion", ap: 8, discipline: 2, constitution: 4, weight: 1,
@@ -2138,6 +2143,20 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     lootMaterials: ["Cowhide", "Burlap"],
     lootTraits: ["Briny"],
     partialLoot: ["a fire hook", "a scorched leather hood", "a coil of wet rope"],
+  },
+
+  // ── The plague: its doctors come wherever it is (see PLAGUE in ./events) ──
+  {
+    // Their beaked masks are stuffed with herbs: no scent reaches them, so none is listed here
+    name: "Plague Doctor", type: "Artificer", discipline: 5, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
+    group: "common", plagueDoctor: true,
+    quirks: ["Breathes through a beak stuffed with lavender and cloves", "Prods everything with a long cane before touching it", "Writes down every cough"],
+    appliedQuirk: "{name} prods the {form} with a long cane, and makes a note.",
+    alluringQualities: { materials: ["Clear Glass", "Smoked Glass", "Goatskin"], traits: ["Guild Mark", "Pristine"], tags: ["Knowledge", "Storage"] },
+    perceptionAffinity: { material: 2, structure: 1, weight: 1, text: 2, magical: 0, social: 1, spatial: 1, environmental: 2, acoustic: 1, presence: 3 },
+    lootMaterials: ["Goatskin", "Clear Glass"],
+    lootTraits: ["Fragrant"],
+    partialLoot: ["a beak stuffed with lavender", "a waxed glove", "a cane for prodding the sick"],
   },
 
   // ── The Old Academy (Greater+; everyone else there is a magic user) ──
@@ -2565,15 +2584,23 @@ export type PartyMember = Omit<AdventurerTemplate, "type" | "group"> & {
   fire?: "fighting" | "fleeing" | "fainted" | "rescuing";
   /** The Burning Gull: the fainted companion they're dragging toward the door (their id). */
   dragging?: string;
+  /** Sick with the plague: turns left before it kills them (see Turn.plague). Sick, they have 1 less Discipline. */
+  sick?: number;
+  /** Died of the plague: out of the hunt, and nothing anyone would eat. */
+  diedOfPlague?: boolean;
+  /** A plague victim's body, burned by a plague doctor. */
+  cremated?: boolean;
+  /** A plague doctor's errand: the room of a body it's on its way to burn (it doesn't wander meanwhile). */
+  toPyre?: RoomName;
 };
 
 /**
- * Still in the hunt: not eaten, fled, vanished, converted, frozen, roasted, burned or sunk. (Each of those also sets
+ * Still in the hunt: not eaten, fled, vanished, converted, frozen, roasted, burned, sunk or dead of the plague. (Each of those also sets
  * isAlive false; every one is checked here anyway, so nothing depends on that.) The one check
  * for this, used everywhere.
  */
 export const stillInHunt = (a: PartyMember): boolean =>
-  a.isAlive && !a.isConsumed && !a.fled && !a.isDisappeared && !a.isConverted && !a.isFrozen && !a.isRoasted && !a.isBurned && !a.isSunk;
+  a.isAlive && !a.isConsumed && !a.fled && !a.isDisappeared && !a.isConverted && !a.isFrozen && !a.isRoasted && !a.isBurned && !a.isSunk && !a.diedOfPlague;
 
 /** Discipline lost to a Primordial mimic: something in every adventurer remembers the first one. */
 export const PRIMORDIAL_FEAR = 1;

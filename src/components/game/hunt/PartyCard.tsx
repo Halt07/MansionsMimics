@@ -1,4 +1,4 @@
-import { FROST_WARNING, distractedRooms, getRoomDistance, isTheRealThing, stillInHunt, uneatenRemains, type HuntLocation, type RoomName } from "@/data/gameData";
+import { FROST_WARNING, distractedRooms, getRoomDistance, isTheRealThing, plural, stillInHunt, uneatenRemains, unburnedPlagueDead, type HuntLocation, type RoomName } from "@/data/gameData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import RoomMap from "../RoomMap";
@@ -60,6 +60,7 @@ function MapView({ location, mimicRoom, lureRange, activeAdventurers, creatures,
         ]}
         formName={activeForm?.name}
         burning={burning}
+        bodies={unburnedPlagueDead(party)}
       />
     </CardContent>
   );
@@ -78,16 +79,20 @@ function ListView({ location, mimicRoom, party, lureRange }: ViewProps) {
         const burned = adv.isBurned;
         const sunk = adv.isSunk;
         const stuck = adv.tarStuck !== undefined && stillInHunt(adv);
+        // The plague: sick (and how long they have left), or dead of it (and burned, once a doctor's seen to it)
+        const plagueDead = adv.diedOfPlague && !adv.isConsumed;
+        const sick = adv.sick !== undefined && stillInHunt(adv);
         const maxHits = adv.constitution || 3;
         return (
-          <div key={adv.id} className={`text-xs flex items-center justify-between ${adv.isConsumed || fled || disappeared || burned || sunk ? "opacity-40" : ""}`}>
+          <div key={adv.id} className={`text-xs flex items-center justify-between ${adv.isConsumed || fled || disappeared || burned || sunk || plagueDead ? "opacity-40" : ""}`}>
             <span className={
               adv.isConsumed ? "line-through text-muted-foreground" :
               fled ? "text-muted-foreground italic" :
               disappeared ? "text-purple-400/60 italic" :
               frozen ? "text-sky-300/80 italic" :
               roasted ? "text-orange-300/80 italic" :
-              burned || sunk ? "text-muted-foreground line-through" :
+              burned || sunk || plagueDead ? "text-muted-foreground line-through" :
+              sick ? "text-lime-400/90" :
               stuck ? "text-amber-700 dark:text-amber-500" :
               adv.isAttracted ? "text-yellow-400" : "text-foreground"
             }>
@@ -102,6 +107,12 @@ function ListView({ location, mimicRoom, party, lureRange }: ViewProps) {
               {adv.byMinion && <span className="text-[10px] text-violet-300/80">🫥 Eaten by your minion</span>}
               {burned && <span className="text-[10px] text-muted-foreground">🔥 Lost to the eruption</span>}
               {sunk && <span className="text-[10px] text-muted-foreground">🕳️ Sank in the tar</span>}
+              {plagueDead && <span className="text-[10px] text-muted-foreground">{adv.cremated ? "🔥 Burned by the doctors" : "☠️ Died of the plague"}</span>}
+              {sick && (
+                <span title={`Sick with the plague: ${adv.sick} ${plural(adv.sick ?? 0, "turn", "turns")} left (−1 Discipline)`} className="text-[10px] text-lime-400/90 whitespace-nowrap">
+                  🤢 {adv.sick}
+                </span>
+              )}
               {stuck && <span className="text-[10px] text-amber-500/90">🕳️ Stuck in the tar</span>}
               {adv.warmth !== undefined && stillInHunt(adv) && (
                 <span

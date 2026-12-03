@@ -1051,3 +1051,64 @@ export function rescuerArrives(exit: RoomName, index: number, random: () => numb
 export const FIREFIGHTING_TOOLS = [
   "wet blankets", "a soaked tablecloth", "buckets from the rain barrel", "sacks soaked in ale", "their coats", "a bucket of slops", "a mop and a lot of shouting",
 ] as const;
+
+// ============================================================
+// THE PLAGUE
+// At a plagued hunting ground (see advancePlague), PLAGUE.sickShare of the party is already sick
+// when the hunt begins, and a plague doctor has come. The sick have 1 less Discipline, and each
+// turn brings them closer to dying of it (nothing anyone would eat). It spreads to whoever shares
+// a room with someone sick. The doctors never catch it; they go and burn the bodies. Eating
+// someone sick may give the mimic a plague sickness of its own (see Turn.catchPlague), and a
+// doctor is better at spotting a mimic that's sick. See Turn.plague for each turn.
+// ============================================================
+export const PLAGUE = {
+  /** Of those who can catch it, this share is sick when the hunt begins (rounded up). */
+  sickShare: 0.4,
+  /** Turns the sick have left, at the start or on catching it (at random in this range). */
+  turnsToLive: [8, 14] as const,
+  /** Each turn, the chance someone well catches it from someone sick in the same room. */
+  spread: 0.1,
+  /** The chance that eating someone sick gives the mimic a plague sickness (if it isn't sick already). */
+  catchChance: 0.5,
+  /** Discipline the sick lose (never below 1). */
+  sickDiscipline: 1,
+  /** Extra dice a plague doctor gets in the stealth checks against a mimic that's sick. */
+  doctorSniff: 2,
+} as const;
+
+/** Whether someone can still catch the plague: anyone well and still in the hunt, except the doctors, the undead and constructs. */
+export function canCatchPlague(member: PartyMember): boolean {
+  return stillInHunt(member) && member.sick === undefined && !member.plagueDoctor && member.type !== "Undead" && member.type !== "Construct";
+}
+
+/** Someone falls sick: a few turns to live, and 1 less Discipline. */
+export function fallSick(member: PartyMember, random: () => number = Math.random): PartyMember {
+  const [min, max] = PLAGUE.turnsToLive;
+  return {
+    ...member,
+    sick: min + Math.floor(random() * (max - min + 1)),
+    discipline: Math.max(1, member.discipline - PLAGUE.sickDiscipline),
+  };
+}
+
+/** The plague when the hunt begins: PLAGUE.sickShare of those who can catch it already have it (rounded up). */
+export function infectParty(party: readonly PartyMember[], random: () => number = Math.random): PartyMember[] {
+  const can = party.filter(canCatchPlague);
+  const count = Math.ceil(can.length * PLAGUE.sickShare);
+  const sick = new Set(shuffle(can, random).slice(0, count).map(a => a.id));
+  return party.map(a => (sick.has(a.id) ? fallSick(a, random) : a));
+}
+
+/** A plague doctor, come to the plague: in a room away from the mimic's, if there is one. */
+export function plagueDoctorArrives(location: HuntLocation, mimicRoom: RoomName, random: () => number = Math.random): PartyMember | null {
+  const doctor = ADVENTURER_TEMPLATES.find(t => t.plagueDoctor);
+  if (!doctor) return null;
+  const rooms = location.rooms.filter(r => r !== mimicRoom);
+  const pool = rooms.length > 0 ? rooms : location.rooms;
+  return asMember(doctor, "plague_doctor", pool[Math.floor(random() * pool.length)]);
+}
+
+/** The bodies of the plague dead that nobody has burned yet. */
+export function unburnedPlagueDead(party: readonly PartyMember[]): PartyMember[] {
+  return party.filter(a => a.diedOfPlague && !a.cremated);
+}
