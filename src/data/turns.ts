@@ -55,6 +55,8 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
     location, mimicRoom: room, party: start.party, creatures: start.creatures, rivals: start.rivals,
     suspicion: start.suspicion, bounty: start.bounty, sickness: start.sickness,
     ...(start.plague ? { plague: true } : {}),
+    // Somewhere still burned, in a form still burned (Burn Out, Trial by Fire)
+    ...(start.burned.location && start.burned.form ? { returnToBurn: true } : {}),
     // The Author's Study: the forms borrowed for it (the character passed in is wearing them), how
     // much each fools the Author (by how rarely the mimic has hunted in it before now), and his entry
     ...(whole.study ? {

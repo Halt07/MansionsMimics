@@ -341,10 +341,10 @@ export const CURIOSITY_COMPANIONS: readonly string[] = ADVENTURER_TEMPLATES
 export type AchievementId =
   "hatboxToLegend" | "apexPeak" | "titanicFeast" | "downWithTheShip" | "cultOfPersonality" | "cannibal" |
   "connoisseur" | "masterOfDisguise" | "curiosityCabinet" | "festive" | "forAllSeasons" | "seasonedTraveler" |
-  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat" | "ringAroundTheRosy" | "hiddenDepths";
+  "eternal" | "primordial" | "rulerOfAllMimics" | "stitchInTime" | "closingTime" | "longLiveTheKing" | "alongForTheRide" | "caveatEmptor" | "hotGoods" | "forbiddenKnowledge" | "playingWithFire" | "burningAmbition" | "underLockAndKey" | "curiosityKilledTheCat" | "ringAroundTheRosy" | "hiddenDepths" | "burnOut" | "trialByFire";
 
 type AchievementProgress = Pick<MimicCharacter,
-  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" | "plagueVictimsEaten" | "unlockedForms" |
+  "hatboxToLegendReached" | "apexPeakReached" | "titanicFeastReached" | "downWithTheShipReached" | "caravanArrived" | "soldToMerchant" | "soldToHaggler" | "warlockEaten" | "playedWithFire" | "carriedFromFire" | "plagueVictimsEaten" | "unlockedForms" | "burnedOut" | "trialByFire" |
   "conversions" | "mimicsConsumed" | "adventurersEaten" | "learnedMaterials" | "learnedTraits" | "formsUsed" |
   "locationHuntCounts" | "branchTier" | "sovereignReached" | "timeCasterEaten" | "curatorEaten" | "championEaten">;
 
@@ -449,6 +449,18 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     flavor: (n) => `Every cell in the Prison of the Damned has held something the realm couldn't kill. ${n} has eaten them all.`,
     isEarned: (c) => PRISONERS.every(name => c.adventurersEaten.includes(name)),
     bannerLocation: "prison_of_the_damned",
+  },
+  {
+    id: "burnOut", name: "Burn Out", icon: "🫠",
+    description: "Hunt somewhere that's still burned, in a form that's still burned, and get found out again without changing out of it.",
+    flavor: (n) => `${n} went back to the scene of the crime, in a shape they were already watching for. Nobody there will ever trust it again.`,
+    isEarned: (c) => c.burnedOut,
+  },
+  {
+    id: "trialByFire", name: "Trial by Fire", icon: "🛡️",
+    description: "Hunt somewhere that's still burned, in a form that's still burned, and get away with it this time.",
+    flavor: (n) => `They were watching for that shape, in that place. ${n} walked right back in wearing it, and walked out again.`,
+    isEarned: (c) => c.trialByFire,
   },
   {
     id: "forbiddenKnowledge", name: "Forbidden Knowledge", icon: "📖",

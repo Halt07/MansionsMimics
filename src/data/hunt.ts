@@ -10,7 +10,7 @@ import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { getApReward, stillInHunt, type PartyMember } from "./adventurerData";
 import { LOCATIONS, type HuntLocation, type RoomName } from "./locationData";
 import { getBehaviorReactions, type BehaviorContext, type BehaviorTrigger } from "./behaviors";
-import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, getRoomDistance, hasMagic, meetsLocationRequirements } from "./core";
+import { BURN_HUNTS, RARE_LOCATION_HUNTS, burnAfterDiscovery, formBurn, getRoomDistance, hasMagic, meetsLocationRequirements } from "./core";
 import { withDiscovered } from "./codex";
 import { CAT_KNOWS_LINE, STILLNESS_LINE, STILLNESS_TURNS, isCat } from "./easterEggs";
 import {
@@ -103,6 +103,11 @@ export interface Hunt {
   fireEnd?: "carriedOut" | "burnedDown";
   /** The plague is here this hunt (see advancePlague and Turn.plague). */
   plague?: boolean;
+  /**
+   * The hunt began somewhere still burned, in a form still burned (see burnAfterDiscovery): found
+   * out again, still in a burned form, is Burn Out; getting away with it is Trial by Fire.
+   */
+  returnToBurn?: boolean;
   /**
    * The Author's Study: the forms borrowed for this hunt (worn at the mimic's own tier) and which
    * is worn. The mimic's own forms are untouched: the game plays the hunt with these in their
@@ -318,6 +323,11 @@ export class Turn {
     // The survivors spread word of this place and of the shape you wore (see burnAfterDiscovery)
     const { location } = this.hunt;
     const form = this.form;
+    // Back to a burned place in a burned shape, still in it, and burned again: Burn Out
+    if (this.hunt.returnToBurn && form && formBurn(this.character, form.id) > 0 && !this.character.burnedOut) {
+      this.update({ burnedOut: true });
+      this.evolve(`🫠 Burn Out! Back where they'd already found you out, in a shape they're already watching for, and found out again. They knew you the moment they saw you.`);
+    }
     this.update(burnAfterDiscovery(this.character, location.id, form?.id ?? null));
     this.alert(`${the(location.name, true)} is burned${form ? `, and the survivors will describe your ${form.name} shape to anyone who listens` : ""}. For the next ${BURN_HUNTS} hunts, returning here${form ? " or wearing that form" : ""} means starting under suspicion.`);
     this.set({ ending: "discovered" });
@@ -355,6 +365,11 @@ export class Turn {
     if (outcome === "survived" && this.hunt.location.fire && (this.hunt.burns ?? 0) >= PLAYING_WITH_FIRE_BURNS && !c.playedWithFire) {
       this.update({ playedWithFire: true });
       this.evolve(`🧯 Playing with Fire! Burned ${this.hunt.burns} times, and you walked out of the Gull anyway.`);
+    }
+    // Back to a burned place in a burned shape, and you got away with it: Trial by Fire
+    if (outcome === "survived" && this.hunt.returnToBurn && !c.trialByFire) {
+      this.update({ trialByFire: true });
+      this.evolve(`🛡️ Trial by Fire! Back where they'd already found you out, in a shape they're watching for, and you got away with it.`);
     }
     // The Sinking Ship, with the Bottle among the mimic's forms (worn or not, by the end): now it
     // can be a ship in a bottle (a hidden form)

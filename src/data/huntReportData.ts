@@ -77,6 +77,8 @@ export interface HuntReportInput {
   readonly fire?: "carriedOut" | "burnedDown";
   /** The plague was here this hunt: the plague's own reports tell it (PLAGUE_REPORTS), not the Guild's. */
   readonly plague?: boolean;
+  /** The Author's Study: how many lines of his entry on the mimic the Author wrote (see Hunt.entry). */
+  readonly entry?: number;
 }
 
 export type HuntReportKind = "incident" | "missing" | "verse" | "gossip";
@@ -579,6 +581,130 @@ function plagueGossip(c: Ctx): HuntReport {
 }
 
 const PLAGUE_REPORTS: ReportTeller = { incident: plagueQuarantine, missing: plagueBill, verse: plagueRhyme, gossip: plagueGossip };
+
+// ---------- the Author's Study: the Author writes it up himself ----------
+// His finished Codex entry on the mimic when it's found out (finished from his notes by a copyist
+// if he was eaten), the unfinished entry when nobody's left, the story as Anansi tells it (every
+// story is his) when someone got away, and a note in the margin when they all gave up.
+
+/** What the Author has written about the mimic, a line at a time, in the order he writes them. */
+function entryLines(c: Ctx): string[] {
+  const { form, room, input } = c;
+  const Form = form.charAt(0).toUpperCase() + form.slice(1);
+  return [
+    `${Form}${room ? `, ${room}` : ""}. Was not here last week. I would remember.`,
+    `Sits very still. Too still: nothing that has never moved needs to try so hard.`,
+    `${SIZE_BY_TIER[input.tier]}. Fits in here all the same. Everything does, in here.`,
+    `The cat will not sit on it. The cat sits on everything.`,
+    `When I look away, it is somewhere slightly different. When I look back, it isn't.`,
+    `Copyists report pages going missing near it. Also a copyist.`,
+    `Wore some other shape once, I'm sure of it. I have seen this one before, in my dreams.`,
+    `Conclusion: a mimic. Do not sit on it. Do not turn your back on it. Do not`,
+  ];
+}
+
+/** Found out: the entry is written, and signed. */
+function studyEntry(c: Ctx): HuntReport {
+  const { pick, input, people, form } = c;
+  const authorEaten = people.some(p => p.name === "The Author" && p.isConsumed);
+  const lines = entryLines(c);
+  const Form = form.charAt(0).toUpperCase() + form.slice(1);
+  return {
+    kind: "incident",
+    postedAt: "Bound into the next edition of the Codex of Forms",
+    heading: "The Codex of Forms · A New Entry",
+    title: `The Mimic Seen as a ${Form}`,
+    subtitle: authorEaten ? "Completed from the Author's notes, by his copyist" : "Observed in my own study, at my own desk, with my own eyes",
+    fields: [
+      { label: "Seen as", value: input.formName ? `A ${form}. It was not a ${form}` : "Something. It changed" },
+      { label: "Size", value: SIZE_BY_TIER[input.tier] },
+      { label: "Seen in", value: c.room ? `The Author's Study, the ${c.room}` : "The Author's Study" },
+      { label: "Danger", value: pick(["Considerable", "Extreme. Keep the cat away", "Do not sit on it"]) },
+      // Besides the Author, who's writing it
+      { label: "Also there", value: c.survivors.some(p => p.name !== "The Author") ? namesTogether(c.survivors.filter(p => p.name !== "The Author")) : "Nobody, by the end" },
+    ],
+    body: [
+      ...lines.slice(0, 4),
+      authorEaten
+        ? `Here the Author's notes stop. We have finished the entry from them as best we can, and we are keeping to the copying room.`
+        : `Entry complete. It knows I have written it. I can hear it thinking about the next edition.`,
+    ],
+    signoff: authorEaten ? "Finished by the copyist, with apologies" : "The Author",
+    stamp: "Recorded",
+    seal: "✒️",
+  };
+}
+
+/** Cleared, nobody left: the entry, never finished. */
+function studyUnfinished(c: Ctx): HuntReport {
+  const { input, people } = c;
+  const written = Math.max(1, Math.min(input.entry ?? 1, 8));
+  const lines = entryLines(c).slice(0, written);
+  return {
+    kind: "missing",
+    postedAt: "Found open on the Author's desk, the quill still wet",
+    heading: "The Codex of Forms · An Unfinished Entry",
+    title: "Entry, Unfinished",
+    subtitle: `${numberWord(people.length)} in the study. The ink's still wet, and nobody's here`,
+    fields: [
+      { label: "Lines written", value: `${numberWord(written)} of eight` },
+      { label: "Last seen", value: c.room ? `The ${c.room}` : "Somewhere in the study" },
+    ],
+    body: [
+      ...lines,
+      lines.length < 8 ? `The rest of the page is blank.` : `The last line stops halfway.`,
+    ],
+    signoff: "Nobody signed it",
+    stamp: "Unfinished",
+    seal: "✒️",
+  };
+}
+
+/** Cleared, someone got away: the story, as Anansi tells it (he owns every story there is). */
+function studyAnansi(c: Ctx): HuntReport {
+  const { pick, form, devoured, survivors } = c;
+  const told = survivors.some(s => s.name === "Anansi");
+  return {
+    kind: "verse",
+    postedAt: told ? "Told by Anansi, to anyone who'll sit still for it" : "Told by Anansi, who wasn't there, which has never stopped him",
+    heading: "One of Anansi's Stories",
+    title: `How the ${form.charAt(0).toUpperCase() + form.slice(1)} Ate the Author's Study`,
+    fields: [],
+    body: [
+      `Once, when all the stories were already mine, a scholar thought he could write one of his own. He wrote about the things that pretend to be furniture, and he wrote it all down in a great book, and he was very proud.`,
+      `So one of them came to his study, dressed as a ${form}, to see what he had written about it. And it sat very still, and he wrote, and it sat, and he wrote.`,
+      devoured.length
+        ? `By the end, ${lower(numberWord(devoured.length))} of them had gone into the ${form}, and not one came out. The book was never finished. ${survivors.length === 1 ? "Only one" : `Only ${lower(numberWord(survivors.length))}`} got away to tell it.`
+        : `And in the end nobody went into the ${form} at all, and the book was never finished, and everyone went home wondering.`,
+      pick([
+        `And that is why you should never write down a story without asking whose it is. They are all mine. Even that one.`,
+        `And that is how it happened. And if it didn't happen that way, it is still how I tell it.`,
+      ]),
+    ],
+    signoff: told ? "Every word true, says Anansi. Most of them, anyway." : "Anansi wasn't there. He tells it anyway.",
+  };
+}
+
+/** Abandoned: the Author gave up for the night, and left a note in the margin. */
+function studyMargin(c: Ctx): HuntReport {
+  const { input, form, pick } = c;
+  return {
+    kind: "gossip",
+    postedAt: "Scribbled in the margin of the Codex",
+    heading: "A Note in the Margin",
+    title: "To Be Continued",
+    fields: [],
+    body: [
+      input.peakSuspicion >= 6
+        ? `“Something in the study keeps moving when I'm not looking. I think it's the ${form}. I will write it up tomorrow, when I'm braver.”`
+        : `“Quiet night. Copied four pages. Lost one. The ${form} in the corner seemed to be reading over my shoulder.”`,
+      pick([`“Remind me to ask the cat.”`, `“Must find out who keeps moving the furniture.”`, `“The book imp swears it wasn't him. For once, I believe it.”`]),
+    ],
+    signoff: "In the Author's hand, smaller and smaller toward the edge",
+  };
+}
+
+const STUDY_REPORTS: ReportTeller = { incident: studyEntry, missing: studyUnfinished, verse: studyAnansi, gossip: studyMargin };
 
 // ---------- Spell or Sweet Street ----------
 // The village tells this one, not the Guild: notices from the Mayor's door, a rhyme the children
@@ -1385,5 +1511,6 @@ const LOCATION_REPORTS: Partial<Record<string, ReportTeller>> = {
   the_long_after: { incident: placardFound, missing: placardJournal, verse: placardRemembered, gossip: placardUnremarkable },
   hollow_court: { incident: crusadeVictorious, missing: crusadeLost, verse: crusadeLament, gossip: crusadeWithdrawn },
   prison_of_the_damned: { incident: prisonLedger, missing: prisonBreak, verse: prisonPipes, gossip: prisonGossip },
+  authors_study: STUDY_REPORTS,
   burning_gull: { incident: gullFireReport, missing: gullLost, verse: gullSong, gossip: gullGossip, burnedUp: gullSalvage },
 };

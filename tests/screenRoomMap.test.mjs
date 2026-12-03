@@ -54,6 +54,13 @@ export default async function ({ gameData: m, load, ok }) {
   ok(m.ADVENTURER_TEMPLATES.find((t) => t.name === 'Anansi').marker === '🕷️', "Anansi's is a spider");
   const masked = within(at[far]).getByTitle('Someone dressed as a Werewolf');
   ok(masked && !masked.dataset.type, 'a costume hides who it is, even from the styling');
+  ok(masked.textContent === m.COSTUME_ICONS.Werewolf, "…and shows the costume's icon, not initials");
+  ok(m.COSTUMES.every((c) => m.costumeIcon(c)) && m.costumeIcon('Witch 2') === m.COSTUME_ICONS.Witch && new Set(Object.values(m.COSTUME_ICONS)).size === m.COSTUMES.length,
+    'every costume has an icon of its own (a second witch is still a witch)');
+  const unique = { 'Warlock of the Stacks': '📖', 'The Siege Champion': '⚔️', 'Time Caster': '🕰️', 'The Curator': '🏛️', "Ship's Captain": '⚓', 'The Author': '✒️' };
+  ok(Object.entries(unique).every(([n, icon]) => m.ADVENTURER_TEMPLATES.find((t) => t.name === n)?.marker === icon), 'the figures a hunt turns on have a marker of their own');
+  ok(Object.entries({ 'Warlock of the Stacks': 'forbiddenKnowledge', 'The Siege Champion': 'longLiveTheKing', 'Time Caster': 'stitchInTime', 'The Curator': 'closingTime', "Ship's Captain": 'downWithTheShip' })
+    .every(([n, id]) => m.ACHIEVEMENTS.find((a) => a.id === id).icon === unique[n]), "…each the icon of the achievement they're tied to");
   ok(within(at[here]).getByTitle('Estate Cat').textContent === m.creatureEmoji('Estate Cat'), 'small creatures show as their emoji');
   ok(within(at[far]).getByTitle('Frail Scholar, frozen solid').textContent === '🧊', 'a frozen adventurer is still on the map, as ice');
   ok(within(at[next]).getByTitle('Cave Painter, roasted in the eruption').textContent === '🍖', '…and a roasted one, as a roast');

@@ -753,7 +753,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── The Endless Library's own: the Warlock in his study (see Library), and two who live among the stacks ──
   {
     name: "Warlock of the Stacks", pluralName: "Warlocks of the Stacks", type: "Wizard", discipline: 5, baseSuspicion: 4, constitution: 4, interactionStyle: "spell",
-    group: "common",
+    group: "common", marker: "📖",
     locations: ["endless_library"],
     stationary: true,
     quirks: ["Never leaves his study", "Made a pact with the library itself, and it keeps him hidden", "Reads three books at once, one of them out loud"],
@@ -963,7 +963,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   //    a Book Imp; and now and then Anansi, come to see how the story ends ──
   {
     name: "The Author", type: "Wizard", discipline: 5, baseSuspicion: 3, constitution: 3, interactionStyle: "sight",
-    group: "common",
+    group: "common", marker: "✒️",
     locations: ["authors_study"],
     quirks: ["Has written about every kind of mimic there is but one: you", "Dips the quill twice, every time", "Talks to the furniture, just in case it answers"],
     appliedQuirk: "{name} looks the {form} up and down, and makes a note.",
@@ -1511,7 +1511,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   // ── The Sinking Ship (rare location) ──
   {
     name: "Ship's Captain", type: "Nobility", discipline: 4, baseSuspicion: 2, constitution: 4, interactionStyle: "touch",
-    group: "commoners",
+    group: "commoners", marker: "⚓",
     locations: ["sinking_ship"],
     behavior: "elusive",
     treasure: {
@@ -2334,7 +2334,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   {
     // Leads the siege's last wave. Seven dice, can't be lured, and rallies the crusade on a miss
     name: "The Siege Champion", type: "Paladin", discipline: 7, baseSuspicion: 4, constitution: 6, interactionStyle: "touch",
-    group: "beyondApex", locations: ["hollow_court"],
+    group: "beyondApex", marker: "⚔️", locations: ["hollow_court"],
     behavior: "unshakeable",
     repelledBy: { traits: ["Thieves' Mark", "Shadowed Presence"] },
     quirks: ["Will not be distracted", "Walks straight for the Throne Hall"],
@@ -2432,7 +2432,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
     // Rare: oversees the dig only now and then (the Long After's realMonsters), and leaves once the
     // last room is open. Eating them first is Closing Time. Absurdly lucky: see the "lucky" behavior
     name: "The Curator", type: "Nobility", discipline: 5, baseSuspicion: 2, constitution: 2, interactionStyle: "sight",
-    group: "beyondApex", locations: ["the_long_after"],
+    group: "beyondApex", marker: "🏛️", locations: ["the_long_after"],
     behavior: "lucky",
     repelledBy: { traits: ["Polished"] },
     quirks: ["Never looks where they're going", "Narrates the dig to nobody in particular"],
@@ -2527,7 +2527,7 @@ export const ADVENTURER_TEMPLATES: readonly AdventurerTemplate[] = [
   {
     // Rare: joins only now and then (the Tear in Time's realMonsters); eating it is A Stitch in Time
     name: "Time Caster", type: "Wizard", discipline: 6, baseSuspicion: 5, constitution: 3, interactionStyle: "spell",
-    group: "beyondApex", locations: ["tear_in_time"],
+    group: "beyondApex", marker: "🕰️", locations: ["tear_in_time"],
     quirks: ["Checks a pocket watch that runs backwards", "Keeps muttering about the way home"],
     appliedQuirk: "{name} frowns at the {form}: \"You weren't here yesterday. Or tomorrow.\"",
     alluringQualities: { materials: ["Brass", "Aether Crystal"], traits: ["Runescript", "Arcane Sigil", "Faint Glow"], tags: ["Knowledge"] },

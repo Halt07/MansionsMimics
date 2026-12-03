@@ -96,4 +96,20 @@ export default async function ({ gameData: m, ok }) {
     bounty: false, peakSuspicion: 10, biggestMeal: null, party: [{ name: 'The Author', isConsumed: true }, { name: 'Anansi', isConsumed: false }], mimicsDevoured: 0, sank: false });
   const said = JSON.stringify(report);
   ok(said.includes('Anansi') && !/the Anansi/i.test(said), `the report names her as Anansi, never "the Anansi"`);
+
+  // ---------- the Study tells its own end ----------
+  const tell = (ending, party, over = {}) => m.buildHuntReport({ ending, seed: 4, locationName: study.name, locationId: study.id, lastRoom: 'Writing Room', formName: 'Wardrobe', tier: 'Greater', mimicName: 'Testy',
+    bounty: false, peakSuspicion: 7, biggestMeal: null, party, mimicsDevoured: 0, sank: false, entry: 5, ...over });
+  const entry = tell('discovered', [{ name: 'The Author', isConsumed: false }, { name: 'Copyist', isConsumed: true }]);
+  ok(entry.heading === 'The Codex of Forms · A New Entry' && entry.title === 'The Mimic Seen as a Wardrobe' && entry.signoff === 'The Author' && entry.stamp === 'Recorded',
+    "found out: the Author's entry on you, written and signed");
+  ok(tell('discovered', [{ name: 'The Author', isConsumed: true }]).signoff.includes('copyist'), '…finished from his notes by a copyist, if he was eaten');
+  const unfinished = tell('cleared', [{ name: 'The Author', isConsumed: true }, { name: 'Copyist', isConsumed: true }]);
+  ok(unfinished.kind === 'missing' && unfinished.fields.find((f) => f.label === 'Lines written').value === 'Five of eight' && unfinished.body.length === 6,
+    'nobody left: the entry, as far as he got (five lines), and a blank page');
+  const story = tell('cleared', [{ name: 'The Author', isConsumed: true }, { name: 'Anansi', isConsumed: false, fled: true }]);
+  ok(story.kind === 'verse' && story.heading === "One of Anansi's Stories" && story.signoff.includes('says Anansi'), 'someone got away: the story, as Anansi tells it');
+  ok(tell('cleared', [{ name: 'The Author', isConsumed: true }, { name: 'Copyist', isConsumed: false, fled: true }]).signoff.includes("wasn't there"), "…even when he wasn't there");
+  ok(tell('abandoned', [{ name: 'The Author', isConsumed: false }]).heading === 'A Note in the Margin', 'given up: a note in the margin');
+  ok(['discovered', 'cleared', 'abandoned'].every((e) => !JSON.stringify(tell(e, [{ name: 'The Author', isConsumed: false }])).includes('undefined')), 'no gaps in any of them');
 }

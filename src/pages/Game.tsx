@@ -400,6 +400,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     erupted: !!hunt.erupted,
     fire: hunt.fireEnd,
     plague: !!hunt.plague,
+    entry: hunt.entry,
   }) : null;
 
   // Screen effects for the latest turn (the CSS lives under HUNT EFFECTS in index.css):
