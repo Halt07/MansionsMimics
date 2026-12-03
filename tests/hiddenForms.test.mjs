@@ -20,6 +20,19 @@ export default async function ({ gameData: m, ok }) {
   ok(m.unlockHiddenForm({ unlockedForms: [] }, 'minor_pillow') === null, 'only hidden forms can be found this way');
   ok(m.TREASURE_MAP_TAPS.count === 3 && m.TREASURE_MAP_TAPS.withinMs === 1000, 'three taps within a second');
 
+  // ---------- highlighted on the Codex's traits page ----------
+  const armor = m.ALL_FORMS.find((f) => f.id === 'standard_suit_of_armor');
+  const safe = m.ALL_FORMS.find((f) => f.id === 'greater_iron_safe');
+  ok(armor?.hidden && armor.tier === 'Standard' && armor.builtInTraits.includes('Cold to Touch'), 'the Suit of Armor: a hidden Standard form, Cold to Touch');
+  ok(safe?.hidden && safe.tier === 'Greater' && safe.builtInTraits.includes('Locked') && safe.utilityTags.includes('Valuable'), 'the Iron Safe: a hidden Greater form, Locked, for those who like valuables');
+  const builtIn = [...m.UNLEARNED_TRAITS.structural, ...m.UNLEARNED_TRAITS.aura];
+  ok(Object.entries(m.HIDDEN_FORM_TRAITS).every(([trait, id]) => builtIn.includes(trait) && m.ALL_FORMS.find((f) => f.id === id)?.builtInTraits.includes(trait)),
+    'each is found by highlighting a built-in trait (one no mimic can choose) that the form is built around');
+  ok(m.HIDDEN_FORMS.every((f) => m.HIDDEN_FORM_SECRETS[f.id]?.how && m.unlockHiddenForm({}, f.id)?.line === m.HIDDEN_FORM_SECRETS[f.id].line),
+    'every hidden form says how it is found, and has its own line when it is');
+  ok(m.getValidForms('Standard', 10, knows(['standard_suit_of_armor'])).some((f) => f.id === 'standard_suit_of_armor') && !m.getValidForms('Standard', 10, knows()).some((f) => f.hidden),
+    'found, the Suit of Armor is offered like any Standard form; not before');
+
   const depths = m.ACHIEVEMENTS.find((a) => a.id === 'hiddenDepths');
   ok(depths && !depths.hidden && depths.isEarned({ unlockedForms: [m.TREASURE_MAP] }) && !depths.isEarned({ unlockedForms: [] }) && !depths.isEarned({}),
     'Hidden Depths: earned by finding any hidden form');

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { db } from "@/api/db";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { displayTier } from "@/data/gameData";
+import { ACHIEVEMENTS, displayTier, unlockHiddenForm, type FormId } from "@/data/gameData";
 import { ChevronDown, Home } from "lucide-react";
 import OverviewSection from "@/components/game/codex/OverviewSection";
 import TiersSection from "@/components/game/codex/TiersSection";
@@ -46,6 +46,20 @@ export default function Codex() {
   const viewedMimic = characters.find(c => c.id === viewing) ?? null;
   // An unknown id (e.g. a deleted mimic) falls back to all mimics
   const reader: CodexReader = { viewedMimic, knowers: viewedMimic ? [viewedMimic] : characters };
+
+  // A secret on the traits page (see TraitsSection): the mimic picked here finds a hidden form.
+  // Saved at once; the first hidden form it finds earns Hidden Depths, said here too.
+  const findForm = useCallback((formId: FormId): string | null => {
+    if (!viewedMimic) return null;
+    const found = unlockHiddenForm(viewedMimic, formId);
+    if (!found) return null;
+    const depths = ACHIEVEMENTS.find(a => a.id === "hiddenDepths");
+    const newly = depths && !depths.isEarned(viewedMimic) && depths.isEarned({ ...viewedMimic, unlockedForms: found.unlockedForms });
+    setCharacters(prev => prev.map(c => (c.id === viewedMimic.id ? { ...c, unlockedForms: found.unlockedForms } : c)));
+    db.entities.MimicCharacter.update(viewedMimic.id, { unlockedForms: found.unlockedForms })
+      .catch(err => console.error("Failed to save the hidden form:", err));
+    return newly && depths ? `${found.line} ${depths.icon} ${depths.name}! ${depths.flavor(viewedMimic.name)}` : found.line;
+  }, [viewedMimic]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -98,7 +112,7 @@ export default function Codex() {
           {activeSection === "Tiers" && <TiersSection />}
           {activeSection === "Forms" && <FormsSection {...reader} />}
           {activeSection === "Materials" && <MaterialsSection />}
-          {activeSection === "Traits" && <TraitsSection />}
+          {activeSection === "Traits" && <TraitsSection viewedMimic={viewedMimic} onFindForm={findForm} />}
           {activeSection === "Adventurers" && <AdventurersSection {...reader} />}
           {activeSection === "Locations" && <LocationsSection {...reader} />}
           {activeSection === "Mechanics" && <MechanicsSection {...reader} />}

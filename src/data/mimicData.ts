@@ -389,6 +389,18 @@ const FORM_DATA = {
         { type: "weight", description: "Does not creak under significant seated weight" },
       ],
     },
+    {
+      // Hidden: found by highlighting "Cold to Touch" among the built-in traits in the Codex (see HIDDEN_FORM_SECRETS)
+      id: "standard_suit_of_armor", name: "Suit of Armor", tier: "Standard", baseMassRange: [9, 12], hidden: true,
+      builtInTraits: ["Cold to Touch", "Reinforced"],
+      baseAllureModifier: 1, plausibilityModifier: 1, utilityTags: ["Defensive", "Decor"],
+      materialSlots: 2, digestCapacityRequired: 4, description: "Every hall has one. Nobody ever checks who's inside.",
+      flawProfiles: [
+        { type: "presence", description: "The visor seems to follow you across the room" },
+        { type: "acoustic", description: "Something inside it breathes, very slowly" },
+        { type: "structure", description: "The joints are rusted shut, yet it's standing differently than this morning" },
+      ],
+    },
   ],
 
   Greater: [
@@ -468,6 +480,18 @@ const FORM_DATA = {
         { type: "acoustic", description: "The tick falls a fraction behind the swing of the pendulum" },
         { type: "presence", description: "It keeps perfect time, though no one has wound it in years" },
         { type: "structure", description: "The weights never descend" },
+      ],
+    },
+    {
+      // Hidden: found by highlighting "Locked" among the built-in traits in the Codex (see HIDDEN_FORM_SECRETS)
+      id: "greater_iron_safe", name: "Iron Safe", tier: "Greater", baseMassRange: [13, 16], hidden: true,
+      builtInTraits: ["Locked", "Heavy-Lidded", "Iron-Banded", "Cold to Touch"],
+      baseAllureModifier: 3, plausibilityModifier: 0, utilityTags: ["Valuable", "Storage"],
+      materialSlots: 2, digestCapacityRequired: 5, description: "Whatever's inside must be worth it. Everyone wants to know the combination.",
+      flawProfiles: [
+        { type: "acoustic", description: "The tumblers click when nobody is turning the dial" },
+        { type: "weight", description: "It's lighter than a safe that size has any right to be" },
+        { type: "structure", description: "There's no keyhole, no hinge pins, and no seam around the door" },
       ],
     },
   ],

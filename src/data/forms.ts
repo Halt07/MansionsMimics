@@ -115,6 +115,32 @@ export const HIDDEN_FORMS: readonly Form[] = TIER_ORDER.flatMap(t => MASTER_FORM
 
 /** The Treasure Map: tap at the room map three times, quickly, during a hunt. */
 export const TREASURE_MAP: FormId = "minor_treasure_map";
+
+/**
+ * How each hidden form is found, and what's said when it is. (The Codex's traits page says the
+ * traits every mimic starts with are "highlighted": highlighting a built-in trait there, which no
+ * mimic can choose, gives the mimic picked in the Codex a form built around it. See HIDDEN_FORM_TRAITS.)
+ */
+export const HIDDEN_FORM_SECRETS: Readonly<Partial<Record<FormId, { readonly how: string; readonly line: string }>>> = {
+  minor_treasure_map: {
+    how: "Tap the room map three times, quickly, during a hunt",
+    line: "🗺️ Something in the scribbles on the map catches your eye. You know a new shape: the Treasure Map! (Choose it next time you pick your forms.)",
+  },
+  standard_suit_of_armor: {
+    how: "Highlight 'Cold to Touch' on the Codex's traits page",
+    line: "🛡️ Cold to the touch, and empty inside. You know a new shape: the Suit of Armor! (Choose it next time you pick your forms.)",
+  },
+  greater_iron_safe: {
+    how: "Highlight 'Locked' on the Codex's traits page",
+    line: "🔐 Something clicks, deep inside, like a dial finding its number. You know a new shape: the Iron Safe! (Choose it next time you pick your forms.)",
+  },
+};
+
+/** Built-in traits that, highlighted on the Codex's traits page, give the mimic picked there a hidden form. */
+export const HIDDEN_FORM_TRAITS: Readonly<Partial<Record<Trait, FormId>>> = {
+  "Cold to Touch": "standard_suit_of_armor",
+  "Locked": "greater_iron_safe",
+};
 /** How many taps, and within how long, unlock the Treasure Map. */
 export const TREASURE_MAP_TAPS = { count: 3, withinMs: 1000 } as const;
 
@@ -135,7 +161,7 @@ export function unlockHiddenForm(
   if (!form || have.includes(formId)) return null;
   return {
     unlockedForms: [...have, formId],
-    line: `🗺️ Something in the scribbles on the map catches your eye. You know a new shape: the ${form.name}! (Choose it next time you pick your forms.)`,
+    line: HIDDEN_FORM_SECRETS[formId]?.line ?? `You know a new shape: the ${form.name}! (Choose it next time you pick your forms.)`,
   };
 }
 

@@ -101,6 +101,41 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
       await user.click(section('Apex'));
       await user.selectOptions(pill(), scout.id);
       ok(!screen.queryByRole('heading', { level: 3, name: 'Volcano' }) && !screen.queryByRole('heading', { level: 3, name: 'Colossus' }), '…not for a mimic on no branch');
+
+      // ---------- a secret: highlighting a built-in trait finds a hidden form ----------
+      const highlight = (text) => {
+        const range = document.createRange();
+        range.selectNodeContents(screen.getByText(text, { exact: true }));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+      };
+      const saved = async (who) => (await db.entities.MimicCharacter.get(who.id)).unlockedForms ?? [];
+      await user.selectOptions(pill(), 'all');
+      await user.click(section('Traits'));
+      highlight('Locked');
+      await new Promise((r) => setTimeout(r, 20));
+      ok(!screen.queryByRole('status') && (await saved(scout)).length === 0, 'reading for all mimics: highlighting a trait finds nothing (whose would it be?)');
+      await user.selectOptions(pill(), scout.id);
+      highlight('Smooth');
+      await new Promise((r) => setTimeout(r, 20));
+      ok(!screen.queryByRole('status'), 'highlighting a trait a mimic can learn: nothing');
+      highlight('Locked');
+      await waitFor(() => { if (!screen.queryByRole('status')) throw new Error('waiting'); });
+      ok(screen.getByRole('status').textContent.includes('Iron Safe') && screen.getByRole('status').textContent.includes('Hidden Depths'),
+        'highlighting Locked: the mimic picked finds the Iron Safe (and, its first hidden form, Hidden Depths)');
+      ok((await saved(scout)).join() === 'greater_iron_safe' && (await saved(glutton)).length === 0, '…saved on that mimic only');
+      highlight('Cold to Touch');
+      await waitFor(async () => { if ((await saved(scout)).length < 2) throw new Error('waiting'); });
+      ok((await saved(scout)).includes('standard_suit_of_armor') && screen.getByRole('status').textContent.includes('Suit of Armor') && !screen.getByRole('status').textContent.includes('Hidden Depths'),
+        'highlighting Cold to Touch: the Suit of Armor (Hidden Depths only the first time)');
+      window.getSelection().removeAllRanges();
+      await user.click(section('Forms'));
+      await user.click(section('Greater'));
+      ok(screen.getByRole('heading', { level: 3, name: 'Iron Safe' }) && reads('A hidden form: you found it'), 'the Codex now lists the Iron Safe, for that mimic');
+      await user.selectOptions(pill(), glutton.id);
+      ok(!screen.queryByRole('heading', { level: 3, name: 'Iron Safe' }), '…and not for one that hasn\'t found it');
     });
 
     // ---------- the season's forms ----------
