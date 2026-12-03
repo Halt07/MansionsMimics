@@ -47,7 +47,7 @@ export default async function ({ gameData: m, load, ok }) {
   open({ tier: 'Standard', mass: 12, learnedMaterials: ['Oak', 'Iron'] });
   ok(has('Secondary Material') && screen.getAllByRole('button', { name: 'Oak' }).length === 2, 'Standard: a secondary slot too, offering the same materials');
   await user.click(slot('Oak', 0));
-  ok(blocked(slot('Oak', 1)) && slot('Oak', 1).title === 'Already used in your other material slot.', 'a material in one slot is greyed out in the other, saying why');
+  ok(blocked(slot('Oak', 1)) && slot('Oak', 1).title === 'Already used in your other material slot.', 'a material in one slot is grayed out in the other, saying why');
   await user.click(slot('Oak', 1));
   ok(!on(slot('Oak', 1)), '…and clicking it there does nothing');
   await user.click(slot('Iron', 1));
@@ -59,7 +59,7 @@ export default async function ({ gameData: m, load, ok }) {
   ok(slot('Feywood').title === m.MAGIC_EFFECTS.Feywood, "a magic material's button says what it does");
   await user.click(slot('Feywood', 0));
   ok(has('1/1') && reads(`Feywood: ${m.MAGIC_EFFECTS.Feywood}`) && has('arcane residue'), 'wearing one: counted, its effect shown, and the residue warned of');
-  ok(blocked(slot('Shadowwood', 1)) && slot('Shadowwood', 1).title === 'You are unable to imitate any more magic materials at one time.', 'at the cap: another magic material is greyed out in the other slot');
+  ok(blocked(slot('Shadowwood', 1)) && slot('Shadowwood', 1).title === 'You are unable to imitate any more magic materials at one time.', 'at the cap: another magic material is grayed out in the other slot');
   ok(!blocked(slot('Shadowwood', 0)), '…but not in the same slot, where it would replace the first');
   await user.click(slot('Shadowwood', 0));
   ok(on(slot('Shadowwood', 0)) && !on(slot('Feywood', 0)) && has('1/1'), '…and picking it there swaps one magic material for the other');

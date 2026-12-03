@@ -82,7 +82,7 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
       await until(() => log().length > before, 'the wait');
       ok(log().slice(before).some((l) => l.includes('You wait')), "pressing W waits");
       await user.keyboard('r');
-      ok(action('Relocate').disabled && !has('Relocate — Choose Destination'), "with the party in the room, Relocate is greyed out, and R doesn't open it");
+      ok(action('Relocate').disabled && !has('Relocate — Choose Destination'), "with the party in the room, Relocate is grayed out, and R doesn't open it");
 
       // The character sheet, over the top: a modal dialog
       const sheetButton = screen.getByRole('button', { name: /Sheet/ });
@@ -146,14 +146,14 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
       ok(has('Relocate — Choose Destination'), 'alone in the Cemetery: the move panel opens');
       await user.click(action('Lure'));
       await until(() => !has('Relocate — Choose Destination'), 'the panel to close');
-      ok(action('Relocate').disabled, 'the party drawn into the room: Relocate greys out, and its open panel closes with it');
+      ok(action('Relocate').disabled, 'the party drawn into the room: Relocate grays out, and its open panel closes with it');
 
       await user.click(screen.getByRole('button', { name: /Change Form/ }));
       ok(has('Select Active Form'), 'Change Form opens its panel mid-hunt');
       for (let i = 0; i < 6 && !has('The hunt is over.'); i++) await user.click(action('Strike!'));
       await until(() => has('The hunt is over.'), 'the hunt to be won');
       ok(!has('Select Active Form'), 'once the hunt is won, the open form panel goes');
-      ok(screen.getByRole('button', { name: /Change Form/ }).disabled && screen.getByRole('button', { name: /Appearance/ }).disabled, '…and Change Form and Appearance are greyed out');
+      ok(screen.getByRole('button', { name: /Change Form/ }).disabled && screen.getByRole('button', { name: /Appearance/ }).disabled, '…and Change Form and Appearance are grayed out');
       ok(!action('Wait') && !action('Strike!') && !document.querySelector('kbd'), '…the hunt actions are gone, the report in their place');
       const won = await stored(mimic.id);
       const logged = log().length;

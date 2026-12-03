@@ -1479,3 +1479,38 @@ export const SICKNESSES: readonly Sickness[] = [
     penalties: { adhesion: 2, patience: 2 },
   },
 ];
+
+/**
+ * Caught from eating someone sick with the plague (see Turn.catchPlague): milder than the
+ * sicknesses above, usually a single point, now and then two. For the rest of the hunt only.
+ */
+export const PLAGUE_SICKNESSES: readonly Sickness[] = [
+  {
+    id: "sweating_sickness",
+    name: "Sweating Sickness",
+    description: "A clammy sheen beads up on your surface. Nothing made of anything sweats.",
+    flavorText: "You glisten. Furniture should not glisten.",
+    penalties: { plausibility: 1 },
+  },
+  {
+    id: "rat_fever",
+    name: "Rat Fever",
+    description: "A shivering weakness in your grip.",
+    flavorText: "Your hold trembles, just a little.",
+    penalties: { adhesion: 1 },
+  },
+  {
+    id: "the_itch",
+    name: "The Itch",
+    description: "Something crawls under your surface, and you can't help but twitch.",
+    flavorText: "Stay still. Stay still. Stay… no.",
+    penalties: { patience: 1 },
+  },
+  {
+    id: "black_blotch",
+    name: "Black Blotch",
+    description: "Dark blotches spread across your look, and a fever saps your grip.",
+    flavorText: "You look spoiled, and feel it.",
+    penalties: { plausibility: 1, adhesion: 1 },
+  },
+];

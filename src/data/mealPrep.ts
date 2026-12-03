@@ -9,10 +9,10 @@ import { SICKNESSES, type Form, type Sickness } from "./mimicData";
 import { ADVENTURER_TEMPLATES, type AdventurerGroupId, type AdventurerTemplate, type CompanionOption, type PartyMember } from "./adventurerData";
 import { type HuntLocation, type LocationCreature, type RoomName } from "./locationData";
 import {
-  BURN_SUSPICION, advanceRareLocation, formBurn, locationBurn, shuffle, tickBurns, type RareLocationState,
+  BURN_SUSPICION, advancePlague, advanceRareLocation, formBurn, isPlagued, locationBurn, shuffle, tickBurns, type PlagueState, type RareLocationState,
 } from "./core";
 import {
-  addLurkers, addRealMonster, addStray, caravanParty, dressParty, placeInLibrary, placeInPrison, reactToFire, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
+  addLurkers, addRealMonster, addStray, caravanParty, dressParty, infectParty, plagueDoctorArrives, placeInLibrary, placeInPrison, reactToFire, rollMarketVisitors, heldBack, rollEruption, placeProcession, placeRivals, rollNestKinds, withWarmth, type RivalMimic,
 } from "./events";
 import { STAT_CAP, getActiveForm, isMagicUser, withCount, withFormUsed } from "./stats";
 import { effectiveTier } from "./forms";
@@ -82,6 +82,8 @@ export function isTemplateEligible(
   if (template.locations && !template.locations.includes(location.id)) return false;
   // The Burning Gull's rescuers only come in from the street once it's burning (see Turn.blaze)
   if (template.rescuer) return false;
+  // Plague doctors only come with a plague (see startHunt)
+  if (template.plagueDoctor) return false;
   if (location.exclusiveRoster && !template.locations?.includes(location.id)) return false;
   // The Old Academy: magic users from anywhere (unless they belong somewhere else), and its own
   if (location.magicUsersOnly && !template.locations?.includes(location.id) && !isMagicUser(template)) return false;
@@ -272,6 +274,8 @@ export const MAX_START_SUSPICION = 9;
 export interface HuntStart {
   /** Hunters after the mimic itself, instead of an ordinary party. */
   bounty: boolean;
+  /** The plague is here this hunt (see advancePlague): some of the party are sick, and a plague doctor has come. */
+  plague: boolean;
   party: PartyMember[];
   rivals: RivalMimic[];
   creatures: SmallCreature[];
@@ -283,6 +287,8 @@ export interface HuntStart {
   burned: { location: boolean; form: boolean };
   /** A rare location that just came within reach (for the next hunts). */
   openedRare: HuntLocation | null;
+  /** A plague that has just broken out, for the next hunts: where. */
+  plagueBroke: PlagueState | null;
   /** An ordinary adventurer lost somewhere they don't belong (see addStray), if one came. */
   stray: PartyMember | null;
   /** The Tear in Time: the turn the volcano erupts this hunt, or null if it won't (see rollEruption). */
@@ -300,9 +306,12 @@ export function startHunt(
   // Rare and branch locations tell their own story: no bounty hunters or rival mimics there (at
   // the Tear in Time, there are no other mimics yet)
   const ownStory = !!location.rare || !!location.branch;
-  const bounty = !ownStory && shouldTriggerBountyHunt(character.mass, random);
+  // The plague is here (see advancePlague): never a bounty hunt, nor a lone rival
+  const plague = isPlagued(character.plague, location.id);
+  const bounty = !ownStory && !plague && shouldTriggerBountyHunt(character.mass, random);
   const rivalTier = TIER_ORDER.indexOf(character.tier) >= TIER_ORDER.indexOf(RIVAL_MIN_TIER);
-  const lone = !bounty && !ownStory && rivalTier && random() < RIVAL_CHANCE;
+  // No lone rival at a plague either: the plague is enough to contend with
+  const lone = !bounty && !ownStory && !plague && rivalTier && random() < RIVAL_CHANCE;
   // The Mimic Nest always holds its nest (Elder included); elsewhere maybe a lone rival
   const rivals = location.rivalNest
     ? placeRivals(location, room, rollNestKinds(location, random), random)
@@ -323,13 +332,17 @@ export function startHunt(
   // The Endless Library: the Warlock in his study, nobody else in it
   // The Prison of the Damned: each prisoner in a cell, each guard on its round
   // The Burning Gull: everyone fights the fire or runs for it
-  const party = location.library ? placeInLibrary(placed, location, random)
+  const arranged = location.library ? placeInLibrary(placed, location, random)
     : location.prison ? placeInPrison(placed, location, random)
     : location.fire ? reactToFire(placed, random) : placed;
+  // The plague: some already sick, and a plague doctor come to see to them
+  const doctor = plague ? plagueDoctorArrives(location, room, random) : null;
+  const party = plague ? infectParty([...arranged, ...(doctor ? [doctor] : [])], random) : arranged;
   const creatures = spawnSmallCreatures(location, random);
   const eruptionTurn = rollEruption(location, random);
   const marketVisitors = rollMarketVisitors(location, random);
-  const sickness = rollForSickness(character, random);
+  // At a plague, the only sickness to catch is the plague's (see Turn.catchPlague)
+  const sickness = plague ? null : rollForSickness(character, random);
 
   // Burned places and shapes (from being found out before) start the hunt under suspicion
   const startForm = getActiveForm(character);
@@ -341,13 +354,16 @@ export function startHunt(
   // and if none was open there's a chance one opens for the next hunts
   const rare: { state: RareLocationState | null; opened: HuntLocation | null } =
     advanceRareLocation(character.rareLocation, location.id, character.tier, character.mass, random, effectiveTier(character));
+  // The plague: one going counts down a hunt; with none, maybe one breaks out for the next hunts
+  const outbreak = advancePlague(character.plague, character.tier, character.mass, random, effectiveTier(character));
   const changes: Partial<MimicCharacter> = {
     rareLocation: rare.state,
+    plague: outbreak.state,
     ...tickBurns(character),                                           // burns count down a hunt
     adventurersMet: withDiscovered(character.adventurersMet, party),   // the Codex: everyone here is met
     formsUsed: withFormUsed(character.formsUsed, startForm?.id),
     formHuntCounts: withCount(character.formHuntCounts, startForm?.id),
     locationHuntCounts: withCount(character.locationHuntCounts, location.id),
   };
-  return { bounty, party, rivals, creatures, sickness, suspicion, startForm, burned, openedRare: rare.opened, stray, eruptionTurn, marketVisitors, changes };
+  return { bounty, plague, party, rivals, creatures, sickness, suspicion, startForm, burned, openedRare: rare.opened, plagueBroke: outbreak.broke ? outbreak.state : null, stray, eruptionTurn, marketVisitors, changes };
 }

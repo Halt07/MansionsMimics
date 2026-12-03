@@ -113,6 +113,13 @@ export const MimicCharacterFieldsSchema = z.strictObject({
     id: z.enum(LOCATIONS.map((l) => l.id) as [LocationId, ...LocationId[]]),
     huntsLeft: z.number().int().min(1),
   }).nullable().default(null),
+  /** Where the plague is for this mimic's next hunts (see advancePlague), or null. */
+  plague: z.strictObject({
+    locations: z.array(z.enum(LOCATIONS.map((l) => l.id) as [LocationId, ...LocationId[]])),
+    huntsLeft: z.number().int().min(1),
+  }).nullable().default(null),
+  /** How many people sick with the plague this mimic has eaten, in all (Ring Around the Rosy). */
+  plagueVictimsEaten: z.number().int().min(0).default(0),
   /** True once this mimic has eaten the Warlock of the Stacks in his study at the Endless Library (Forbidden Knowledge). */
   warlockEaten: z.boolean().default(false),
   /** True once this mimic has been bought at the Feywild Market by the Traveling Merchant, and carried off to his shop (Caveat Emptor). */

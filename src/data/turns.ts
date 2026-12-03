@@ -11,7 +11,7 @@ import { withDiscovered, withEaten } from "./codex";
 import { BURN_SUSPICION, getAdjacentRooms, getRoomDistance, hasMagic, maxTargetForChance, rollDice } from "./core";
 import { PORTER_SISTER, PORTER_TOKEN_LINE, RIVAL_SAME_SHAPE_CHANCE, RIVAL_SAME_SHAPE_LINE } from "./easterEggs";
 import {
-  FIRE, nextSpreadTurn, PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
+  FIRE, PLAGUE, nextSpreadTurn, PRANKS, RIVAL_STATS, STAR_FRAGMENT, disguiseOf, remainsMealAp, isTheRealThing, pickTreasurePrize, rivalInRoom,
   caravanView, initiallySealed, isBuyer, libraryView, nextLibraryShift, pickSideRooms, placeRivals, prisonView, sealedView, unmask, type RivalMimic,
 } from "./events";
 import { formsStillAllowed, effectiveTier } from "./forms";
@@ -54,6 +54,7 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   const hunt: Hunt = {
     location, mimicRoom: room, party: start.party, creatures: start.creatures, rivals: start.rivals,
     suspicion: start.suspicion, bounty: start.bounty, sickness: start.sickness,
+    ...(start.plague ? { plague: true } : {}),
     actionCount: 0, turn: 0, starFragment: null, fireworksRoom: null, eruptionTurn: start.eruptionTurn, ending: null,
     ...(sealedRooms.length ? { sealedRooms } : {}),
     ...(caravanRooms ? { caravanRooms } : {}),
@@ -90,6 +91,10 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   if (sickness) {
     t.alert(`⚠ You are afflicted with ${sickness.name}: ${sickness.description} ${Object.entries(sickness.penalties).map(([k, v]) => `–${v} ${k}`).join(", ")} this hunt.`);
   }
+  if (start.plague) {
+    const sick = party.filter(a => a.sick !== undefined).length;
+    t.alert(`☣️ The plague is here. ${sick} of them ${plural(sick, "is", "are")} already sick, coughing and slow (−${PLAGUE.sickDiscipline} Discipline), and it will kill them in the end: the dead are nothing you'd want to eat. It spreads to whoever shares a room with the sick. Eat someone sick, and you may catch it too. A plague doctor has come; while you're sick, they'll be quicker to see through your disguise.`);
+  }
   if (location.library) {
     t.alert(`📚 The library's rooms never stay put: every few turns, without warning, they turn and slide into new places. Somewhere in here is the Warlock's study. Watch the map.`);
   }
@@ -116,8 +121,13 @@ export function beginHunt(character: MimicCharacter, whole: HuntLocation, chosen
   t.info(`Small creatures scurry about: ${creatures.map(c => c.name).join(", ")}.`);
   party.forEach(a => t.info(a.costume
     ? `Someone dressed as a ${a.costume} is at the ${a.location}.`
-    : `${a.name} (${a.type}) — currently in the ${a.location}.`));
+    : `${a.name} (${a.type}) — currently in the ${a.location}.${a.sick !== undefined ? " Sick with the plague." : ""}`));
   if (start.stray) t.info(`The ${start.stray.name} looks badly lost. They must have stumbled through the Tear after you.`);
+  if (start.plagueBroke) {
+    const names = start.plagueBroke.locations.map(id => LOCATIONS.find(l => l.id === id)?.name ?? id);
+    const where = names.map(n => the(n));
+    t.system(`☣️ Word comes of a plague at ${where.length > 1 ? `${where.slice(0, -1).join(", ")} and ${where[where.length - 1]}` : where[0]}. It will be there for your next ${plural(start.plagueBroke.huntsLeft, "hunt")}.`);
+  }
   if (start.openedRare) {
     t.system(`✦ Whispers reach you of somewhere new: ${start.openedRare.name}. It won't stay within reach for long.`);
   }
@@ -498,7 +508,7 @@ function rally(t: Turn, champion: PartyMember) {
   }
   const ids = new Set(coming.map(a => a.id));
   t.set({ party: t.hunt.party.map(a => ids.has(a.id) ? { ...a, location: room, isAttracted: false } : a) });
-  t.alert(`📯 ${champion.name} sounds the rally! ${coming.map(a => a.name).join(", ")} ${coming.length === 1 ? "comes" : "come"} running into the ${room}.`);
+  t.alert(`📯 ${champion.name} sounds the rally! ${coming.map(a => a.name).join(", ")} ${plural(coming.length, "comes", "come")} running into the ${room}.`);
 }
 
 // Elusive adventurers never leave the hunting ground: when they get away they bolt to another
@@ -574,6 +584,7 @@ function strikeBite(t: Turn, target: PartyMember, form: Form, dice: number, seen
       partyMembersEaten: character.partyMembersEaten + 1,
       biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, meal),
       ...branchMealRecords(character, unmask(target)),
+      ...t.catchPlague(target),
     };
     t.patchMember(target.id, () => ({ isConsumed: true, isAlive: false }));
   } else {
@@ -688,6 +699,7 @@ function strikeSwallow(t: Turn, target: PartyMember, form: Form, dice: number, s
     partyMembersEaten: character.partyMembersEaten + 1,
     biggestMeal: withBiggestMeal(character.biggestMeal, unmask(target).name, total),
     ...branchMealRecords(character, unmask(target)),
+    ...t.catchPlague(target),
   });
 }
 

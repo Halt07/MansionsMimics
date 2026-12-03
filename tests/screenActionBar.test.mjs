@@ -37,7 +37,7 @@ export default async function ({ load, ok }) {
     const props = bar(actions.map((a) => a[3]).filter((c) => c !== can));
     await user.click(button(label));
     ok(button(label).disabled && props[on].calls.length === 0 && actions.filter((a) => a[3] !== can).every(([l]) => !button(l).disabled),
-      `${label} not allowed: only it is greyed out, and clicking it does nothing`);
+      `${label} not allowed: only it is grayed out, and clicking it does nothing`);
   }
   const none = bar([]);
   ok(actions.every(([label]) => button(label).disabled), 'mid-turn (nothing allowed): all four wait');

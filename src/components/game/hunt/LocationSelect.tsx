@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { EyeOff } from "lucide-react";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import {
-  HOLIDAYS, LOCATIONS, TIER_ORDER, branchLocationOpen, effectiveTier, getAdjacentRooms, getSeasonalForms, isLocationAvailable, locationBurn, openRooms, plural, seasonEnd, startView, today,
+  HOLIDAYS, LOCATIONS, TIER_ORDER, branchLocationOpen, effectiveTier, getAdjacentRooms, getSeasonalForms, isLocationAvailable, isPlagued, locationBurn, openRooms, plural, seasonEnd, startView, today,
   type BranchTier, type Holiday, type HuntLocation, type RoomName,
 } from "@/data/gameData";
 import { Card, CardContent } from "@/components/ui/card";
@@ -108,13 +108,15 @@ export function LocationSelect({ onChoose, onChooseForms }: LocationSelectProps)
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {shown.map(loc => {
           const id = (part: string) => `${ids}-${loc.id}-${part}`;
+          const plague = isPlagued(character.plague, loc.id);
           return (
             // The hide button sits beside the card, not in it: the card is a button itself
             <div key={loc.id} className="relative">
             <Card
               {...asButton(() => onChoose(loc), { labelledBy: id("name"), describedBy: [id("status"), id("about"), id("size")] })}
               data-holiday={loc.holiday}
-              className={`cursor-pointer bg-card transition-all group ${FOCUS_RING} ${loc.branch ? BRANCH_CARDS[loc.branch].card : loc.holiday ? "holiday-card border-border" : loc.rare
+              data-plague={plague || undefined}
+              className={`cursor-pointer bg-card transition-all group ${FOCUS_RING} ${plague ? "plague-card" : loc.branch ? BRANCH_CARDS[loc.branch].card : loc.holiday ? "holiday-card border-border" : loc.rare
                 ? "border-amber-400/50 hover:border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.15)]"
                 : "border-border hover:border-primary/40"}`}
             >
@@ -131,6 +133,11 @@ export function LocationSelect({ onChoose, onChooseForms }: LocationSelectProps)
                       {BRANCH_CARDS[loc.branch].icon} Beyond the Apex · {character.branchTier === loc.branch
                         ? BRANCH_CARDS[loc.branch].home
                         : `step through and you become ${loc.branch}. Other paths close behind you`}
+                    </p>
+                  )}
+                  {plague && character.plague && (
+                    <p className="plague-badge text-[11px] font-cinzel uppercase tracking-wide mb-1">
+                      ☣️ Plague · here for {character.plague.huntsLeft} more {plural(character.plague.huntsLeft, "hunt")}
                     </p>
                   )}
                   {loc.rare && character.rareLocation && (

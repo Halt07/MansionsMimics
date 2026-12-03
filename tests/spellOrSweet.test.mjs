@@ -79,8 +79,10 @@ export default async function ({ gameData: m, ok }) {
   const monster = dressedReal[3];
   ok(monster.name === withOne[3].name && m.isTheRealThing(monster), 'a real monster looks like its own costume');
   ok(dressedReal.slice(0, 3).every((a) => !m.isTheRealThing(a)), 'everyone else is in an actual costume');
-  // Anyone named like a costume shows up as the real thing, so only the real monsters may be
-  const costumeNamed = m.ADVENTURER_TEMPLATES.filter((t) => m.COSTUMES.includes(t.name)).map((t) => t.name);
+  // Anyone named like a costume shows up as the real thing, so only the real monsters may be (the
+  // Plague Doctor is safe: it only comes with a plague, and the plague never comes to the street)
+  const costumeNamed = m.ADVENTURER_TEMPLATES.filter((t) => m.COSTUMES.includes(t.name) && !t.plagueDoctor).map((t) => t.name);
+  ok(!m.plagueCandidates('Apex', 40).some((l) => l.id === 'spell_or_sweet_street'), 'the plague never comes to the street, so its real Plague Doctor never meets the costume');
   ok(costumeNamed.every((n) => realMonsters.names.includes(n)), `the only adventurers named like a costume are the real monsters (${costumeNamed.join(', ')})`);
   ok(dressedReal.slice(0, 3).every((a) => a.costume !== monster.name), 'and nobody else is wearing that costume');
   ok(m.withDiscovered([], [monster]).length === 0 && m.withDiscovered([], [m.unmask(monster)])[0] === monster.name, 'met only once eaten, like everyone else');

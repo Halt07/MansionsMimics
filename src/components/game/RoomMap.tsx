@@ -25,6 +25,8 @@ interface RoomMapProps {
   formName?: string;
   /** Rooms on fire (the Burning Gull): flames at the fire's front, embers where it has gutted a room. */
   burning?: readonly RoomName[];
+  /** The plague dead, until a plague doctor burns the body (see Turn.plague). */
+  bodies?: readonly { id: string; name: string; location: RoomName }[];
 }
 
 /** Up to two letters for an adventurer's marker: "Mimic Hunter" → "MH", "Monk" → "Mo". */
@@ -40,7 +42,7 @@ function initials(name: string): string {
  * styling is under ROOM MAP in index.css, driven by the data attributes set here.
  */
 export default function RoomMap({
-  location, mimicRoom = null, lureRange = 0, adventurers = [], creatures = [], rivals = [], remains = [], distracted = [], markers = [], formName, burning = [],
+  location, mimicRoom = null, lureRange = 0, adventurers = [], creatures = [], rivals = [], remains = [], distracted = [], markers = [], formName, burning = [], bodies = [],
 }: RoomMapProps) {
   const front = burning.length ? fireFront(location, burning) : [];
   const plan = floorPlan(location);
@@ -67,6 +69,8 @@ export default function RoomMap({
         const advs = adventurers.filter(a => a.location === cell.room);
         const crits = creatures.filter(c => c.location === cell.room);
         const rivalsHere = rivals.filter(r => r.room === cell.room && r.revealed && !r.consumed);
+        // Someone here is sick with the plague: a haze hangs over the room (anyone well here may catch it)
+        const plague = advs.some(a => a.sick !== undefined);
         return (
           <div
             key={cell.room}
@@ -79,10 +83,13 @@ export default function RoomMap({
             data-door-down={cell.doorDown || undefined}
             data-wagon={wagons.includes(cell.room) || undefined}
             data-fire={burning.includes(cell.room) ? (front.includes(cell.room) ? "front" : "gutted") : undefined}
+            data-plague={plague || undefined}
             title={wagons.includes(cell.room) ? "One of the caravan's wagons: it moves on with the caravan"
-              : burning.includes(cell.room) ? (front.includes(cell.room) ? "On fire: anyone caught here can still be eaten" : "Gutted by the fire: nothing left here but ash") : undefined}
+              : burning.includes(cell.room) ? (front.includes(cell.room) ? "On fire: anyone caught here can still be eaten" : "Gutted by the fire: nothing left here but ash")
+              : plague ? "The plague hangs in the air here: anyone well in this room may catch it" : undefined}
           >
             {burning.includes(cell.room) && <span className="room-fire" aria-hidden><i /><i /><i /></span>}
+            {plague && <span className="room-plague" aria-hidden />}
             <p className="room-name">{cell.room}</p>
             <div className="room-occupants">
               {here && <span className="occupant occupant-you" title={formName ? `You (${formName})` : "You"}>You</span>}
@@ -97,13 +104,17 @@ export default function RoomMap({
                   className="occupant occupant-adventurer"
                   data-type={a.costume ? undefined : a.type}
                   data-attracted={a.isAttracted || undefined}
-                  title={`${a.costume ? `Someone dressed as a ${a.costume}` : `${a.name} (${a.type})`}${a.isAttracted ? " — attracted" : ""}${a.tarStuck !== undefined ? " — stuck in the tar" : ""}`}
+                  data-sick={a.sick !== undefined || undefined}
+                  title={`${a.costume ? `Someone dressed as a ${a.costume}` : `${a.name} (${a.type})`}${a.isAttracted ? " — attracted" : ""}${a.tarStuck !== undefined ? " — stuck in the tar" : ""}${a.sick !== undefined ? ` — sick with the plague (${a.sick} ${a.sick === 1 ? "turn" : "turns"} left)` : ""}`}
                 >
                   {initials(a.name)}
                 </span>
               ))}
               {markers.filter(m => m.room === cell.room).map(m => (
                 <span key={m.icon} className="occupant occupant-marker" title={m.title}>{m.icon}</span>
+              ))}
+              {bodies.filter(b => b.location === cell.room).map(b => (
+                <span key={b.id} className="occupant occupant-marker" title={`${b.name}, dead of the plague. Nothing you'd eat: a plague doctor will come to burn the body`}>☠️</span>
               ))}
               {remains.filter(f => f.location === cell.room).map(f => f.isRoasted
                 ? <span key={f.id} className="occupant occupant-frozen" title={`${f.name}, ${location.fire ? "caught by the flames" : "roasted in the eruption"}`}>🍖</span>

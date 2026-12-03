@@ -747,7 +747,7 @@ const LOCATION_DATA = [
     locationCreatures: [
       { id: "moor_hound", name: "Moor Hound", ap: 3, discipline: 2, description: "A shaggy, half-wild dog that roams the bog paths." },
       { id: "bog_sprite", name: "Bog Sprite", ap: 2, discipline: 1, description: "A murky little spirit from the boggy hollow." },
-      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Black against grey sky, always watching." },
+      { id: "crow", name: "Crow", ap: 1, discipline: 1, description: "Black against gray sky, always watching." },
       { id: "adder", name: "Moorland Adder", ap: 1, discipline: 2, description: "A venomous snake basking near the peat stack." },
     ],
   },
@@ -1156,7 +1156,7 @@ const LOCATION_DATA = [
           rooms: ["Riverside Shrine", "Reed Beds", "Toll House", "Ferry Landing"],
           locals: [{ name: "River Pilgrim" }, { name: "Reed Cutter" }, { name: "Toll Keeper", room: "Toll House" }, { name: "Ferryman", room: "Ferry Landing" }],
           arrive: "The caravan reaches the river at Greywater Ferry and waits its turn for the crossing.",
-          leave: "The wagons are poled across the grey water, and the caravan takes the last stretch of road to the coast.",
+          leave: "The wagons are poled across the gray water, and the caravan takes the last stretch of road to the coast.",
         },
       ],
       destination: {
