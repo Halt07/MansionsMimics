@@ -1,4 +1,5 @@
-import { FROST_WARNING, distractedRooms, getRoomDistance, isTheRealThing, plural, stillInHunt, uneatenRemains, unburnedPlagueDead, type HuntLocation, type RoomName } from "@/data/gameData";
+import { useRef } from "react";
+import { FROST_WARNING, TREASURE_MAP_TAPS, distractedRooms, getRoomDistance, isTheRealThing, plural, stillInHunt, uneatenRemains, unburnedPlagueDead, type HuntLocation, type RoomName } from "@/data/gameData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import RoomMap from "../RoomMap";
@@ -14,8 +15,11 @@ type ViewProps = HuntState & { location: HuntLocation; mimicRoom: RoomName };
  * header (a click on it reaches the card's handler, so it switches once); the list and map stay
  * ordinary content, read out as such.
  */
-export default function PartyCard({ onToggle }: { onToggle: () => void }) {
+export default function PartyCard({ onToggle, onTreasureTaps }: { onToggle: () => void; onTreasureTaps?: () => void }) {
   const hunt = useHunt();
+  // A secret: tap at the room map TREASURE_MAP_TAPS.count times within TREASURE_MAP_TAPS.withinMs
+  // (starting on the map; each tap still switches the view) and the Treasure Map is found
+  const taps = useRef<{ at: number; onMap: boolean }[]>([]);
   const { location, mimicRoom, party, activeAdventurers, character } = hunt;
   if (!location || !mimicRoom) return null;
   const props: ViewProps = { ...hunt, location, mimicRoom };
@@ -23,7 +27,19 @@ export default function PartyCard({ onToggle }: { onToggle: () => void }) {
   const consumed = party.filter(a => a.isConsumed).length;
   const counts = `(${activeAdventurers.length} active / ${consumed} consumed)`;
   return (
-    <Card onClick={onToggle} className="sidebar-view-card bg-card border-border fx-shake">
+    <Card
+      onClick={() => {
+        const now = Date.now();
+        const recent = [...taps.current, { at: now, onMap: showMap }].filter(t => now - t.at <= TREASURE_MAP_TAPS.withinMs);
+        taps.current = recent;
+        if (recent.length >= TREASURE_MAP_TAPS.count && recent[0].onMap) {
+          taps.current = [];
+          onTreasureTaps?.();
+        }
+        onToggle();
+      }}
+      className="sidebar-view-card bg-card border-border fx-shake"
+    >
       <CardHeader className={`${showMap ? "pb-2" : "pb-1"} pt-3 px-4`}>
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-xs font-cinzel text-muted-foreground uppercase tracking-wide">

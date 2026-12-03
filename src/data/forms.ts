@@ -6,7 +6,7 @@
 // ============================================================
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
 import { ALL_MATERIALS, TIER_ORDER, type BranchTier, type Material, type Tier, type Trait } from "./vocabulary";
-import { MASTER_FORMS, SEASONAL_FORMS, TIER_CONFIG, type Form, type SeasonalForm } from "./mimicData";
+import { MASTER_FORMS, SEASONAL_FORMS, TIER_CONFIG, type Form, type FormId, type SeasonalForm } from "./mimicData";
 import { HOLIDAYS, isInSeason, seasonStart } from "./holidays";
 import { plural } from "./text";
 import { hasMagic, knowsTrait, type AppearanceLike } from "./core";
@@ -98,8 +98,46 @@ export function isVariantForm(form: Pick<Form, "variantOf">): boolean {
   return !!form.variantOf;
 }
 
-/** What a mimic knows, for unlocking variant forms, and its branch tier, for branch forms. */
-export type FormKnowledge = Pick<MimicCharacter, "learnedMaterials" | "learnedTraits"> & Partial<Pick<MimicCharacter, "branchTier">>;
+/**
+ * What a mimic knows, for unlocking variant forms; its branch tier, for branch forms; and the
+ * hidden forms it has found.
+ */
+export type FormKnowledge = Pick<MimicCharacter, "learnedMaterials" | "learnedTraits"> & Partial<Pick<MimicCharacter, "branchTier" | "unlockedForms">>;
+
+// ---------- hidden forms ----------
+// Never offered, and kept out of the Codex, until a mimic finds the secret that unlocks one (any
+// mimic can find it, whatever its tier; it's offered like any form of its tier from then on). Each
+// mimic keeps the list of the ones it has found (`unlockedForms`, by form id). Finding the first
+// earns Hidden Depths.
+
+/** Every hidden form. */
+export const HIDDEN_FORMS: readonly Form[] = TIER_ORDER.flatMap(t => MASTER_FORMS[t]).filter(f => f.hidden);
+
+/** The Treasure Map: tap at the room map three times, quickly, during a hunt. */
+export const TREASURE_MAP: FormId = "minor_treasure_map";
+/** How many taps, and within how long, unlock the Treasure Map. */
+export const TREASURE_MAP_TAPS = { count: 3, withinMs: 1000 } as const;
+
+/** Whether a mimic has found this hidden form (any other form: always true). */
+export function isHiddenFormUnlocked(form: Pick<Form, "id" | "hidden">, knowledge?: Pick<FormKnowledge, "unlockedForms">): boolean {
+  return !form.hidden || !!knowledge?.unlockedForms?.includes(form.id);
+}
+
+/**
+ * A mimic finds a hidden form: its new list of hidden forms (by id), and the line to show; null
+ * if it had already found it.
+ */
+export function unlockHiddenForm(
+  character: Pick<MimicCharacter, "unlockedForms">, formId: FormId,
+): { unlockedForms: FormId[]; line: string } | null {
+  const form = HIDDEN_FORMS.find(f => f.id === formId);
+  const have = character.unlockedForms ?? [];
+  if (!form || have.includes(formId)) return null;
+  return {
+    unlockedForms: [...have, formId],
+    line: `🗺️ Something in the scribbles on the map catches your eye. You know a new shape: the ${form.name}! (Choose it next time you pick your forms.)`,
+  };
+}
 
 /** Whether a branch tier's own form (see Form.branches). */
 export function isBranchForm(form: Pick<Form, "branches">): boolean {
@@ -124,8 +162,11 @@ export function isVariantUnlocked(form: Pick<Form, "unlockedBy">, knowledge: For
       : knowsTrait(knowledge, x as Trait));
 }
 
-/** Ordinary forms whose tier and mass rules (and branch, for branch forms) allow them, ignoring variant unlocks. */
-function formsInRange(tierStr: Tier, massVal: number, branch?: BranchTier | null): Form[] {
+/**
+ * Ordinary forms whose tier and mass rules (and branch, for branch forms) allow them, ignoring
+ * variant unlocks. Hidden forms only once found (`knowledge.unlockedForms`).
+ */
+function formsInRange(tierStr: Tier, massVal: number, knowledge?: Partial<Pick<FormKnowledge, "branchTier" | "unlockedForms">>): Form[] {
   const currentTierIndex = TIER_ORDER.indexOf(tierStr);
   if (currentTierIndex === -1) return [];
   const forms: Form[] = [];
@@ -133,7 +174,8 @@ function formsInRange(tierStr: Tier, massVal: number, branch?: BranchTier | null
     if (Math.abs(tierIndex - currentTierIndex) > 1) return;
     MASTER_FORMS[tier].forEach((form) => {
       if (isFormMassGated(form) && massVal < form.baseMassRange[0]) return;
-      if (!branchAllows(form, branch)) return;
+      if (!branchAllows(form, knowledge?.branchTier)) return;
+      if (!isHiddenFormUnlocked(form, knowledge)) return;
       forms.push(form);
     });
   });
@@ -191,7 +233,7 @@ export function dropExpiredSeasonalForms<T extends { formId: string }>(
  */
 export function getValidForms(tierStr: Tier, massVal: number, knowledge?: FormKnowledge, date?: Date): Form[] {
   return [
-    ...formsInRange(tierStr, massVal, knowledge?.branchTier).filter(f =>
+    ...formsInRange(tierStr, massVal, knowledge).filter(f =>
       !isVariantForm(f) || (knowledge !== undefined && isVariantUnlocked(f, knowledge))),
     ...getSeasonalForms(tierStr, date),
   ];
@@ -199,7 +241,7 @@ export function getValidForms(tierStr: Tier, massVal: number, knowledge?: FormKn
 
 /** Variants whose base form is in range but which the mimic hasn't unlocked yet (shown locked). */
 export function getLockedVariants(tierStr: Tier, massVal: number, knowledge: FormKnowledge): Form[] {
-  return formsInRange(tierStr, massVal, knowledge.branchTier).filter(f => isVariantForm(f) && !isVariantUnlocked(f, knowledge));
+  return formsInRange(tierStr, massVal, knowledge).filter(f => isVariantForm(f) && !isVariantUnlocked(f, knowledge));
 }
 
 // ---------- form tier penalties ----------

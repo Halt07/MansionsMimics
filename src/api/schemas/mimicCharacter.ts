@@ -113,6 +113,8 @@ export const MimicCharacterFieldsSchema = z.strictObject({
     id: z.enum(LOCATIONS.map((l) => l.id) as [LocationId, ...LocationId[]]),
     huntsLeft: z.number().int().min(1),
   }).nullable().default(null),
+  /** Hidden forms this mimic has found (by form id; see HIDDEN_FORMS): offered like any other form from then on. */
+  unlockedForms: z.array(z.enum(FORM_IDS)).default([]),
   /** Where the plague is for this mimic's next hunts (see advancePlague), or null. */
   plague: z.strictObject({
     locations: z.array(z.enum(LOCATIONS.map((l) => l.id) as [LocationId, ...LocationId[]])),

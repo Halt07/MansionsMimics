@@ -46,6 +46,12 @@ interface FormDef {
   readonly branches?: readonly BranchTier[];
   /** A branch form shared across branches: how each branch tells it (see formDescription). */
   readonly branchDescriptions?: Readonly<Partial<Record<BranchTier, string>>>;
+  /**
+   * A hidden form: never offered, and kept out of the Codex, until the mimic finds the secret
+   * that unlocks it (see HIDDEN_FORMS in ./forms); then it's offered like any form of its tier. The
+   * mimic keeps a list of the ones it has found (`unlockedForms`).
+   */
+  readonly hidden?: boolean;
 }
 
 /**
@@ -172,6 +178,18 @@ const FORM_DATA = {
         { type: "material", description: "Surface texture slightly smoother than surrounding bricks" },
         { type: "structure", description: "Mortar seam does not perfectly align" },
         { type: "weight", description: "Shifts slightly when pressure is applied" },
+      ],
+    },
+    {
+      // Hidden: found by tapping at the room map, quickly, three times (see TREASURE_MAP_TAPS)
+      id: "minor_treasure_map", name: "Treasure Map", tier: "Minor", baseMassRange: [1, 4], hidden: true,
+      builtInTraits: ["Rustic"],
+      baseAllureModifier: 2, plausibilityModifier: 0, utilityTags: ["Valuable", "Knowledge"],
+      materialSlots: 1, digestCapacityRequired: 1, description: "X marks the spot. Nobody can resist finding out what's there.",
+      flawProfiles: [
+        { type: "text", description: "The coastline doesn't match any coast that exists" },
+        { type: "material", description: "The parchment is warm, and faintly damp" },
+        { type: "structure", description: "It refolds itself along the same creases, every time" },
       ],
     },
   ],

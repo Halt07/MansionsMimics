@@ -93,6 +93,9 @@ entries as decisions are made, with the reason if one was given.
 
 - **Gaps in seasonal form coverage are accepted:** Minor mimics have no Midsummer Revel or Harvest Feast form. People aren't likely to stay Minor through the whole holiday season.
 - **When someone else changes the mimic's disguise** (the planned twists in IDEAS.md: the housekeeper, glamours, hexes, blessings and the rest), the change lasts only for that hunt, and a trait put on the mimic that way isn't learned. Traits are still learned only from prey.
+- **Hidden forms** (`hidden` on the form): never offered, not even shown locked, and kept out of the Codex until found; then offered like any form of their tier. Each mimic keeps a list of the ones it has found (`unlockedForms`, by form id, so any number can be added without a flag each, and renaming a form doesn't break a save). Any mimic can find one, whatever its tier, even one it can't wear yet. Not variants, so Curiosity Cabinet doesn't ask for them.
+- **The Treasure Map** (Minor, hidden; Valuable and Knowledge, +2 allure): found by tapping the room map 3 times within a second during a hunt, starting on the map (each tap still switches the view; two would fire on an ordinary double-click). Good against the Ship's Captain and anyone else who likes valuables; it fits the Captain's Cabin, the Smugglers' Cave and the Harbormaster's Office.
+- **Hidden Depths** (achievement): find any hidden form. Listed like any other achievement.
 - **Honeyamber doesn't track which creatures it lured.** It just makes them wander more, and toward you.
 
 - **Guild Mark and Maker's Mark appeal to mostly different people.** Guild Mark is the trade's seal (artificers and merchants); Maker's Mark is one craftsman's name, a sign of quality the guild's stamp doesn't give (royalty, collectors, and the few makers who sign their own work). At most half of either trait's fans may also like the other; `tests/traits.test.mjs` checks it.

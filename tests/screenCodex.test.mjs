@@ -107,10 +107,11 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
     await open();
     await user.click(section('Forms'));
     ok(!screen.queryByRole('button', { name: /Current Season/ }), 'out of season: no seasonal tab (the forms stay a surprise)');
-    ok(m.MASTER_FORMS.Minor.every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'Minor forms to begin with');
+    ok(m.MASTER_FORMS.Minor.filter((f) => !f.hidden).every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'Minor forms to begin with');
+    ok(!screen.queryByRole('heading', { level: 3, name: 'Treasure Map' }), "a hidden form isn't listed until a mimic has found it");
     await user.click(section('Lesser'));
     ok(section('Lesser').getAttribute('aria-pressed') === 'true' && section('Minor').getAttribute('aria-pressed') === 'false', 'the tier shown is announced as pressed');
-    ok(m.MASTER_FORMS.Lesser.every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'each tier shows its forms');
+    ok(m.MASTER_FORMS.Lesser.filter((f) => !f.hidden).every((f) => screen.getByRole('heading', { level: 3, name: f.name })), 'each tier shows its forms');
     onDate(storage, '10-31');
     await open();
     await user.click(section('Forms'));

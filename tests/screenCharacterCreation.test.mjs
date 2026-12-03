@@ -33,7 +33,8 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
   const formCard = (name) => heading(name).closest('.rounded-xl');
   const origin = (type) => screen.getByText(`${type} Mimic`, { selector: '.font-cinzel' });
   const picked = (b) => b.className.includes('bg-primary/10');
-  const baseForms = (tiers) => tiers.flatMap((t) => m.MASTER_FORMS[t]).filter((f) => !f.variantOf);
+  // Base forms: not variants (unlocked by learning) or hidden forms (unlocked by finding them)
+  const baseForms = (tiers) => tiers.flatMap((t) => m.MASTER_FORMS[t]).filter((f) => !f.variantOf && !f.hidden);
 
   try {
     onDate(storage, '5-15');

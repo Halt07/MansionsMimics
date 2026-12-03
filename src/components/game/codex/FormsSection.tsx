@@ -22,7 +22,9 @@ export default function FormsSection({ knowers }: Pick<CodexReader, "knowers">) 
   const seasonForms = SEASONAL_FORMS
     .filter((f) => isInSeason(f.holiday, today()))
     .sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier));
-  const codexForms = selectedTier === "season" ? seasonForms : MASTER_FORMS[selectedTier].filter(f => !f.branches || branchOf(f));
+  // A hidden form is listed only once a mimic being read for has found it
+  const found = (form: Pick<Form, "id" | "hidden">) => !form.hidden || knowers.some(k => k.unlockedForms?.includes(form.id));
+  const codexForms = selectedTier === "season" ? seasonForms : MASTER_FORMS[selectedTier].filter(f => (!f.branches || branchOf(f)) && found(f));
   return (
     <div>
         <h2 className="font-cinzel text-2xl text-foreground mb-2">Forms</h2>
@@ -84,6 +86,9 @@ export default function FormsSection({ knowers }: Pick<CodexReader, "knowers">) 
                       ? `Seasonal variant of ${ALL_FORMS.find((f) => f.id === form.variantOf)?.name}`
                       : `Variant of ${ALL_FORMS.find((f) => f.id === form.variantOf)?.name} — unlocked by learning any of: ${(form.unlockedBy ?? []).join(", ")}`}
                   </p>
+                )}
+                {form.hidden && (
+                  <p className="text-[11px] text-amber-300 mb-1">🗺️ A hidden form: you found it</p>
                 )}
                 {"branches" in form && form.branches && (
                   <p className="tear-badge text-[11px] font-cinzel mb-1">🌀 Beyond the Apex · {form.branches.join(", ")} only</p>

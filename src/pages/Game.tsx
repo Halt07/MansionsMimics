@@ -4,7 +4,7 @@ import { createPageUrl } from "@/utils";
 import { db } from "@/api/db";
 import type { Appearance, FormRef, MimicCharacter, MimicCharacterInput } from "@/api/schemas/mimicCharacter";
 import {
-  ALL_FORMS, STAT_CAP, VARIANT_FORMS, ACHIEVEMENTS,
+  ALL_FORMS, STAT_CAP, VARIANT_FORMS, ACHIEVEMENTS, TREASURE_MAP, unlockHiddenForm,
   notices, relocateRooms, minionRooms, placeMinion, today, dropExpiredSeasonalForms, isVariantUnlocked,
   getActiveForm, applyUpgrade, displayTier, type UpgradeChoice,
   activeAdventurers, huntCleared, beginHunt, relocate, lure, strike, canStrike, wait,
@@ -255,6 +255,17 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     persist({ sidebarView });
   };
 
+  // A secret: tapping at the room map three times, quickly, finds the Treasure Map (a hidden form;
+  // see unlockHiddenForm). Once per mimic.
+  const findTreasureMap = () => {
+    if (!character) return;
+    const found = unlockHiddenForm(character, TREASURE_MAP);
+    if (!found) return;
+    setCharacter(prev => prev ? { ...prev, unlockedForms: found.unlockedForms } : prev);
+    persist({ unlockedForms: found.unlockedForms });
+    addEvent("evolve", found.line);
+  };
+
   // Spend AP on one upgrade (see applyUpgrade), then return to the hunt. Only one choice per
   // visit: to upgrade again you have to reach the AP threshold again.
   const handleEvolution = (choice: UpgradeChoice) => {
@@ -321,7 +332,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
     const earned = new Set(ACHIEVEMENTS.filter(a => a.isEarned(character)).map(a => a.id));
     if (earnedRef.current) {
       for (const a of ACHIEVEMENTS) {
-        const announced: readonly string[] = ["connoisseur", "masterOfDisguise", "curiosityCabinet", "festive", "forAllSeasons", "seasonedTraveler", "stitchInTime", "closingTime", "longLiveTheKing"];
+        const announced: readonly string[] = ["connoisseur", "masterOfDisguise", "curiosityCabinet", "festive", "forAllSeasons", "seasonedTraveler", "stitchInTime", "closingTime", "longLiveTheKing", "underLockAndKey", "curiosityKilledTheCat", "ringAroundTheRosy", "hiddenDepths"];
         if (announced.includes(a.id) && earned.has(a.id) && !earnedRef.current.has(a.id)) {
           addEvent("evolve", `${a.icon} ${a.name}! ${a.flavor(character.name)}`);
         }
@@ -534,7 +545,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
           {phase === "hunt" && <LocationBanners />}
 
           {/* Party list or room map: one card, click it to switch (remembered per mimic) */}
-          {phase !== "setup" && party.length > 0 && <PartyCard onToggle={toggleSidebarView} />}
+          {phase !== "setup" && party.length > 0 && <PartyCard onToggle={toggleSidebarView} onTreasureTaps={findTreasureMap} />}
         </div>
 
         {/* Center: Main action area */}

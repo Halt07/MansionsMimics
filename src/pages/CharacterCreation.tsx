@@ -72,8 +72,9 @@ export default function CharacterCreation() {
     // Seasonal forms first, while in season (they count as the starting tier)
     ...getSeasonalForms(startingTier, today()).filter(f => !isVariantForm(f)),
     ...TIER_ORDER.reduce<Form[]>((acc, tier, i) => {
-      // Base forms only: variant forms must be unlocked by learning something in play
-      if (Math.abs(i - tierIndex) <= 1) return [...acc, ...MASTER_FORMS[tier].filter(f => !isVariantForm(f))];
+      // Base forms only: variant forms must be unlocked by learning something in play, and hidden
+      // ones by finding them
+      if (Math.abs(i - tierIndex) <= 1) return [...acc, ...MASTER_FORMS[tier].filter(f => !isVariantForm(f) && !f.hidden)];
       return acc;
     }, []),
   ];

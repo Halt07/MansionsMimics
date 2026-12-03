@@ -30,6 +30,10 @@ export default async function ({ gameData: m, load, storage, ok }) {
     ok(has('Minor Tier (Below — simpler forms, –1 Patience)') && has('Lesser Tier (Current)')
       && has(`Standard Tier (Above — ambitious forms, –2 Plausibility, max ${m.MAX_FORMS_ABOVE_TIER})`), 'grouped by tier: below, current and above, with what each costs');
     ok(!has('Greater Tier'), 'nothing two tiers up');
+    ok(!cardFor('Treasure Map') && !has('Treasure Map'), "a hidden form isn't offered, or even shown locked, until it's found");
+    open(mimic({ unlockedForms: [m.TREASURE_MAP] }));
+    ok(!!cardFor('Treasure Map'), '…and once this mimic has found it, it is a choice like any other');
+    open(mimic());
 
     // ---------- variants ----------
     const locked = m.getLockedVariants('Lesser', 6, nothing);
