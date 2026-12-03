@@ -52,6 +52,8 @@ interface FormDef {
    * mimic keeps a list of the ones it has found (`unlockedForms`).
    */
   readonly hidden?: boolean;
+  /** Worn in the Author's Study: counts as the wearer's own tier (see effectiveFormTier). Set by getActiveForm, never in the data. */
+  readonly anySize?: boolean;
 }
 
 /**

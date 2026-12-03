@@ -65,13 +65,15 @@ export const MAX_FORMS = 3;
 export const STARTING_FORMS = 2;
 
 /** The parts of a form that decide which tier it counts as. */
-type TieredForm = Pick<Form, "tier" | "holidayTiers">;
+type TieredForm = Pick<Form, "tier" | "holidayTiers" | "anySize">;
 
 /**
  * The tier a form counts as for a mimic of `mimicTier`: a seasonal form open to that tier
  * counts as the mimic's own (no penalty, never "above"); any other form, its own tier.
  */
 export function effectiveFormTier(form: TieredForm, mimicTier: Tier): Tier {
+  // In the Author's Study, everything is the size the Author wants it: no form is above or below you
+  if (form.anySize) return mimicTier;
   return form.holidayTiers?.includes(mimicTier) ? mimicTier : form.tier;
 }
 
@@ -326,4 +328,59 @@ export function getFormTierPenalties(formTier: Tier, mimicTier: Tier): { plausib
     plausibility: delta === 1 ? 2 : 0,
     patience: delta === -1 ? 1 : 0,
   };
+}
+
+// ---------- the Author's Study ----------
+// A pocket dimension where everything is the size the Author wants it (see `study` on the
+// location). The mimic chooses up to STUDY_FORMS of the forms it has worn before, Minor to
+// Greater (the study can't hold a room, let alone a building), and wears them at its own tier, for
+// that hunt only. The Author knows its favourites: a form it has rarely hunted in fools him more
+// easily (studyObscurity).
+
+/** How many forms the mimic takes into the Study. */
+export const STUDY_FORMS = MAX_FORMS;
+/** The tiers of form the Study can hold. */
+export const STUDY_TIERS: readonly Tier[] = ["Minor", "Lesser", "Standard", "Greater"];
+/** The Book: always on offer in the Study (it's the book you pulled to get there). */
+export const STUDY_BOOK: FormId = "minor_book";
+
+/**
+ * The forms a mimic can take into the Study: every form it has worn (or carries now) that the
+ * Study can hold (Minor to Greater; no seasonal or branch forms), and always the Book.
+ */
+export function studyFormChoices(character: Pick<MimicCharacter, "formsUsed" | "forms">): Form[] {
+  const ids = new Set<string>([...(character.formsUsed ?? []), ...character.forms.map(f => f.formId), STUDY_BOOK]);
+  return TIER_ORDER.flatMap(t => MASTER_FORMS[t])
+    .filter(f => ids.has(f.id) && STUDY_TIERS.includes(f.tier) && !f.branches);
+}
+
+/**
+ * How much more easily a form fools the Author, who knows which shapes the mimic favours: +2 for
+ * one it has hunted in a quarter as often as its favourite (or less), +1 for half as often, else
+ * nothing. Counted among the forms it can take in; with none hunted in yet, he knows nothing.
+ */
+export function studyObscurity(
+  counts: Readonly<Partial<Record<string, number>>> | undefined, choices: readonly Pick<Form, "id">[], formId: string,
+): number {
+  const count = (id: string) => counts?.[id] ?? 0;
+  const favourite = Math.max(0, ...choices.map(f => count(f.id)));
+  const mine = count(formId);
+  if (mine <= favourite / 4) return 2;
+  if (mine <= favourite / 2) return 1;
+  return 0;
+}
+
+/** The chosen forms, as borrowed for the Study: worn at the mimic's own tier, never saved. */
+export function studyFormRefs(forms: readonly Form[]): MimicCharacter["forms"] {
+  return forms.slice(0, STUDY_FORMS).map(f => ({ formId: f.id, name: f.name, tier: f.tier, learned: true, anySize: true as const }));
+}
+
+/**
+ * The mimic as it plays a Study hunt: wearing the forms borrowed for it (see Hunt.studyForms) in
+ * place of its own. Any other hunt (or none): the mimic as it is.
+ */
+export function withStudyForms<C extends Pick<MimicCharacter, "forms" | "activeFormIndex">>(
+  character: C, hunt: { studyForms?: MimicCharacter["forms"]; studyFormIndex?: number } | null | undefined,
+): C {
+  return hunt?.studyForms ? { ...character, forms: hunt.studyForms, activeFormIndex: hunt.studyFormIndex ?? 0 } : character;
 }

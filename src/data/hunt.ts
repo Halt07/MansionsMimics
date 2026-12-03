@@ -103,6 +103,17 @@ export interface Hunt {
   fireEnd?: "carriedOut" | "burnedDown";
   /** The plague is here this hunt (see advancePlague and Turn.plague). */
   plague?: boolean;
+  /**
+   * The Author's Study: the forms borrowed for this hunt (worn at the mimic's own tier) and which
+   * is worn. The mimic's own forms are untouched: the game plays the hunt with these in their
+   * place (see withStudyForms) and never saves them.
+   */
+  studyForms?: MimicCharacter["forms"];
+  studyFormIndex?: number;
+  /** The Author's Study: how much each borrowed form fools the Author (see studyObscurity), by form id. */
+  studyBonus?: Partial<Record<string, number>>;
+  /** The Author's Study: lines of the Author's entry on the mimic written so far (finished at `study.entryLines`). */
+  entry?: number;
   /** Set once the hunt ends early: found out, or the party got bored and left. A cleared hunt (see huntCleared) leaves it null. */
   ending: Exclude<HuntEnding, "cleared"> | null;
 
@@ -418,7 +429,7 @@ export class Turn {
     const { location, mimicRoom } = this.hunt;
     // A plague doctor knows the signs: a sick mimic is easier for them to see through
     const doctorSniff = this.hunt.sickness ? PLAGUE.doctorSniff : 0;
-    const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience, doctorSniff }, this.random);
+    const stealth = resolveStealth(arrivals, { location, mimicRoom, form, mimic: this.character, plausibility, patience, doctorSniff, authorFooled: this.authorFooled }, this.random);
     const { roomMod } = stealth;
     if (roomMod.plausibility !== 0) {
       this.say(roomMod.plausibility > 0 ? "stealth" : "alert",
@@ -483,6 +494,7 @@ export class Turn {
     if (location.fire && !this.over) this.blaze();
     // The plague isn't the place's own: it's come to it (see advancePlague)
     if (this.hunt.plague && !this.over) this.plague();
+    if (location.study && !this.over) this.writeEntry();
     // Last, once everyone has moved and arrived: the minions eat whoever wandered in
     if (!this.over) this.minionsFeed();
   }
@@ -1132,6 +1144,34 @@ export class Turn {
       }
     }
     this.stealth(this.hunt.party.filter(a => arrived.includes(a.id) && notices(a) && a.location === mimicRoom));
+  }
+
+  /**
+   * The Author's Study: each turn the Author shares the mimic's room, they write another line of
+   * their Codex entry on it. Once it's written (`study.entryLines`), the mimic is found out.
+   */
+  private writeEntry() {
+    const study = this.hunt.location.study;
+    if (!study) return;
+    const author = this.hunt.party.find(a => a.name === study.author);
+    if (!author || !stillInHunt(author) || author.location !== this.hunt.mimicRoom) return;
+    const entry = (this.hunt.entry ?? 0) + 1;
+    this.set({ entry });
+    const form = this.form?.name.toLowerCase() ?? "you";
+    if (entry >= study.entryLines) {
+      this.alert(`✒️ ${the(author.name, true)} signs the entry with a flourish: "Mimic. Seen here as a ${form}. Do not sit on it." Now everyone will know what you are.`);
+      this.raise(MAX_SUSPICION);
+      return;
+    }
+    const left = study.entryLines - entry;
+    if (left <= 2) this.alert(`✒️ ${the(author.name, true)} is writing faster now. The entry on you is nearly finished. (${entry}/${study.entryLines})`);
+    else this.info(`✒️ ${the(author.name, true)} glances at the ${form} and writes another line. (Entry: ${entry}/${study.entryLines})`);
+  }
+
+  /** The Author's Study: how much the form worn fools the Author (see studyObscurity). */
+  get authorFooled(): number {
+    const id = this.form?.id;
+    return id ? this.hunt.studyBonus?.[id] ?? 0 : 0;
   }
 
   /**

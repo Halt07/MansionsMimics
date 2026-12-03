@@ -160,9 +160,19 @@ interface LocationDef {
    * Salted Gull at Lonmouth: see Turn.missedStrike).
    */
   readonly lead?: {
-    readonly from: string; readonly on: "foundOut" | "missedStrike"; readonly room?: string;
+    readonly from: string; readonly on: "foundOut" | "missedStrike" | "codex"; readonly room?: string;
     readonly line: string; readonly codex: string;
   };
+  /**
+   * The Author's Study: a pocket dimension where everything is the size the Author wants it. The
+   * mimic chooses 3 of the forms it has worn before (Minor to Greater: the study can't hold a room,
+   * let alone a building) and wears them with no tier penalty, for this hunt only (see
+   * studyFormChoices). The `author` is writing a Codex entry about the mimic: a line each turn
+   * they share its room, and at `entryLines` it's written, and the mimic is found out. A form the
+   * mimic has rarely worn fools the Author more easily (see studyObscurity). Opened from the Codex
+   * (`lead.on: "codex"`), by pulling the Book.
+   */
+  readonly study?: { readonly author: string; readonly entryLines: number };
   /**
    * The Burning Gull: the place is on fire. It starts in `start` and spreads to a room next to the
    * flames every 2 or 3 turns (see FIRE in ./events); people get out through the `exits`. See
@@ -1033,6 +1043,40 @@ const LOCATION_DATA = [
     },
     fire: { start: "Taproom", exits: ["Street Door", "Stable Yard"] },
   },
+  {
+    // Opened from the Codex itself: pull the Book on its Forms page (see the Codex's FormsSection)
+    id: "authors_study", name: "The Author's Study", minTier: "Minor", maxTier: "Apex",
+    description: "The hidden study of the scholar who wrote the Codex of Forms, behind a bookcase that swings open if you pull the right book. Inside, everything is the size the Author wants it to be: even you.",
+    flavorText: "Ink, candle smoke and a hundred half-finished pages. Somewhere a quill is scratching. Someone is writing about you.",
+    rooms: ["Behind the Bookcase", "Reading Nook", "Archive Stacks", "Writing Room", "Copying Room", "Specimen Cabinet"],
+    roomGraph: {
+      "Behind the Bookcase": ["Reading Nook", "Archive Stacks"],
+      "Reading Nook":        ["Behind the Bookcase", "Writing Room"],
+      "Archive Stacks":      ["Behind the Bookcase", "Writing Room", "Copying Room"],
+      "Writing Room":        ["Reading Nook", "Archive Stacks", "Specimen Cabinet"],
+      "Copying Room":        ["Archive Stacks"],
+      "Specimen Cabinet":    ["Writing Room"],
+    },
+    partySize: [4, 4], suspicionGrowthRate: 2,
+    advantageTags: ["Knowledge", "Storage", "Decor"],
+    imageHint: "a cramped, candlelit scholar's study behind a swung-open bookcase, piles of manuscripts, specimen jars, a quill mid-sentence",
+    locationCreatures: [
+      { id: "authors_cat", name: "The Author's Cat", ap: 2, discipline: 3, description: "Sleeps on whatever the Author is writing. Watches everything else.", max: 1 },
+      { id: "bookworm", name: "Bookworm", ap: 1, discipline: 1, description: "Has eaten its way through three volumes of the Codex.", rooms: ["Archive Stacks", "Reading Nook"] },
+      { id: "paper_moth", name: "Paper Moth", ap: 1, discipline: 1, description: "Folded from a discarded page. It flutters toward the candles." },
+    ],
+    rare: true,
+    exclusiveRoster: true,
+    alwaysIncludes: ["The Author"],
+    // Anansi, who owns every story ever told, comes now and then to see how this one ends
+    realMonsters: { chance: 1 / 4, names: ["Anansi"] },
+    lead: {
+      from: "codex", on: "codex",
+      line: "📚 The Book doesn't come off the shelf. It tilts, and somewhere a bookcase swings open: the Author's Study is within reach.",
+      codex: "Pull the right book in the Codex. Some of them aren't just for reading",
+    },
+    study: { author: "The Author", entryLines: 8 },
+  },
   // ── Carried off from the market (see carriedFrom): only reachable by being bought ──
   {
     id: "curio_shop", name: "The Curio Shop", minTier: "Minor", carriedFrom: "feywild_market",
@@ -1741,6 +1785,28 @@ export const ROOM_FORM_MODIFIERS: RoomFormModifiers = {
     "Debtors' Cell":   { "grand_carriage":          { plausibility: -2, note: "Whatever this debtor owned was sold long ago, carriage first." },
                          "standard_grand_chair":    { plausibility: -1, note: "Whatever this debtor owned was sold long ago, the good chair too." } },
     "Oubliette":       { "greater_grandfather_clock": { plausibility: -2, note: "Nobody in the Oubliette is meant to know what time it is." } },
+  },
+  // ── The Author's Study · rare, every tier, opened from the Codex · wearable forms: the mimic's own, Minor–Greater, at its own size ──
+  authors_study: {
+    "Behind the Bookcase": { "standard_bookshelf":      { plausibility: 2, note: "The back of the bookcase is just more bookcase." },
+                             "standard_door":           { plausibility: 1, note: "Every secret room has a second way out. Probably." } },
+    "Reading Nook":        { "standard_grand_chair":    { plausibility: 2, note: "The Author's reading chair, worn to the shape of the Author." },
+                             "minor_pillow":            { plausibility: 1, note: "A cushion for long nights of reading." },
+                             "minor_candlestick":       { plausibility: 1, note: "Read by candlelight, as all the best books are." } },
+    "Archive Stacks":      { "standard_bookshelf":      { plausibility: 2, note: "Shelf after shelf of notes on things that pretend." },
+                             "lesser_bookshelf_small":  { plausibility: 2, note: "One more shelf squeezed in among the stacks." },
+                             "minor_book":              { plausibility: 1, note: "A book among ten thousand books." },
+                             "greater_grandfather_clock": { plausibility: -1, note: "A clock in the stacks? The Author lost track of time years ago." } },
+    "Writing Room":        { "standard_writing_desk":   { plausibility: 2, allure: 1, note: "The desk the Codex was written at. The Author can't resist sitting at it." },
+                             "minor_candlestick":       { plausibility: 1, note: "The candle that has burned through every draft." },
+                             "minor_book":              { plausibility: 1, note: "A reference volume, left open." },
+                             "lesser_chair":            { plausibility: 1, note: "A spare chair for a visitor who never comes." } },
+    "Copying Room":        { "standard_dining_table":   { plausibility: 1, note: "The long copying table, ink-stained end to end." },
+                             "lesser_chair":            { plausibility: 1, note: "One more chair at the copying table." },
+                             "minor_book":              { plausibility: 1, note: "A finished copy, waiting to be bound." } },
+    "Specimen Cabinet":    { "lesser_statuette":        { plausibility: 1, note: "A specimen, pinned and labelled. Hopefully not a live one." },
+                             "minor_jewelry_box":       { plausibility: 1, note: "A specimen box, with something rattling inside." },
+                             "lesser_chest":            { plausibility: 1, allure: 1, note: "A chest the Author is sure was once a mimic." } },
   },
   // ── The Burning Gull · rare, Standard–Grand (or Apex in Thimblewood), opened by a lead from Lonmouth · wearable forms: Lesser–Apex (Minor with Thimblewood) ──
   burning_gull: {

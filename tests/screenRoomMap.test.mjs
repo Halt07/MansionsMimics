@@ -34,6 +34,7 @@ export default async function ({ gameData: m, load, ok }) {
       adv('Mimic Hunter', 'Warrior', next, { isAttracted: true }),
       adv('Monk', 'Cleric', far),
       adv('Werewolf', 'Monster', far, { costume: 'Werewolf' }),
+      adv('Anansi', 'Fey', here, { marker: '🕷️' }),
     ],
     creatures: [{ uid: 'c1', name: 'Estate Cat', location: here }],
     remains: [{ id: 'f', name: 'Frail Scholar', location: far }, { id: 'r', name: 'Cave Painter', location: next, isRoasted: true }],
@@ -48,6 +49,9 @@ export default async function ({ gameData: m, load, ok }) {
   ok(hunter.textContent === 'MH', 'an adventurer shows initials, and the tooltip says who and that they are attracted');
   ok(hunter.dataset.attracted === 'true' && hunter.dataset.type === 'Warrior', '…flagged for styling by type and attraction');
   ok(within(at[far]).getByTitle('Monk (Cleric)').textContent === 'Mo', 'a one-word name shows its first two letters');
+  const anansi = within(at[here]).getByTitle('Anansi (Fey)');
+  ok(anansi.textContent === '🕷️' && anansi.classList.contains('occupant-adventurer'), 'someone with a marker of their own (Anansi) shows it in their circle, still marked as a person');
+  ok(m.ADVENTURER_TEMPLATES.find((t) => t.name === 'Anansi').marker === '🕷️', "Anansi's is a spider");
   const masked = within(at[far]).getByTitle('Someone dressed as a Werewolf');
   ok(masked && !masked.dataset.type, 'a costume hides who it is, even from the styling');
   ok(within(at[here]).getByTitle('Estate Cat').textContent === m.creatureEmoji('Estate Cat'), 'small creatures show as their emoji');

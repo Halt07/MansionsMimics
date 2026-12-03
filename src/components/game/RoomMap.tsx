@@ -107,7 +107,7 @@ export default function RoomMap({
                   data-sick={a.sick !== undefined || undefined}
                   title={`${a.costume ? `Someone dressed as a ${a.costume}` : `${a.name} (${a.type})`}${a.isAttracted ? " — attracted" : ""}${a.tarStuck !== undefined ? " — stuck in the tar" : ""}${a.sick !== undefined ? ` — sick with the plague (${a.sick} ${a.sick === 1 ? "turn" : "turns"} left)` : ""}`}
                 >
-                  {initials(a.name)}
+                  {a.marker && !a.costume ? <span className="occupant-icon" aria-hidden>{a.marker}</span> : initials(a.name)}
                 </span>
               ))}
               {markers.filter(m => m.room === cell.room).map(m => (

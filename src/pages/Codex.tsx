@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { db } from "@/api/db";
 import type { MimicCharacter } from "@/api/schemas/mimicCharacter";
-import { ACHIEVEMENTS, displayTier, unlockHiddenForm, type FormId } from "@/data/gameData";
+import { ACHIEVEMENTS, LOCATIONS, RARE_LOCATION_HUNTS, displayTier, unlockHiddenForm, type FormId } from "@/data/gameData";
 import { ChevronDown, Home } from "lucide-react";
 import OverviewSection from "@/components/game/codex/OverviewSection";
 import TiersSection from "@/components/game/codex/TiersSection";
@@ -46,6 +46,22 @@ export default function Codex() {
   const viewedMimic = characters.find(c => c.id === viewing) ?? null;
   // An unknown id (e.g. a deleted mimic) falls back to all mimics
   const reader: CodexReader = { viewedMimic, knowers: viewedMimic ? [viewedMimic] : characters };
+
+  // A secret on the Forms page: pull the Book, and the Author's Study opens to the mimic picked
+  // here, in the rare slot for the usual hunts (replacing whatever rare location was open). It
+  // can be pulled again whenever: it just opens again, for the full count.
+  const pullBook = useCallback((): string | null => {
+    if (!viewedMimic) return null;
+    const study = LOCATIONS.find(l => l.lead?.on === "codex");
+    if (!study?.lead) return null;
+    const replaced = viewedMimic.rareLocation && viewedMimic.rareLocation.id !== study.id
+      ? LOCATIONS.find(l => l.id === viewedMimic.rareLocation?.id) : null;
+    const rareLocation = { id: study.id, huntsLeft: RARE_LOCATION_HUNTS };
+    setCharacters(prev => prev.map(c => (c.id === viewedMimic.id ? { ...c, rareLocation } : c)));
+    db.entities.MimicCharacter.update(viewedMimic.id, { rareLocation })
+      .catch(err => console.error("Failed to save the opened Study:", err));
+    return `${viewedMimic.name}: ${study.lead.line}${replaced ? ` ${replaced.name} slips out of reach.` : ""}`;
+  }, [viewedMimic]);
 
   // A secret on the traits page (see TraitsSection): the mimic picked here finds a hidden form.
   // Saved at once; the first hidden form it finds earns Hidden Depths, said here too.
@@ -110,7 +126,7 @@ export default function Codex() {
         <div className="flex-1 space-y-4">
           {activeSection === "Overview" && <OverviewSection />}
           {activeSection === "Tiers" && <TiersSection />}
-          {activeSection === "Forms" && <FormsSection {...reader} />}
+          {activeSection === "Forms" && <FormsSection {...reader} onPullBook={pullBook} />}
           {activeSection === "Materials" && <MaterialsSection />}
           {activeSection === "Traits" && <TraitsSection viewedMimic={viewedMimic} onFindForm={findForm} />}
           {activeSection === "Adventurers" && <AdventurersSection {...reader} />}

@@ -458,6 +458,15 @@
   .room-cell[data-fire="front"] { box-shadow: inset 0 0 14px hsl(30 100% 55% / 0.5); }
 }
 
+/* The Codex's Book: hovered, it tilts out a little on its shelf, as if it might come out, and
+   settles back when let go (pull it: see FormsSection). */
+.codex-book { cursor: grab; transform-origin: bottom left; transition: transform 0.35s ease; }
+.codex-book:hover { transform: rotate(-1.5deg) translateY(-2px); }
+.codex-book:active { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .codex-book, .codex-book:hover { transition: none; transform: none; }
+}
+
 /* The plague on the map: a room with someone sick in it has a faint haze drifting through it, like
    the plague cards' but quieter and slower (several rooms may have it at once), as a layer of its
    own under the room's name and occupants. */
@@ -642,6 +651,13 @@
 .occupant-adventurer[data-attracted] {
   border-color: hsl(48 90% 55% / 0.6);
   color: hsl(48 90% 60%);
+}
+/* Someone with a marker of their own in place of initials (Anansi's spider): a touch larger, so it reads */
+.occupant-adventurer .occupant-icon {
+  font-size: 1.2em;
+  line-height: 1;
+  /* A faint light outline, so a dark emoji (the spider) shows against the circle */
+  filter: drop-shadow(0 0 1px hsl(0 0% 100% / 0.9)) drop-shadow(0 0 2px hsl(0 0% 100% / 0.5));
 }
 /* Sick with the plague: a sickly green ring round the marker (its colour still says its type) */
 .occupant-adventurer[data-sick] { box-shadow: 0 0 0 2px hsl(88 70% 48% / 0.85), 0 0 6px hsl(88 70% 48% / 0.5); }

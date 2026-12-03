@@ -103,7 +103,7 @@ Ideas for a location's twist (like the Lodge's cold or the Fair's fireworks), no
   - Decided for all of these: the changes last only for the hunt (undone when it ends), and having a trait put on the mimic doesn't teach it (see DECISIONS.md).
 - **Wild magic surges.** Every few turns a random surge from a short table: two adventurers swap rooms, the mimic's material changes, likes and dislikes flip, everyone shrinks to Thimblewood size. Would suit a rare Wild Magic Rift.
 - **Hidden forms** (see DECISIONS.md, "Hidden forms"). Built: the Treasure Map, the Suit of Armor, the Iron Safe, the Bottle and Ship in a Bottle, the Mirror, the Aviary, the Coffin. Agreed, still to build:
-  - _A secret rare location, not a form:_ found by clicking, or trying to drag, the Book on the Codex's Forms page, like pulling the right book to open a hidden room. It has to work for a tap too (dragging is awkward on a phone).
+  - _The secret location behind the Book_ is built: the Author's Study (see DECISIONS.md, "Rare locations"). Still open there: its own end-of-hunt reports (the Author's entry on you, finished or not), and an achievement; and eating the Author could leave a souvenir for the trophy shelf (his notes on you).
   - More, for later (Grand buildings, each found by something a Grand mimic can do):
     - _Wayside Shrine_ (Grand): convert your first devotee at the Hollow Reliquary. A little roadside shrine, a home for the god they've decided you are.
     - _Ice House_ (Grand): at the Snowbound Lodge, eat three frozen adventurers in one hunt. The outbuilding where winter ice is kept; Cold to Touch. (The Lodge is open to every tier in season.)

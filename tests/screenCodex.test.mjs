@@ -136,6 +136,21 @@ export default async function ({ gameData: m, db: dbModule, storage, load, ok })
       ok(screen.getByRole('heading', { level: 3, name: 'Iron Safe' }) && reads('A hidden form: you found it'), 'the Codex now lists the Iron Safe, for that mimic');
       await user.selectOptions(pill(), glutton.id);
       ok(!screen.queryByRole('heading', { level: 3, name: 'Iron Safe' }), '…and not for one that hasn\'t found it');
+
+      // ---------- a secret: pull the Book, and the Author's Study opens ----------
+      const bookCard = () => screen.getByRole('heading', { level: 3, name: 'Book' }).closest('.codex-book');
+      await user.selectOptions(pill(), 'all');
+      await user.click(section('Minor'));
+      ok(bookCard()?.getAttribute('draggable') === 'true', 'the Book can be pulled (or dragged): it shifts on its shelf when hovered');
+      await user.click(bookCard());
+      ok(!screen.queryByRole('status') && (await db.entities.MimicCharacter.get(scout.id)).rareLocation?.id !== 'authors_study', 'reading for all mimics: nothing gives');
+      await user.selectOptions(pill(), scout.id);
+      await user.click(bookCard());
+      await waitFor(async () => { if ((await db.entities.MimicCharacter.get(scout.id)).rareLocation?.id !== 'authors_study') throw new Error('waiting'); });
+      const studyOpen = (await db.entities.MimicCharacter.get(scout.id)).rareLocation;
+      ok(studyOpen.huntsLeft === m.RARE_LOCATION_HUNTS && screen.getByRole('status').textContent.includes("the Author's Study is within reach"),
+        "pulling it for one mimic: a bookcase swings open, and the Author's Study is open to it for the usual hunts");
+      ok((await db.entities.MimicCharacter.get(glutton.id)).rareLocation?.id !== 'authors_study', '…that mimic only');
     });
 
     // ---------- the season's forms ----------

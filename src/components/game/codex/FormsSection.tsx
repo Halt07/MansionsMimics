@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 import {
   ALL_FORMS, TIER_ORDER, MASTER_FORMS, type Tier, HOLIDAYS, SEASONAL_FORMS, activeHolidays, isInSeason,
-  MAX_FORMS, MAX_FORMS_ABOVE_TIER, formDescription, plural, seasonEnd, today, type BranchTier, type Form,
+  MAX_FORMS, MAX_FORMS_ABOVE_TIER, STUDY_BOOK, formDescription, plural, seasonEnd, today, type BranchTier, type Form,
 } from "@/data/gameData";
 import HolidayBadge from "@/components/game/HolidayBadge";
 import { ChompCard } from "@/components/game/CardChomp";
@@ -9,8 +9,22 @@ import { CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { CodexReader } from "./CodexReader";
 
+interface FormsSectionProps extends Pick<CodexReader, "knowers"> {
+  /**
+   * A secret: the Book's card can be pulled, like the right book on a shelf, and a bookcase
+   * swings open somewhere (the Author's Study). Returns what to say, or null if nothing happens.
+   */
+  onPullBook?: () => string | null;
+}
+
 /** Every form by tier, plus a Current Season tab while a holiday is on. */
-export default function FormsSection({ knowers }: Pick<CodexReader, "knowers">) {
+export default function FormsSection({ knowers, onPullBook }: FormsSectionProps) {
+  const [pulled, setPulled] = useState<string | null>(null);
+  const pullBook = (e?: DragEvent) => {
+    e?.preventDefault();
+    const line = onPullBook?.();
+    if (line) setPulled(line);
+  };
   // A branch tier's own forms are listed only if a mimic being read for is on that branch, and
   // described as that branch tells them (see "Beyond Apex" in IDEAS.md)
   const branchOf = (form: Pick<Form, "branches">): BranchTier | null =>
@@ -69,9 +83,16 @@ export default function FormsSection({ knowers }: Pick<CodexReader, "knowers">) 
             {" "}· These shapes can be chosen until {seasonEnd(season)}, by mimics of the tiers shown on each. They count as your own tier, with no penalty.
           </p>
         )}
+        {pulled && (
+          <p role="status" className="mb-3 text-sm text-amber-300 border border-amber-300/30 bg-amber-300/5 rounded-lg px-3 py-2">{pulled}</p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {codexForms.map((form) =>
-        <ChompCard key={form.id} speed="slow" data-holiday={form.holiday} className={`${form.holiday ? "holiday-card" : ""} bg-card border-border`}>
+        <ChompCard
+              key={form.id} speed="slow" data-holiday={form.holiday}
+              className={`${form.holiday ? "holiday-card" : ""} ${form.id === STUDY_BOOK ? "codex-book" : ""} bg-card border-border`}
+              {...(form.id === STUDY_BOOK ? { onClick: () => pullBook(), draggable: true, onDragStart: pullBook } : {})}
+            >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between mb-1">
                   <h3 className="font-cinzel text-foreground">{form.name}</h3>

@@ -26,6 +26,11 @@ const FormRefSchema = z.strictObject({
   name: z.string(),
   tier: TierSchema,
   learned: z.boolean().default(true),
+  /**
+   * Worn in the Author's Study, where every form counts as the wearer's own tier. Only ever on the
+   * forms borrowed for a Study hunt (see Hunt.studyForms), which are never saved.
+   */
+  anySize: z.literal(true).optional(),
 });
 
 // Magic materials go in the primary/secondary slots (the tier's magicalMaterials limit caps

@@ -25,7 +25,9 @@ export const STAT_CAP = 6;
 /** The form the mimic is wearing, if any. */
 export function getActiveForm(character: Pick<MimicCharacter, "forms" | "activeFormIndex"> | null | undefined): Form | null {
   const ref = character?.forms[character.activeFormIndex];
-  return ref ? ALL_FORMS.find(f => f.id === ref.formId) ?? null : null;
+  const form = ref ? ALL_FORMS.find(f => f.id === ref.formId) ?? null : null;
+  // Borrowed for the Author's Study: worn at the mimic's own tier
+  return form && ref?.anySize ? { ...form, anySize: true } : form;
 }
 
 /**

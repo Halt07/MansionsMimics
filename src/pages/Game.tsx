@@ -4,7 +4,7 @@ import { createPageUrl } from "@/utils";
 import { db } from "@/api/db";
 import type { Appearance, FormRef, MimicCharacter, MimicCharacterInput } from "@/api/schemas/mimicCharacter";
 import {
-  ALL_FORMS, STAT_CAP, VARIANT_FORMS, ACHIEVEMENTS, TREASURE_MAP, unlockHiddenForm,
+  ALL_FORMS, STAT_CAP, VARIANT_FORMS, ACHIEVEMENTS, TREASURE_MAP, unlockHiddenForm, studyFormRefs, withStudyForms,
   notices, relocateRooms, minionRooms, placeMinion, today, dropExpiredSeasonalForms, isVariantUnlocked,
   getActiveForm, applyUpgrade, displayTier, type UpgradeChoice,
   activeAdventurers, huntCleared, beginHunt, relocate, lure, strike, canStrike, wait,
@@ -21,6 +21,7 @@ import EventLogPanel from "../components/game/EventLogPanel";
 import CharacterSheet from "../components/game/CharacterSheet";
 import AppearanceEditor from "../components/game/AppearanceEditor";
 import FormSelector from "../components/game/FormSelector";
+import StudyFormSelect from "../components/game/hunt/StudyFormSelect";
 import { buildHuntReport } from "@/data/huntReportData";
 import { AchievementBanners } from "../components/game/Achievements";
 import { HuntContext, huntState } from "../components/game/hunt/HuntContext";
@@ -62,6 +63,8 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const [showFormPanel, setShowFormPanel] = useState(false);
   const [showAppearancePanel, setShowAppearancePanel] = useState(false);
   const [roomSelecting, setRoomSelecting] = useState(false);
+  // The Author's Study: the room chosen, while the mimic picks the forms to take in (see StudyFormSelect)
+  const [studyPick, setStudyPick] = useState<{ room: RoomName; loc: HuntLocation } | null>(null);
   const [showMovePanel, setShowMovePanel] = useState(false);
   const [massDecayNotice, setMassDecayNotice] = useState<string | null>(null); // shown once on load
   const [seasonNotice, setSeasonNotice] = useState<string | null>(null); // a seasonal form was lost
@@ -138,9 +141,17 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const apply = (result: TurnResult) => {
     beginTurn();
     addLog(result.log);
-    setHunt(result.hunt);
-    setCharacter(result.character);
-    persist(result.changes);
+    if (result.hunt.studyForms) {
+      // The Author's Study: the hunt was played in borrowed forms (see withStudyForms). Which one is
+      // worn belongs to the hunt; the mimic keeps its own forms, and they're never saved over.
+      setHunt({ ...result.hunt, studyFormIndex: result.character.activeFormIndex });
+      setCharacter(prev => prev ? { ...result.character, forms: prev.forms, activeFormIndex: prev.activeFormIndex } : result.character);
+      persist(Object.fromEntries(Object.entries(result.changes).filter(([k]) => k !== "forms" && k !== "activeFormIndex")));
+    } else {
+      setHunt(result.hunt);
+      setCharacter(result.character);
+      persist(result.changes);
+    }
     // The move panel closes once you've moved, or once someone is in the room with you
     const crowded = activeAdventurers(result.hunt).some(a => a.location === result.hunt.mimicRoom);
     if (result.hunt.mimicRoom !== hunt?.mimicRoom || crowded) setShowMovePanel(false);
@@ -154,7 +165,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   // Only while the hunt is on: not once it's won or over, and not while a ceremony plays out
   const act = (action: (h: Hunt, c: MimicCharacter) => TurnResult) => {
     if (!hunt || !character || hunt.ending || huntCleared(hunt) || ceremonyRunning) return;
-    apply(action(hunt, character));
+    apply(action(hunt, withStudyForms(character, hunt)));
   };
 
   const chooseLocation = (loc: HuntLocation) => {
@@ -179,9 +190,24 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const confirmRoom = (room: RoomName, loc: HuntLocation) => {
     if (!character) return;
     setRoomSelecting(false);
+    // The Author's Study: choose the forms to take in first (see beginStudy)
+    if (loc.study) {
+      setStudyPick({ room, loc });
+      return;
+    }
     setPendingLocation(null);
     setPhase("hunt");
     apply(beginHunt(character, loc, room));
+  };
+
+  // The Author's Study: the forms chosen, borrowed for this hunt only (see withStudyForms)
+  const beginStudy = (chosen: Form[]) => {
+    if (!character || !studyPick) return;
+    const { room, loc } = studyPick;
+    setStudyPick(null);
+    setPendingLocation(null);
+    setPhase("hunt");
+    apply(beginHunt({ ...character, forms: studyFormRefs(chosen), activeFormIndex: 0 }, loc, room));
   };
 
   // Lifetime AP: every increase in current AP counts, whatever caused it (spending AP on
@@ -346,7 +372,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   const party = hunt?.party ?? [];
   const suspicion = hunt?.suspicion ?? 0;
   const active = hunt ? activeAdventurers(hunt) : [];
-  const activeForm = getActiveForm(character);
+  const activeForm = getActiveForm(character && withStudyForms(character, hunt));
   // Won, and any ceremony has finished playing out
   const huntOver = phase === "hunt" && !!hunt && !ceremonyRunning && huntCleared(hunt);
   const gameoverReason = hunt?.ending ?? "discovered";
@@ -480,7 +506,7 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
   ) : null;
 
   // What the screen's pieces read (see HuntContext); actions are passed to them as props
-  const huntView = huntState(character, hunt, { location: pendingLocation, huntOver, acting });
+  const huntView = huntState(withStudyForms(character, hunt), hunt, { location: pendingLocation, huntOver, acting });
 
   return (
     <HuntContext.Provider value={huntView}>
@@ -550,11 +576,19 @@ export default function Game({ ceremonyStepMs = CEREMONY_STEP_MS }: {
 
         {/* Center: Main action area */}
         <div className="lg:col-span-2 space-y-4">
-          {phase === "setup" && !roomSelecting && (
+          {phase === "setup" && !roomSelecting && !studyPick && (
             <LocationSelect onChoose={chooseLocation} onChooseForms={() => startFormSelection("setup")} />
           )}
 
           {roomSelecting && <RoomSelect onConfirm={confirmRoom} onBack={() => { setRoomSelecting(false); setPendingLocation(null); }} />}
+
+          {studyPick && (
+            <StudyFormSelect
+              character={character}
+              onConfirm={beginStudy}
+              onBack={() => { setStudyPick(null); setRoomSelecting(true); }}
+            />
+          )}
 
           {phase === "hunt" && (
             <div className="space-y-4">
